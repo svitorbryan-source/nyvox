@@ -1,12 +1,12 @@
 import {embed} from './views.ts';
 export function termsView(){
-  return embed('📜 Termos de uso • Nyvox','Seja bem-vindo! Para manter a comunidade segura e organizada, siga as regras abaixo.','geral').addFields(
-    {name:'01 · Convivência',value:'Respeite todos os membros. Não são permitidos assédio, discriminação, ameaças, spam ou exposição de dados pessoais.'},
-    {name:'02 · Uso do bot',value:'Não explore falhas, automatize comandos para obter vantagens ou tente manipular a economia e os sorteios. Informe problemas à equipe.'},
-    {name:'03 · Economia virtual',value:'Moedas, XP e badges são recursos de entretenimento, sem valor monetário ou conversão em dinheiro.'},
-    {name:'04 · Sorteios e ofertas',value:'Sorteios do Nyvox não exigem pagamento. Confira os requisitos e prazos de cada oferta nas fontes oficiais. Nunca compartilhe senha, token ou código de verificação.'},
-    {name:'05 · Privacidade',value:'O bot mantém dados necessários para seus recursos, como IDs do Discord, saldos, XP, bios, participações e histórico de ações da equipe. Evite incluir informações pessoais na bio.'},
-    {name:'06 · Regras da plataforma',value:'Respeite os [Termos do Discord](https://discord.com/terms) e as [Diretrizes da comunidade](https://discord.com/guidelines), além das regras deste servidor.'},
-    {name:'Equipe',value:'Hz — Fundador\nJK e K4 — Subdonos\nDúvidas ou denúncias? Procure a equipe do servidor.'}
-  ).setFooter({text:'Nyvox • Comunidade e segurança'});
+  return embed('📜 Termos e regras do servidor','Bem-vindo à nossa comunidade! Ao participar do servidor, respeite as regras de convivência abaixo.').addFields(
+    {name:'01 · Respeito e convivência',value:'Trate todos com respeito. Ofensas, preconceito, assédio, ameaças, perseguição e provocações mal-intencionadas não serão tolerados.'},
+    {name:'02 · Organização dos canais',value:'Utilize cada canal para sua finalidade. Evite spam, flood, divulgação sem autorização e menções excessivas.'},
+    {name:'03 · Conteúdo permitido',value:'Não compartilhe conteúdo sexual explícito, violência gráfica, material ilegal ou links maliciosos.'},
+    {name:'04 · Segurança e privacidade',value:'Golpes, phishing, falsificação de identidade e exposição de dados pessoais sem consentimento são proibidos. Nunca compartilhe senhas ou códigos de verificação.'},
+    {name:'05 · Sorteios e eventos',value:'Respeite as condições anunciadas em cada evento. Não manipule resultados nem use contas alternativas para obter vantagem.'},
+    {name:'06 · Equipe e medidas administrativas',value:'Respeite as orientações da equipe. Infrações poderão resultar em advertência, restrição, expulsão ou banimento, conforme a gravidade. Em caso de dúvida ou contestação, procure a equipe.'},
+    {name:'07 · Discord',value:'Todos devem respeitar os [Termos de Serviço](https://discord.com/terms) e as [Diretrizes da Comunidade](https://discord.com/guidelines) do Discord.'}
+  ).setFooter({text:'Administração do servidor • Regras da comunidade'});
 }
