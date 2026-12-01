@@ -7,6 +7,8 @@ import { confirmManagement } from './management.ts';
 import { authorizeGiveaway } from './owners.ts';
 import { endTime } from './schedule.ts';
 import { pollXbox } from './alerts.ts';
+import { pollOffers } from './offer-sources.ts';
+import { escapeMarkdown } from 'discord.js';
 import { Giveaways } from './giveaways.ts';
 import { parsePrefix } from './prefix.ts';
 import { required } from './config.ts';
@@ -171,11 +173,23 @@ let polling=false;
 async function checkOffers(){
   if(polling||!client.isReady())return;
   polling=true;
-  try{await pollXbox(db,async (guild,channel,notice)=>{
-    const target=await client.channels.fetch(channel);
-    if(!target?.isSendable()||!('guildId' in target)||target.guildId!==guild)throw new Error('Canal indisponível');
-    await target.send({embeds:[embed('🎮 Xbox Wire',notice.title+'\n'+notice.url+'\nConsulte as datas, requisitos e elegibilidade na publicação oficial.')],allowedMentions:{parse:[]}});
-  });}catch{console.error('Consulta de ofertas indisponível.');}
+  try{
+    async function destination(guild:string,channel:string){
+      const target=await client.channels.fetch(channel);
+      if(!target?.isSendable()||!('guildId' in target)||target.guildId!==guild||db.alertChannel(guild)!==channel)throw new Error('Canal indisponível');
+      return target;
+    }
+    try{await pollXbox(db,async (guild,channel,notice)=>{
+      const target=await destination(guild,channel);
+      await target.send({embeds:[embed('🎮 Xbox Wire',escapeMarkdown(notice.title)+'\n'+notice.url+'\nConsulte as datas, requisitos e elegibilidade na publicação oficial.')],allowedMentions:{parse:[]}});
+    });}catch{console.warn('Fonte Xbox indisponível.');}
+    await pollOffers(db,async (guild,channel,offer)=>{
+      const target=await destination(guild,channel);
+      const e=embed('🎁 '+offer.provider,escapeMarkdown(offer.title)+'\n\n'+offer.note+'\n\n[Ver oferta oficial]('+offer.url+')');
+      if(offer.expires!==undefined)e.addFields({name:'Disponível até',value:'<t:'+Math.floor(offer.expires/1000)+':f> · <t:'+Math.floor(offer.expires/1000)+':R>'});
+      await target.send({embeds:[e],allowedMentions:{parse:[]}});
+    });
+  }catch{console.error('Consulta de ofertas indisponível.');}
   finally{polling=false;}
 }
 const offerTimer=setInterval(()=>{void checkOffers();},1800000);offerTimer.unref();

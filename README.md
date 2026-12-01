@@ -1,8 +1,12 @@
-# Nyvox — V0.3.1
+# Nyvox — V0.3.2
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V0.3.2
+
+Monitor automático experimental de ofertas: a cada 30 minutos, verifica Xbox Wire, a seção pública de promoções do suporte do Discord, a loja Epic (Brasil) e os destaques de descontos da Steam (Brasil). Epic exige promoção ativa e desconto integral; Steam exige preço final zero e desconto de 100%, mas não confirma tipo de licença; Nitro anuncia artigos recém-criados (até 7 dias), sem garantir oferta gratuita ou elegibilidade. As fontes não documentadas podem mudar ou retornar erro; falhas ficam isoladas, sem anúncios inventados. A cobertura Steam é limitada aos destaques, e Nitro à seção consultada. Deduplicação persistida no SQLite, limite de três avisos por fonte por consulta, sem menções. O canal já configurado continua válido. Não resgata ofertas nem autentica contas de terceiros. O comando manual .oferta permanece disponível.
 
 ## V0.3.1
 

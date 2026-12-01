@@ -9,7 +9,7 @@ export async function notificationChannel(guild:Guild|null){
   try{
     const me=guild.members.me??await guild.members.fetchMe();
     const channels=await guild.channels.fetch();
-    const matches=[...channels.values()].filter(ch=>ch?.name==='notificacoes'&&ch.type===ChannelType.GuildText);
+    const matches=[...channels.values()].filter(ch=>ch&&/notificacoes$/.test(ch.name.normalize('NFD').replace(/[\u0300-\u036f]/g,''))&&ch.type===ChannelType.GuildText);
     if(matches.length>1)throw new RuleError('Há mais de um canal chamado notificacoes. Use .alertas ativar dentro do canal desejado.');
     let channel=matches[0];
     if(!channel){
