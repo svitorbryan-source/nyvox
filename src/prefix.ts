@@ -58,7 +58,7 @@ export function parsePrefix(content:string):Parsed|null {
       return {name,targetId:mention(args[0]),amount};
     }
     case 'comprar': case 'equipar':
-      if(args.length!==1) throw new RuleError('Use .'+name+' estrela, raio, diamante, lua, galaxia ou coroa.');
+      if(args.length!==1) throw new RuleError('Use .'+name+' um item de .loja.');
       return {name,item:args[0]};
     case 'jokenpo':
       if(args.length!==1 || !['pedra','papel','tesoura'].includes(args[0])) throw new RuleError('Use .jokenpo pedra, papel ou tesoura.');

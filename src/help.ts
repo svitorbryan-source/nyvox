@@ -14,7 +14,7 @@ export const CATEGORIES = [
   {id:'jogos',title:'Jogos interativos',items:[
     ['quiz','Pergunta de conhecimentos gerais','.quiz'],['resposta','Responda ao quiz','.resposta 1'],['velha','Jogo da velha','.velha @membro'],['desafio','Desafie um amigo','.desafio @membro'],['jogar','Faça sua jogada','.jogar 5'],['memoria','Jogo da memória','.memoria'],['par','Tente encontrar um par','.par 1 2']]},
   {id:'promocoes',title:'Promoções',items:[
-    ['promocoes','Fontes oficiais','.promocoes'],['alertas','Configure o canal de alertas','.alertas ativar'],['convite','Adicione o Nyvox','.convite']]},
+    ['promocoes','Fontes oficiais','.promocoes'],['alertas','Configure alertas do Xbox e ofertas oficiais','.alertas ativar'],['convite','Adicione o Nyvox','.convite']]},
   {id:'equipe',title:'Equipe Nyvox',items:[
     ['recado','Publique um recado oficial','.recado Olá, comunidade!'],['encerrar','Encerre um sorteio','.encerrar CODIGO'],['resortear','Escolha outro vencedor','.resortear CODIGO'],['painel','Estatísticas e ações','.painel'],['historico','Histórico da equipe','.historico'],['oferta','Publique uma oferta oficial','.oferta LINK descrição']]},
 ] as const;

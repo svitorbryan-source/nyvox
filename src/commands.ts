@@ -1,5 +1,5 @@
-import { SlashCommandBuilder, escapeMarkdown, MessageFlags, PermissionFlagsBits } from 'discord.js';
-import type { ChatInputCommandInteraction, User, EmbedBuilder, ActionRowBuilder, ButtonBuilder } from 'discord.js';
+import { SlashCommandBuilder, escapeMarkdown, MessageFlags, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
+import type { ChatInputCommandInteraction, User, EmbedBuilder } from 'discord.js';
 import { extraDefinitions, extra } from './extra.ts';
 import { CATEGORIES, normalizeCategory } from './help.ts';
 import { TEAM, ownerFor, authorizeNotice, authorizeGiveaway } from './owners.ts';
@@ -34,7 +34,7 @@ export const definitions = [
   command('semanal','Resgate 350 moedas por semana'),
   command('caraoucoroa','Tente acertar o lado da moeda, sem apostas').addStringOption(o=>o.setName('jogada').setDescription('Seu palpite').setRequired(true).addChoices({name:'Cara',value:'cara'},{name:'Coroa',value:'coroa'})),
   command('adivinhar','Tente acertar um número entre 1 e 5').addIntegerOption(o=>o.setName('valor').setDescription('Seu palpite').setRequired(true).setMinValue(1).setMaxValue(5)),
-  command('sorteio','Crie um sorteio (donos do Nyvox)').addStringOption(o=>o.setName('premio').setDescription('Prêmio simbólico, sem cobrança').setRequired(true).setMaxLength(100)).addStringOption(o=>o.setName('tempo').setDescription('Ex.: 30m, 2h, 1d ou 21:30 (Brasília)').setMaxLength(12)).addIntegerOption(o=>o.setName('minutos').setDescription('Alternativa: duração em minutos').setMinValue(1).setMaxValue(10080)).addIntegerOption(o=>o.setName('vencedores').setDescription('Quantidade de vencedores').setMinValue(1).setMaxValue(10)),
+  command('sorteio','Crie um sorteio (donos do Nyvox)').addStringOption(o=>o.setName('premio').setDescription('Prêmio simbólico, sem cobrança').setMaxLength(100)).addStringOption(o=>o.setName('tempo').setDescription('Ex.: 30m, 2h, 1d ou 21:30 (Brasília)').setMaxLength(12)).addIntegerOption(o=>o.setName('minutos').setDescription('Alternativa: duração em minutos').setMinValue(1).setMaxValue(10080)).addIntegerOption(o=>o.setName('vencedores').setDescription('Quantidade de vencedores').setMinValue(1).setMaxValue(10)),
   command('participar','Participe de um sorteio').addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio').setRequired(true).setMaxLength(20)),
   command('sorteios','Liste sorteios ativos ou consulte pelo código').addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio (opcional)').setMaxLength(20)),
 ];
@@ -64,6 +64,7 @@ export type CommandContext = {
   memberCount?:number;
   reply: (embed: EmbedBuilder,components?:ActionRowBuilder<ButtonBuilder>[]) => Promise<{id:string}>;
   notice: (embed:EmbedBuilder) => Promise<unknown>;
+  privateReply: (embed:EmbedBuilder) => Promise<unknown>;
 };
 export async function execute(i:ChatInputCommandInteraction, db:Economy, giveaways:Giveaways) {
   if (!i.guildId) throw new RuleError('Use este comando em um servidor.');
@@ -77,6 +78,7 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
     item:i.options.getString('item') ?? undefined,
     play:i.options.getString('jogada') ?? undefined,
     reply:async (embed,components=[])=>{await i.reply({...brandedPayload(embed,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),components,allowedMentions:{parse:[]}});return i.fetchReply();},
+    privateReply:embed=>i.reply({embeds:[embed],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}),
     notice:async embed=>{
       if(!i.channel?.isSendable())throw new RuleError('Não é possível publicar neste canal.');
       await i.deferReply({flags:MessageFlags.Ephemeral});
@@ -134,7 +136,7 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
     }
     case 'sorteio': {
       authorizeGiveaway(u);
-      if(!i.prize||(!i.time&&i.minutes===undefined))return send('🎉 Criar sorteio',TIME_HELP+'\n\nExemplos:\n`.sorteio 2h Badge especial`\n`.sorteio 21:30 Badge especial`\n\nO horário é o próximo horário indicado (hoje ou amanhã).');
+      if(!i.prize||(!i.time&&i.minutes===undefined))return i.reply(embed('🎉 Criar sorteio','Preencha o formulário abaixo ou use os exemplos.\n'+TIME_HELP+'\n\n`.sorteio 2h 3v Badge especial`\n`.sorteio 21:30 Badge especial`'),[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:create').setLabel('Configurar sorteio').setStyle(ButtonStyle.Primary).setEmoji('🎁'))]);
       if(i.time&&i.minutes!==undefined)throw new RuleError('Informe apenas tempo ou minutos, não ambos.');
       const now=Date.now();
       const r=giveaways.createAt(g,i.channelId,u,i.id,i.prize,endTime(i.time??String(i.minutes),now),now,i.winners??1);

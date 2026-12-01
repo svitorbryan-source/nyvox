@@ -1,7 +1,10 @@
-import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, PermissionFlagsBits } from 'discord.js';
+import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
+import { authorizeGiveaway } from './owners.ts';
+import { endTime } from './schedule.ts';
+import { pollXbox } from './alerts.ts';
 import { Giveaways } from './giveaways.ts';
 import { parsePrefix } from './prefix.ts';
 import { required } from './config.ts';
@@ -12,6 +15,27 @@ const giveaways=new Giveaways(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],allowedMentions:{parse:[]}});
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('.ajuda | /ajuda', {type:ActivityType.Playing});});
 client.on(Events.InteractionCreate,async i=>{
+  if(i.isButton()&&i.customId==='nyvox:create'){
+    try{
+      authorizeGiveaway(i.user.id);
+      if(!i.guildId)throw new RuleError('Use no servidor.');
+      const field=(id:string,label:string,placeholder:string,max:number)=>new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(TextInputStyle.Short).setPlaceholder(placeholder).setMaxLength(max).setRequired(true));
+      await i.showModal(new ModalBuilder().setCustomId('nyvox:giveaway').setTitle('Configurar sorteio').addComponents(field('prize','Prêmio','Badge especial',100),field('time','Duração ou horário (Brasília)','2h ou 21:30',12),field('winners','Quantidade de vencedores','1 a 10',2)));
+    }catch(e){await i.reply({content:e instanceof RuleError?e.message:'Não foi possível abrir o formulário.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
+    return;
+  }
+  if(i.isModalSubmit()&&i.customId==='nyvox:giveaway'){
+    try{
+      authorizeGiveaway(i.user.id);
+      if(!i.guildId)throw new RuleError('Use no servidor.');
+      const now=Date.now(),w=Number(i.fields.getTextInputValue('winners'));
+      const row=giveaways.createAt(i.guildId,i.channelId,i.user.id,i.id,i.fields.getTextInputValue('prize'),endTime(i.fields.getTextInputValue('time'),now),now,w);
+      const result=giveawayView(row,0,[],w);
+      await i.reply({...brandedPayload(result,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),components:[giveawayButton(row.id)],allowedMentions:{parse:[]}});
+      const message=await i.fetchReply();giveaways.attach(row.id,message.id);db.audit(i.id,i.guildId,i.user.id,'Sorteio criado');
+    }catch(e){if(!i.replied)await i.reply({content:e instanceof RuleError?e.message:'Não foi possível criar o sorteio.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
+    return;
+  }
   if(i.isButton()&&i.customId.startsWith('nyvox:join:')){
     try{
       if(!i.guildId||i.user.bot)throw new RuleError('Participação inválida.');
@@ -21,6 +45,7 @@ client.on(Events.InteractionCreate,async i=>{
       if(!row)throw new RuleError('Este sorteio não está disponível neste servidor.');
       const n=giveaways.join(i.guildId,id,i.user.id);
       await i.reply({embeds:[embed('✅ Participação confirmada','Você está concorrendo! Total de participantes: **'+n+'**.')],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});
+      void refreshGiveaway(i.guildId,id);
     }catch(e){
       if(!i.replied)await i.reply({content:e instanceof RuleError?e.message:'Não foi possível participar. Tente novamente.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}).catch(()=>{});
     }
@@ -50,6 +75,7 @@ client.on(Events.MessageCreate,async m=>{
       channelId:m.channelId,winners:parsed.winners,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,guildCount:client.guilds.cache.size,memberCount:m.guild.memberCount,
       minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
       reply:(embed,components=[])=>m.reply({...brandedPayload(embed,attach),components,allowedMentions:{parse:[],repliedUser:false}}),
+      privateReply:async embed=>{try{await m.author.send({embeds:[embed],allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber o painel da equipe.');}},
       notice:async embed=>{
         if(!m.deletable)throw new RuleError('Para publicar sem mostrar seu comando, conceda ao Nyvox a permissão Gerenciar mensagens neste canal. Você também pode usar /recado.');
         if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
@@ -60,12 +86,45 @@ client.on(Events.MessageCreate,async m=>{
       },
     },db,giveaways);
     if(parsed.name!=='missoes')db.activity(m.guildId,m.author.id);
+    if(parsed.name==='participar'&&parsed.code)void refreshGiveaway(m.guildId,parsed.code);
   } catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando de prefixo:',e instanceof Error?e.name:'Erro');
     try {await m.reply({embeds:[embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')],allowedMentions:{parse:[],repliedUser:false}});}
     catch {console.error('Não foi possível responder à mensagem.');}
   }
 });
+// Serialize display updates per giveaway and calculate the count from SQLite.
+const refreshes=new Map<string,Promise<void>>();
+function refreshGiveaway(g:string,id:string){
+  const prev=refreshes.get(id)??Promise.resolve();
+  const task=prev.catch(()=>{}).then(async()=>{
+    const row=giveaways.get(g,id),post=giveaways.post(id);
+    if(!row||!post||row.closed||row.ends_at<=Date.now())return;
+    const ch=await client.channels.fetch(row.channel_id);
+    if(!ch?.isTextBased()||ch.isDMBased())return;
+    const msg=await ch.messages.fetch(post);
+    const current=giveaways.get(g,id);if(!current||current.closed||current.ends_at<=Date.now())return;
+    const updated=giveawayView(current,giveaways.count(id),[],giveaways.winnerCount(id));
+    const header=msg.embeds.length>1&&msg.embeds[0].image?msg.embeds[0].toJSON():undefined;
+    await msg.edit({embeds:header?[header,updated]:[updated],components:[giveawayButton(id)],allowedMentions:{parse:[]}});
+  }).catch(()=>{});
+  refreshes.set(id,task);
+  void task.finally(()=>{if(refreshes.get(id)===task)refreshes.delete(id);});
+  return task;
+}
+let polling=false;
+async function checkOffers(){
+  if(polling||!client.isReady())return;
+  polling=true;
+  try{await pollXbox(db,async (guild,channel,notice)=>{
+    const target=await client.channels.fetch(channel);
+    if(!target?.isSendable()||!('guildId' in target)||target.guildId!==guild)throw new Error('Canal indisponível');
+    await target.send({embeds:[embed('🎮 Xbox Wire',notice.title+'\n'+notice.url+'\nConsulte as datas, requisitos e elegibilidade na publicação oficial.')],allowedMentions:{parse:[]}});
+  });}catch{console.error('Consulta de ofertas indisponível.');}
+  finally{polling=false;}
+}
+const offerTimer=setInterval(()=>{void checkOffers();},1800000);offerTimer.unref();
+client.once(Events.ClientReady,()=>{void checkOffers();});
 let running=false;
 async function settleGiveaways(){
   if(running||!client.isReady())return;
@@ -74,6 +133,7 @@ async function settleGiveaways(){
     for(const due of giveaways.due()){
       try{
         const row=giveaways.finish(due.guild_id,due.id);
+        await refreshes.get(row.id);
         const channel=await client.channels.fetch(row.channel_id);
         if(!channel?.isSendable())throw new Error('Canal indisponível');
         const result=giveawayView(row,giveaways.count(row.id),giveaways.winners(row.guild_id,row.id),giveaways.winnerCount(row.id));
@@ -93,5 +153,5 @@ const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
 client.once(Events.ClientReady,()=>{void settleGiveaways();});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);client.destroy();giveaways.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);client.destroy();giveaways.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);client.destroy();giveaways.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);client.destroy();giveaways.close();db.close();process.exitCode=1;}

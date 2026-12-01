@@ -45,6 +45,8 @@ export class Economy {
         PRIMARY KEY(guild_id,user_id));
       CREATE TABLE IF NOT EXISTS notice_audit(id TEXT PRIMARY KEY,guild_id TEXT NOT NULL,user_id TEXT NOT NULL,action TEXT NOT NULL,created INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS alert_channels(guild_id TEXT PRIMARY KEY,channel_id TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS alert_seen(guild_id TEXT NOT NULL,url TEXT NOT NULL,PRIMARY KEY(guild_id,url));
+      CREATE TABLE IF NOT EXISTS alert_initialized(guild_id TEXT PRIMARY KEY);
       CREATE INDEX IF NOT EXISTS ranking_idx ON accounts(guild_id,balance DESC,user_id);`);
   }
   close() { this.db.close(); }
@@ -168,6 +170,11 @@ export class Economy {
   history(g:string){return this.db.prepare('SELECT user_id,action,created FROM notice_audit WHERE guild_id=? ORDER BY created DESC LIMIT 10').all(g);}
   stats(g:string){return {accounts:Number(this.db.prepare('SELECT COUNT(*) AS n FROM accounts WHERE guild_id=?').get(g)?.n??0),profiles:Number(this.db.prepare('SELECT COUNT(*) AS n FROM progression WHERE guild_id=?').get(g)?.n??0)};}
   alertChannel(g:string,c?:string){if(c)this.db.prepare('INSERT INTO alert_channels VALUES (?,?) ON CONFLICT(guild_id) DO UPDATE SET channel_id=excluded.channel_id').run(g,c);return this.db.prepare('SELECT channel_id FROM alert_channels WHERE guild_id=?').get(g)?.channel_id as string|undefined;}
+  alertTargets(){return this.db.prepare('SELECT guild_id,channel_id FROM alert_channels').all().map(r=>({guild:String(r.guild_id),channel:String(r.channel_id)}));}
+  alertInitialized(g:string){return Boolean(this.db.prepare('SELECT 1 FROM alert_initialized WHERE guild_id=?').get(g));}
+  alertSeen(g:string,url:string){return Boolean(this.db.prepare('SELECT 1 FROM alert_seen WHERE guild_id=? AND url=?').get(g,url));}
+  markAlert(g:string,url:string){this.db.prepare('INSERT OR IGNORE INTO alert_seen VALUES (?,?)').run(g,url);}
+  initAlerts(g:string,urls:string[]){this.transaction(()=>{for(const u of urls)this.markAlert(g,u);this.db.prepare('INSERT OR IGNORE INTO alert_initialized VALUES (?)').run(g);});}
   disableAlerts(g:string){this.db.prepare('DELETE FROM alert_channels WHERE guild_id=?').run(g);}
   position(g:string,u:string):number|null {
     const {balance}=this.profile(g,u);
