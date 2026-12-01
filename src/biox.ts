@@ -60,6 +60,11 @@ export class BioxLinks{
   this.tx(()=>{this.db.prepare('DELETE FROM biox_pending WHERE expires<=?').run(now);if(this.linked(id))throw new RuleError('Já existe um perfil vinculado.');this.db.prepare('INSERT INTO biox_pending VALUES (?,?,?,?,?,?) ON CONFLICT(discord_id) DO UPDATE SET profile_id=excluded.profile_id,username=excluded.username,digest=excluded.digest,expires=excluded.expires,issued=excluded.issued').run(id,p.user_id,p.username,hash(code),now+600000,now);});
   return {code,username:p.username};
  }
+ copyCode(id:string,code:string,now=Date.now()){
+  this.check(id);const p=this.pending(id);
+  if(!p||p.expires<=now||!/^NYVOX-[a-f0-9]{32}$/.test(code)||hash(code)!==p.digest)throw new RuleError('Código expirado, utilizado ou substituído. Gere outro em .vincular.');
+  return code;
+ }
  async confirm(id:string,now=Date.now()){
   this.check(id);this.rate(id,now);
   const p=this.pending(id);

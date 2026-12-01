@@ -10,11 +10,15 @@ test('BioX prova controle da bio, impede duplicidade e respeita publicação e r
  try{
   const first=await db.begin(a,'teste',100);
   assert.match(first.code,/^NYVOX-[a-f0-9]{32}$/);
+  assert.equal(db.copyCode(a,first.code,100),first.code);
+  assert.throws(()=>db.copyCode(b,first.code,100));
+  assert.throws(()=>db.copyCode(a,first.code,600100));
   await assert.rejects(db.confirm(a,11000));
   const second=await db.begin(b,'teste',12000);
   p.bio=first.code;
   await assert.rejects(db.confirm(b,23000));
   assert.equal((await db.confirm(a,24000)).username,'teste');
+  assert.throws(()=>db.copyCode(a,first.code,24001));
   p.bio=second.code;
   await assert.rejects(db.confirm(b,34000));
   assert.equal((await db.profile(a))?.username,'teste');
@@ -28,7 +32,7 @@ test('BioX rejeita código expirado e parser inválido',async()=>{
  try{await db.begin(a,'teste',0);await assert.rejects(db.confirm(a,600000));assert.deepEqual(parsePrefix('.vincular teste'),{name:'vincular',bioxUsername:'teste'});assert.deepEqual(parsePrefix('.vincular'),{name:'vincular'});assert.throws(()=>parsePrefix('.vincular https://evil.example'));assert.deepEqual(parsePrefix('.desvincular'),{name:'desvincular'});}finally{db.close();}
 });
 
-import {bioxPanel,bioxAction,bioxModal,bioxCodePayload} from '../src/biox-ui.ts';
+import {bioxPanel,bioxAction,bioxModal,bioxCodePayload,bioxCopyCode} from '../src/biox-ui.ts';
 test('painel BioX funciona sem DM e restringe botões a quem iniciou',()=>{
  const panel=bioxPanel(a,'teste');
  const buttons=panel.row.toJSON().components;
@@ -37,5 +41,11 @@ test('painel BioX funciona sem DM e restringe botões a quem iniciou',()=>{
  assert.throws(()=>bioxAction('nyvox:biox:start:'+a+':teste',b));
  assert.throws(()=>bioxAction('nyvox:biox:confirm:'+a+':teste',a));
  assert.equal(bioxModal(a).toJSON().custom_id,'nyvox:biox:modal:'+a);
- assert.equal(bioxCodePayload(a,{username:'teste',code:'NYVOX-test'}).components.length,1);
+ const code='NYVOX-'+'a'.repeat(32);
+ const payload=bioxCodePayload(a,{username:'teste',code});
+ assert.equal(payload.components[0].toJSON().components.length,3);
+ assert.deepEqual(bioxAction('nyvox:biox:copy:'+a,a),{action:'copy',username:undefined});
+ assert.throws(()=>bioxAction('nyvox:biox:copy:'+a,b));
+ assert.equal(bioxCopyCode(payload.embeds[0].toJSON().description),code);
+ assert.throws(()=>bioxCopyCode('sem código'));
 });

@@ -3,7 +3,7 @@ import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
 import { BioxLinks } from './biox.ts';
-import { bioxAction,bioxModal,bioxCodePayload,bioxSuccess } from './biox-ui.ts';
+import { bioxAction,bioxModal,bioxCodePayload,bioxSuccess,bioxCopyCode } from './biox-ui.ts';
 import { notificationChannel } from './notification-channel.ts';
 import { confirmManagement } from './management.ts';
 import { authorizeGiveaway } from './owners.ts';
@@ -29,6 +29,12 @@ client.on(Events.InteractionCreate,async i=>{
       const {action,username}=bioxAction(i.customId,i.user.id);
       if(i.isButton()&&action==='start'&&!username){await i.showModal(bioxModal(i.user.id));return;}
       if(i.isModalSubmit()&&action!=='modal'||i.isButton()&&action==='modal')throw new RuleError('Ação inválida.');
+      if(action==='copy'){
+        if(!i.isButton()||i.message.author.id!==client.user?.id||!i.message.flags.has(MessageFlags.Ephemeral))throw new RuleError('Abra seu código privado com .vincular.');
+        const code=biox.copyCode(i.user.id,bioxCopyCode(i.message.embeds[0]?.description??undefined));
+        await i.reply({content:code,flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});
+        return;
+      }
       await i.deferReply({flags:MessageFlags.Ephemeral});
       if(action==='confirm'){
         const p=await biox.confirm(i.user.id);

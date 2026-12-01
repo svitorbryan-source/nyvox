@@ -14,7 +14,7 @@ export function bioxModal(owner:string){
 }
 export function bioxAction(customId:string,actor:string){
  const [ns,area,action,owner,username,...rest]=customId.split(':');
- if(ns!=='nyvox'||area!=='biox'||owner!==actor||rest.length||!['start','confirm','modal'].includes(action)||username!==undefined&&(action!=='start'||!USERNAME.test(username)))throw new RuleError('Abra seu próprio painel com .vincular.');
+ if(ns!=='nyvox'||area!=='biox'||owner!==actor||rest.length||!['start','confirm','modal','copy'].includes(action)||username!==undefined&&(action!=='start'||!USERNAME.test(username)))throw new RuleError('Abra seu próprio painel com .vincular.');
  return {action,username};
 }
 export function bioxCode(p:{username:string;code:string}){
@@ -22,9 +22,15 @@ export function bioxCode(p:{username:string;code:string}){
 }
 export function bioxCodePayload(owner:string,p:{username:string;code:string}){
  const result=bioxCode(p);
- result.components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:biox:confirm:'+owner).setLabel('Confirmar código').setStyle(ButtonStyle.Success),new ButtonBuilder().setURL(BIOX_URL+'/'+p.username).setLabel('Abrir perfil').setStyle(ButtonStyle.Link)));
+ result.components.push(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:biox:copy:'+owner).setLabel('Copiar código').setEmoji('📋').setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId('nyvox:biox:confirm:'+owner).setLabel('Confirmar código').setStyle(ButtonStyle.Success),new ButtonBuilder().setURL(BIOX_URL+'/'+p.username).setLabel('Abrir perfil').setStyle(ButtonStyle.Link)));
  return result;
 }
 export function bioxSuccess(p:{username:string}){
  return embed('✅ BioX vinculada','Perfil **@'+escapeMarkdown(p.username)+'** conectado. Você pode remover o código da sua bio. Use .biox para abrir seu perfil.');
+}
+
+export function bioxCopyCode(description:string|undefined){
+ const codes=description?.match(/\bNYVOX-[a-f0-9]{32}\b/g)??[];
+ if(codes.length!==1)throw new RuleError('Código indisponível. Gere outro em .vincular.');
+ return codes[0];
 }

@@ -1,8 +1,12 @@
-# Nyvox — V0.4.1
+# Nyvox — V0.4.2
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V0.4.2
+
+Botão Copiar código: exibe apenas o código vigente em uma resposta efêmera, permitindo copiar pelo menu nativo do Discord (o bot não controla a área de transferência). Valida o proprietário, a origem privada da mensagem, a expiração e o hash do código, sem persistir o texto puro.
 
 ## V0.4.1
 
