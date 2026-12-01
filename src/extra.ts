@@ -4,14 +4,16 @@ import {RuleError} from './economy.ts';
 import type {Economy} from './economy.ts';
 import type {Giveaways} from './giveaways.ts';
 import type {CommandContext} from './commands.ts';
-import {ownerFor,authorizeGiveaway} from './owners.ts';
+import {ownerFor,authorizeGiveaway,authorizeSay} from './owners.ts';
+import {managementMenu} from './management.ts';
 import {quiz,answer,challenge,move,memory,pair} from './games.ts';
 import {SOURCES,parseOffer} from './promotions.ts';
 const cmd=(n:string,d:string)=>new SlashCommandBuilder().setName(n).setDescription(d).setDMPermission(false);
 const amount=(n:string,d:string,max=1000000000000)=>cmd(n,d).addIntegerOption(o=>o.setName('valor').setDescription('Quantidade ou posição').setMinValue(1).setMaxValue(max).setRequired(true));
-const code=(n:string,d:string)=>cmd(n,d).addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio').setRequired(true).setMaxLength(20));
+const code=(n:string,d:string)=>cmd(n,d).addStringOption(o=>o.setName('codigo').setDescription('Código opcional; sem código abre o menu').setMaxLength(20));
 const target=(n:string,d:string)=>cmd(n,d).addUserOption(o=>o.setName('usuario').setDescription('Outro membro').setRequired(true));
 export const extraDefinitions=[
+ cmd('say','Envie uma mensagem normal como Nyvox (equipe)').addStringOption(o=>o.setName('mensagem').setDescription('Texto da mensagem').setRequired(true).setMaxLength(1800)),
  cmd('banco','Consulte seu banco virtual'),amount('depositar','Guarde moedas'),amount('sacar','Retire moedas do banco'),
  cmd('missoes','Consulte ou resgate sua missão diária'),cmd('conquistas','Veja suas conquistas'),cmd('nivel','Veja seu nível e XP'),
  cmd('bio','Personalize seu perfil').addStringOption(o=>o.setName('mensagem').setDescription('Bio de até 160 caracteres; omita para limpar').setMaxLength(160)),
@@ -39,8 +41,18 @@ export async function extra(i:CommandContext,db:Economy,gw:Giveaways){
  case 'jogar':return send('🎮 Jogo da velha',move(g,u,i.amount??0));
  case 'memoria':return send('🧩 Memória',memory(g,u));
  case 'par':return send('🧩 Memória',pair(g,u,i.amount??0,Number(i.play)));
- case 'encerrar':authorizeGiveaway(u);gw.endEarly(g,i.code??'');db.audit(i.id,g,u,'Encerramento antecipado');return send('🎊 Sorteio','Encerramento solicitado. O resultado será anunciado automaticamente.');
- case 'resortear':{authorizeGiveaway(u);const winner=gw.reroll(g,i.code??'');db.audit(i.id,g,u,'Novo vencedor');return send('🏆 Novo vencedor','Sorteio '+i.code+'\n<@'+winner+'>\nVencedores atuais: '+gw.winners(g,i.code??'').map(x=>'<@'+x+'>').join(', '));}
+ case 'say':{const body=authorizeSay(u,g,i.message??'');await i.say(body);db.audit(i.id,g,u,'Mensagem .say publicada');return;}
+ case 'encerrar':case 'resortear':{
+  authorizeGiveaway(u);
+  if(!i.code){
+    const action=i.commandName;
+    const rows=action==='encerrar'?gw.active(g):gw.rerollable(g);
+    if(!rows.length)return send('🎁 Sorteios',action==='encerrar'?'Nenhum sorteio ativo neste servidor.':'Nenhum sorteio elegível para um novo vencedor.');
+    return i.reply(embed('🎁 Gerenciar sorteios','Selecione um sorteio. Você poderá confirmar antes de aplicar a ação.'),[managementMenu(action,u,rows)]);
+  }
+  if(i.commandName==='encerrar'){gw.endEarly(g,i.code);db.audit(i.id,g,u,'Encerramento antecipado');return send('🎊 Sorteio','Encerramento solicitado. O resultado será anunciado automaticamente.');}
+  const winner=gw.reroll(g,i.code);db.audit(i.id,g,u,'Novo vencedor');return send('🏆 Novo vencedor','Sorteio '+i.code+'\n<@'+winner+'>\nVencedores atuais: '+gw.winners(g,i.code).map(x=>'<@'+x+'>').join(', '));
+ }
  case 'promocoes':return send('🎁 Promoções oficiais',SOURCES.map(([n,url])=>'['+n+']('+url+')').join('\n')+'\nConfira os termos, região e elegibilidade em cada fonte.');
  case 'alertas':{if(!i.canManageGuild&&!ownerFor(u))throw new RuleError('Apenas quem gerencia o servidor pode configurar alertas.');if(i.play==='ativar'){db.alertChannel(g,i.channelId);return send('🔔 Alertas','Este canal receberá avisos do Xbox Wire e ofertas verificadas pela equipe.');}if(i.play==='desativar'){db.disableAlerts(g);return send('🔕 Alertas','Alertas desativados.');}throw new RuleError('Use ativar ou desativar.');}
  case 'oferta':{owner();const offer=parseOffer(i.message??'');const channel=db.alertChannel(g);if(!channel||channel!==i.channelId)throw new RuleError('Publique no canal de alertas configurado.');await send('🎁 Oferta oficial',escapeMarkdown(offer.text)+'\n'+offer.url+'\nVerifique a elegibilidade na fonte oficial.');db.audit(i.id,g,u,'Oferta publicada');return;}

@@ -16,6 +16,6 @@ export const CATEGORIES = [
   {id:'promocoes',title:'Promoções',items:[
     ['promocoes','Fontes oficiais','.promocoes'],['alertas','Configure alertas do Xbox e ofertas oficiais','.alertas ativar'],['convite','Adicione o Nyvox','.convite']]},
   {id:'equipe',title:'Equipe Nyvox',items:[
-    ['recado','Publique um recado oficial','.recado Olá, comunidade!'],['encerrar','Encerre um sorteio','.encerrar CODIGO'],['resortear','Escolha outro vencedor','.resortear CODIGO'],['painel','Estatísticas e ações','.painel'],['historico','Histórico da equipe','.historico'],['oferta','Publique uma oferta oficial','.oferta LINK descrição']]},
+    ['say','Envie texto normal como Nyvox','.say Olá!'],['recado','Publique um recado oficial','.recado Olá, comunidade!'],['encerrar','Encerre um sorteio','.encerrar'],['resortear','Escolha outro vencedor','.resortear'],['painel','Estatísticas e ações','.painel'],['historico','Histórico da equipe','.historico'],['oferta','Publique uma oferta oficial','.oferta LINK descrição']]},
 ] as const;
 export function normalizeCategory(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();}

@@ -13,9 +13,11 @@ export function embed(title:string,description:string,banner?:Banner){
 export function brandedPayload(e:EmbedBuilder,allowAttachments=true){
   const kind=banners.get(e);
   if(kind&&allowAttachments){
-    const name=kind+'-nyvox.jpg';
     try{
-      const attachment=readFileSync(new URL('../assets/'+name,import.meta.url));
+      let name=kind+'-nyvox.png';
+      let attachment:Buffer;
+      try{attachment=readFileSync(new URL('../assets/'+name,import.meta.url));}
+      catch{ name=kind+'-nyvox.jpg';attachment=readFileSync(new URL('../assets/'+name,import.meta.url));}
       return {embeds:[new EmbedBuilder().setColor(COLOR).setImage('attachment://'+name),e],files:[{attachment,name}]};
     }catch{console.error('Banner indisponível:',kind);}
   }
@@ -28,7 +30,7 @@ export function giveawayView(row:Giveaway,count?:number,winners:string[]=row.win
   const e=embed(row.closed?'🎊 Sorteio encerrado':'🎉 Sorteio aberto',row.closed?(row.winner?'Parabéns ao vencedor!':'Não houve participantes.'):'Inscrições abertas. Boa sorte a todos!','sorteio');
   e.addFields({name:'🎁 Prêmio',value:escapeMarkdown(row.prize)},{name:'👤 Organizador',value:'<@'+row.host_id+'>',inline:true},{name:'🕒 Encerramento',value:'<t:'+Math.floor(row.ends_at/1000)+':f>\n<t:'+Math.floor(row.ends_at/1000)+':R>',inline:true});
   if(count!==undefined)e.addFields({name:'👥 Participantes',value:String(count),inline:true});
-  e.addFields({name:'🏆 Vagas de vencedor',value:String(winnerCount),inline:true});
+  e.addFields({name:'🏆 Vencedores previstos',value:String(winnerCount),inline:true});
   if(row.closed)e.addFields({name:'🏆 Vencedores',value:winners.length?winners.map(x=>'<@'+x+'>').join(', '):'Nenhum participante'});
   else e.addFields({name:'Como participar sem botão',value:'`.participar '+row.id+'`'});
   return e.setFooter({text:'Nyvox • Código: '+row.id});

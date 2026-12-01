@@ -55,6 +55,11 @@ export class Giveaways {
       return this.count(id);
     });
   }
+  rerollable(g:string):Giveaway[]{
+    return this.db.prepare(`SELECT * FROM giveaways x WHERE guild_id=? AND closed=1 AND announced=1 AND winner IS NOT NULL
+      AND EXISTS(SELECT 1 FROM giveaway_entries e WHERE e.giveaway_id=x.id AND e.user_id<>x.winner AND NOT EXISTS(SELECT 1 FROM giveaway_winners w WHERE w.giveaway_id=x.id AND w.user_id=e.user_id))
+      ORDER BY ends_at DESC LIMIT 20`).all(g) as Giveaway[];
+  }
   winnerCount(id:string){return Number(this.db.prepare('SELECT winner_count FROM giveaway_settings WHERE giveaway_id=?').get(id)?.winner_count??1);}
   winners(g:string,id:string):string[]{
     const row=this.get(g,id);if(!row)return [];

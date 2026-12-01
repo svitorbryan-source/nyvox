@@ -33,6 +33,7 @@ export function parsePrefix(content:string):Parsed|null {
       if(args.length!==2||!args.every(a=>/^[1-8]$/.test(a)))throw new RuleError('Use .par 1 2 (posições de 1 a 8).');
       return {name,amount:Number(args[0]),play:args[1]};
     case 'encerrar':case 'resortear':
+      if(!args.length)return {name};
       if(args.length!==1||!/^\d{17,20}$/.test(args[0]))throw new RuleError('Informe o código do sorteio.');
       return {name,code:args[0]};
     case 'alertas':
@@ -41,6 +42,11 @@ export function parsePrefix(content:string):Parsed|null {
     case 'oferta':{
       const message=content.slice(PREFIX.length).trim().replace(/^oferta\s*/i,'').trim();
       if(!message)throw new RuleError('Use .oferta LINK_OFICIAL descrição.');
+      return {name,message};
+    }
+    case 'say': {
+      const message=content.slice(PREFIX.length).trim().replace(/^say\s*/i,'').trim();
+      if(!message||message.length>1800)throw new RuleError('Use .say seguido de uma mensagem de até 1800 caracteres.');
       return {name,message};
     }
     case 'recado': {

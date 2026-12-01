@@ -1,8 +1,12 @@
-# Nyvox — V0.3.0
+# Nyvox — V0.3.1
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V0.3.1
+
+`.say Olá!` envia uma mensagem normal, sem assinatura pública nem embed, e apaga o comando depois da publicação. Apenas os três donos, no servidor oficial, podem usar. Menções não são disparadas, prévias de links são suprimidas e o histórico interno guarda autor, ação e data, não o texto. O Discord mantém a identificação APP e o horário padrão. Use Gerenciar mensagens no canal ou /say, que confirma em privado. .encerrar e .resortear sem código abrem menus com confirmação. Para banners de maior resolução, coloque os PNGs aprovados em assets/geral-nyvox.png, assets/recado-nyvox.png e assets/sorteio-nyvox.png. Os JPGs existentes continuam como fallback. O Discord define o tamanho máximo de exibição.
 
 ## V0.3.0
 

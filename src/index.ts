@@ -2,6 +2,7 @@ import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, Permissi
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
+import { confirmManagement } from './management.ts';
 import { authorizeGiveaway } from './owners.ts';
 import { endTime } from './schedule.ts';
 import { pollXbox } from './alerts.ts';
@@ -14,7 +15,53 @@ const db=new Economy(path);
 const giveaways=new Giveaways(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],allowedMentions:{parse:[]}});
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('.ajuda | /ajuda', {type:ActivityType.Playing});});
+const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
+  if(i.isStringSelectMenu()&&i.customId.startsWith('nyvox:manage:')){
+    try{
+      authorizeGiveaway(i.user.id);
+      const [, ,action,owner]=i.customId.split(':');
+      if(owner!==i.user.id||!i.guildId||(action!=='encerrar'&&action!=='resortear'))throw new RuleError('Abra seu próprio menu de sorteios.');
+      const id=i.values[0],row=giveaways.get(i.guildId,id);
+      if(!row||(action==='encerrar'?!giveaways.active(i.guildId).some(r=>r.id===id):!giveaways.rerollable(i.guildId).some(r=>r.id===id)))throw new RuleError('Este sorteio não está mais disponível para essa ação.');
+      await i.update({embeds:[embed('Confirmar ação',action==='encerrar'?'Encerrar este sorteio agora?':'Substituir um dos vencedores por um participante que nunca venceu?').addFields({name:'Prêmio',value:row.prize})],components:[confirmManagement(action,owner,id)],allowedMentions:{parse:[]}});
+    }catch(e){await i.reply({content:e instanceof RuleError?e.message:'Não foi possível abrir o sorteio.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
+    return;
+  }
+  if(i.isButton()&&(i.customId.startsWith('nyvox:confirm:')||i.customId.startsWith('nyvox:cancel:'))){
+    try{
+      authorizeGiveaway(i.user.id);
+      if(!i.guildId)throw new RuleError('Use em um servidor.');
+      const parts=i.customId.split(':');
+      if(parts[1]==='cancel'){
+        if(parts[2]!==i.user.id)throw new RuleError('Este menu pertence a outro usuário.');
+        await i.update({embeds:[embed('Ação cancelada','Nenhum sorteio foi alterado.')],components:[]});return;
+      }
+      const action=parts[2],owner=parts[3],id=parts[4];
+      if(owner!==i.user.id||!/^\d{17,20}$/.test(id??'')||(action!=='encerrar'&&action!=='resortear'))throw new RuleError('Ação inválida.');
+      // A confirmation is consumed before mutating state to prevent repeat clicks.
+      if(i.message.components.length===0)throw new RuleError('Este menu já foi utilizado.');
+      const key=i.message.id;
+      if(managementBusy.has(key))throw new RuleError('Esta ação já está em processamento.');
+      managementBusy.add(key);
+      try{
+        await i.update({embeds:[embed('Processando','Aplicando ação ao sorteio.')],components:[]});
+        if(action==='encerrar'){
+          giveaways.endEarly(i.guildId,id);db.audit(i.id,i.guildId,i.user.id,'Encerramento antecipado');
+          await i.editReply({embeds:[embed('🎊 Sorteio','Encerramento solicitado. O resultado será anunciado automaticamente.')]});
+          void settleGiveaways();
+        }else{
+          const winner=giveaways.reroll(i.guildId,id);db.audit(i.id,i.guildId,i.user.id,'Novo vencedor');
+          await i.editReply({embeds:[embed('🏆 Novo vencedor','Sorteio '+id+'\n<@'+winner+'>\nVencedores atuais: '+giveaways.winners(i.guildId,id).map(x=>'<@'+x+'>').join(', '))],allowedMentions:{parse:[]}});
+        }
+      }finally{managementBusy.delete(key);}
+    }catch(e){
+      const content=e instanceof RuleError?e.message:'Não foi possível concluir a ação.';
+      if(i.replied)await i.editReply({embeds:[embed('Não foi possível concluir',content)],components:[]}).catch(()=>{});
+      else await i.reply({content,flags:MessageFlags.Ephemeral}).catch(()=>{});
+    }
+    return;
+  }
   if(i.isButton()&&i.customId==='nyvox:create'){
     try{
       authorizeGiveaway(i.user.id);
@@ -76,6 +123,12 @@ client.on(Events.MessageCreate,async m=>{
       minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
       reply:(embed,components=[])=>m.reply({...brandedPayload(embed,attach),components,allowedMentions:{parse:[],repliedUser:false}}),
       privateReply:async embed=>{try{await m.author.send({embeds:[embed],allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber o painel da equipe.');}},
+      say:async body=>{
+        if(!m.deletable)throw new RuleError('Para usar .say, conceda Gerenciar mensagens neste canal. Ou use /say.');
+        if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
+        await m.channel.send({content:body,allowedMentions:{parse:[]},flags:MessageFlags.SuppressEmbeds});
+        try{await m.delete();}catch{await m.reply({content:'Mensagem publicada, mas não consegui apagar o comando original.',allowedMentions:{parse:[],repliedUser:false}}).catch(()=>{});}
+      },
       notice:async embed=>{
         if(!m.deletable)throw new RuleError('Para publicar sem mostrar seu comando, conceda ao Nyvox a permissão Gerenciar mensagens neste canal. Você também pode usar /recado.');
         if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
