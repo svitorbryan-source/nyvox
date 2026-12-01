@@ -1,11 +1,12 @@
 import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType } from 'discord.js';
 import { Economy, RuleError } from './economy.ts';
-import { execute } from './commands.ts';
+import { execute, runCommand } from './commands.ts';
+import { parsePrefix } from './prefix.ts';
 import { required } from './config.ts';
 const token=required('DISCORD_TOKEN');
 const db=new Economy(process.env.DATABASE_PATH?.trim() || './data/bot.sqlite');
-const client=new Client({intents:[GatewayIntentBits.Guilds],allowedMentions:{parse:[]}});
-client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('/ajuda', {type:ActivityType.Playing});});
+const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],allowedMentions:{parse:[]}});
+client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('n.ajuda | /ajuda', {type:ActivityType.Playing});});
 client.on(Events.InteractionCreate,async i=>{
   if(!i.isChatInputCommand()) return;
   try {await execute(i,db);} catch(e) {
@@ -14,6 +15,25 @@ client.on(Events.InteractionCreate,async i=>{
       if(i.replied || i.deferred) await i.followUp({content,flags:MessageFlags.Ephemeral});
       else await i.reply({content,flags:MessageFlags.Ephemeral});
     } catch {console.error('Não foi possível responder à interação.');}
+  }
+});
+client.on(Events.MessageCreate,async m=>{
+  if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
+  if(!m.content.toLowerCase().startsWith('n.')) return;
+  try {
+    const parsed=parsePrefix(m.content);
+    if(!parsed) return;
+    const target=parsed.targetId?m.mentions.users.get(parsed.targetId):undefined;
+    if(parsed.targetId && !target) throw new RuleError('Mencione um membro válido.');
+    await runCommand({
+      guildId:m.guildId,user:m.author,id:m.id,commandName:parsed.name,ping:client.ws.ping,
+      target,amount:parsed.amount,item:parsed.item,play:parsed.play,
+      reply:embed=>m.reply({embeds:[embed],allowedMentions:{parse:[],repliedUser:false}}),
+    },db);
+  } catch(e) {
+    if(!(e instanceof RuleError)) console.error('Falha no comando de prefixo:',e instanceof Error?e.name:'Erro');
+    try {await m.reply({content:e instanceof RuleError?e.message:'Não foi possível concluir o comando. Tente novamente.',allowedMentions:{parse:[],repliedUser:false}});}
+    catch {console.error('Não foi possível responder à mensagem.');}
   }
 });
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));

@@ -1,4 +1,4 @@
-# Nyvox — V0.1.1
+# Nyvox — V0.1.2
 
 Seu servidor, novas possibilidades.
 
@@ -6,7 +6,7 @@ Bot multifuncional para Discord, em português e sem moderação. Economia virtu
 
 ## Instalação
 
-Requer Node.js 24 ou superior e um aplicativo próprio no Discord. No portal de desenvolvedores, habilite Guild Install com os escopos bot e applications.commands e as permissões View Channels, Send Messages e Embed Links. Não conceda Administrator nem habilite intents privilegiadas.
+Requer Node.js 24 ou superior e um aplicativo próprio no Discord. No portal de desenvolvedores, habilite Guild Install com os escopos bot e applications.commands e as permissões View Channels, Send Messages e Embed Links. Não conceda Administrator. Habilite apenas a intenção privilegiada Message Content na aba Bot para permitir o prefixo n. (presença e membros desativadas).
 
 No diretório privado do Termux:
 
@@ -28,9 +28,15 @@ Preencha DISCORD_TOKEN, DISCORD_CLIENT_ID e DISCORD_GUILD_ID no .env local. Nunc
 
 /ajuda, /ping, /saldo, /daily, /pagar, /ranking, /perfil, /loja, /comprar, /inventario, /equipar, /jokenpo e /dado.
 
+Todos os comandos também funcionam com o prefixo `n.` (por exemplo, `n.ajuda`, `n.daily`, `n.pagar @usuario 25`, `n.comprar estrela` e `n.jokenpo pedra`). O conteúdo das mensagens não é armazenado; somente comandos reconhecidos são executados.
+
 ## Arquitetura
 
 TypeScript, discord.js e SQLite local via node:sqlite. A economia utiliza transações atômicas, parâmetros SQL e isolamento por servidor. O banco fica em data/bot.sqlite por padrão. Para backup, pare o processo e copie o diretório data. Execute uma única instância; SQLite local não deve ser utilizado em filesystem efêmero. O .env, as dependências e o banco são ignorados pelo Git.
+
+## Versão 0.1.2
+
+Adicionado prefixo n. com a mesma lógica de comandos de barra e testes de interpretação. Ative Message Content no portal antes de iniciar.
 
 ## Versão 0.1.1
 
