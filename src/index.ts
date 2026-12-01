@@ -18,7 +18,7 @@ client.on(Events.InteractionCreate,async i=>{
       const id=i.customId.slice('nyvox:join:'.length);
       if(!/^\d{17,20}$/.test(id))throw new RuleError('Sorteio inválido.');
       const row=giveaways.get(i.guildId,id);
-      if(!row||row.channel_id!==i.channelId)throw new RuleError('Este sorteio não está disponível neste canal.');
+      if(!row)throw new RuleError('Este sorteio não está disponível neste servidor.');
       const n=giveaways.join(i.guildId,id,i.user.id);
       await i.reply({embeds:[embed('✅ Participação confirmada','Você está concorrendo! Total de participantes: **'+n+'**.')],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});
     }catch(e){
