@@ -1,7 +1,7 @@
-import { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, escapeMarkdown } from 'discord.js';
 import type { ChatInputCommandInteraction, User } from 'discord.js';
 import { CATEGORIES, normalizeCategory } from './help.ts';
-import { TEAM, ownerFor, authorizeNotice } from './owners.ts';
+import { TEAM, ownerFor, authorizeNotice, authorizeGiveaway } from './owners.ts';
 import { Giveaways } from './giveaways.ts';
 import { randomInt } from 'node:crypto';
 import { Economy, SHOP, DAILY_REWARD, RuleError } from './economy.ts';
@@ -29,7 +29,7 @@ export const definitions = [
   command('semanal','Resgate 350 moedas por semana'),
   command('caraoucoroa','Tente acertar o lado da moeda, sem apostas').addStringOption(o=>o.setName('jogada').setDescription('Seu palpite').setRequired(true).addChoices({name:'Cara',value:'cara'},{name:'Coroa',value:'coroa'})),
   command('adivinhar','Tente acertar um número entre 1 e 5').addIntegerOption(o=>o.setName('valor').setDescription('Seu palpite').setRequired(true).setMinValue(1).setMaxValue(5)),
-  command('sorteio','Crie um sorteio gratuito').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).addIntegerOption(o=>o.setName('minutos').setDescription('Duração em minutos').setRequired(true).setMinValue(1).setMaxValue(10080)).addStringOption(o=>o.setName('premio').setDescription('Prêmio simbólico, sem cobrança').setRequired(true).setMaxLength(100)),
+  command('sorteio','Crie um sorteio gratuito (donos do Nyvox)').addIntegerOption(o=>o.setName('minutos').setDescription('Duração em minutos').setRequired(true).setMinValue(1).setMaxValue(10080)).addStringOption(o=>o.setName('premio').setDescription('Prêmio simbólico, sem cobrança').setRequired(true).setMaxLength(100)),
   command('participar','Participe gratuitamente de um sorteio').addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio').setRequired(true).setMaxLength(20)),
   command('sorteios','Consulte um sorteio pelo código').addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio').setRequired(true).setMaxLength(20)),
 ];
@@ -53,7 +53,6 @@ type CommandContext = {
   category?:string;
   message?:string;
   channelId:string;
-  canManageGuild:boolean;
   reply: (embed: EmbedBuilder) => Promise<unknown>;
 };
 export async function execute(i:ChatInputCommandInteraction, db:Economy, giveaways:Giveaways) {
@@ -62,7 +61,7 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
     guildId:i.guildId,user:i.user,id:i.id,commandName:i.commandName,ping:i.client.ws.ping,
     target:i.options.getUser('usuario') ?? undefined,
     category:i.options.getString('categoria')??undefined,message:i.options.getString('mensagem')??undefined,
-    channelId:i.channelId,canManageGuild:i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)??false,
+    channelId:i.channelId,
     minutes:i.options.getInteger('minutos')??undefined,prize:i.options.getString('premio')??undefined,code:i.options.getString('codigo')??undefined,
     amount:i.options.getInteger('valor') ?? undefined,
     item:i.options.getString('item') ?? undefined,
@@ -118,7 +117,7 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
       return send('🔮 Adivinhe',`O número era **${result}**. ${result===i.amount?'Você acertou!':'Tente novamente!'}`);
     }
     case 'sorteio': {
-      if(!i.canManageGuild)throw new RuleError('Apenas quem pode gerenciar o servidor pode criar sorteios.');
+      authorizeGiveaway(u);
       const r=giveaways.create(g,i.channelId,u,i.id,i.prize??'',i.minutes??0);
       return i.reply(embed('🎉 Sorteio aberto','Participe gratuitamente.').addFields({name:'Prêmio',value:escapeMarkdown(r.prize)},{name:'Organizador',value:`<@${u}>`,inline:true},{name:'Encerramento',value:`<t:${Math.floor(r.ends_at/1000)}:R>`,inline:true},{name:'Código',value:r.id},{name:'Como participar',value:`\`n.participar ${r.id}\` ou /participar`}));
     }

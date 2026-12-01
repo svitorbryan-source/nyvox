@@ -31,3 +31,9 @@ export function authorizeNotice(userId:string,guildId:string,message:string,env:
   if(!body||body.length>1500)throw new RuleError('Escreva um recado de 1 a 1500 caracteres.');
   return {owner,body};
 }
+
+export function authorizeGiveaway(userId:string,env:Env=configuredEnv()) {
+  const owner=ownerFor(userId,env);
+  if(!owner)throw new RuleError('Somente os donos do Nyvox podem criar sorteios.');
+  return owner;
+}

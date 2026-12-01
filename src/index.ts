@@ -1,4 +1,4 @@
-import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
+import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, escapeMarkdown } from 'discord.js';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed } from './commands.ts';
 import { Giveaways } from './giveaways.ts';
@@ -31,7 +31,7 @@ client.on(Events.MessageCreate,async m=>{
     await runCommand({
       guildId:m.guildId,user:m.author,id:m.id,commandName:parsed.name,ping:client.ws.ping,
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
-      channelId:m.channelId,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,
+      channelId:m.channelId,
       minutes:parsed.minutes,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
       reply:embed=>m.reply({embeds:[embed],allowedMentions:{parse:[],repliedUser:false}}),
     },db,giveaways);

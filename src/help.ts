@@ -8,7 +8,7 @@ export const CATEGORIES = [
   {id:'diversao',title:'Diversão',items:[
     ['jokenpo','Pedra, papel ou tesoura','n.jokenpo pedra'],['dado','Role um dado','n.dado'],['caraoucoroa','Adivinhe o lado da moeda','n.caraoucoroa cara'],['adivinhar','Acerte um número de 1 a 5','n.adivinhar 3']]},
   {id:'sorteios',title:'Sorteios',items:[
-    ['sorteio','Crie um sorteio (Gerenciar servidor)','n.sorteio 10 Badge especial'],['participar','Entre gratuitamente','n.participar CODIGO'],['sorteios','Consulte um sorteio','n.sorteios CODIGO']]},
+    ['sorteio','Crie um sorteio (donos do Nyvox)','n.sorteio 10 Badge especial'],['participar','Entre gratuitamente','n.participar CODIGO'],['sorteios','Consulte um sorteio','n.sorteios CODIGO']]},
   {id:'equipe',title:'Equipe Nyvox',items:[
     ['recado','Publique um recado oficial (donos)','n.recado Olá, comunidade!']]},
 ] as const;

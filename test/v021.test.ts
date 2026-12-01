@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ownerFor,authorizeNotice} from '../src/owners.ts';
+import {ownerFor,authorizeNotice,authorizeGiveaway} from '../src/owners.ts';
 import {parsePrefix} from '../src/prefix.ts';
 import {Economy,DAY} from '../src/economy.ts';
 import {CATEGORIES,normalizeCategory} from '../src/help.ts';
@@ -31,4 +31,11 @@ test('posição no ranking usa desempate e isolamento',()=>{
     assert.equal(db.position('g','c'),1);assert.equal(db.position('g','a'),2);
     assert.equal(db.position('g','b'),3);assert.equal(db.position('outro','c'),null);
   }finally{db.close();}
+});
+
+test('criação de sorteios exclusiva dos três IDs autorizados',()=>{
+  for(const id of [hz,jk,k4])assert.equal(authorizeGiveaway(id,env).key,ownerFor(id,env)?.key);
+  assert.throws(()=>authorizeGiveaway('555555555555555555',env));
+  assert.throws(()=>authorizeGiveaway(hz,{}));
+  assert.throws(()=>authorizeGiveaway(hz,{...env,NYVOX_OWNER_JK_ID:hz}));
 });
