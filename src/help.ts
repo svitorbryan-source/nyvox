@@ -1,6 +1,6 @@
 export const CATEGORIES = [
   {id:'geral',title:'Geral',items:[
-    ['ajuda','Conheça os comandos','.ajuda economia'],['ping','Verifique a conexão','.ping'],['sobre','Conheça o Nyvox','.sobre'],['donos','Conheça a equipe','.donos'],['termo','Leia os termos e regras','.termo']]},
+    ['ajuda','Conheça os comandos','.ajuda economia'],['ping','Verifique a conexão','.ping'],['sobre','Conheça o Nyvox','.sobre'],['donos','Conheça a equipe','.donos'],['termo','Consulte os termos oficiais do Discord','.termo']]},
   {id:'economia',title:'Economia',items:[
     ['saldo','Consulte a carteira','.saldo'],['daily','100 moedas a cada 24 h','.daily'],['trabalho','50 moedas a cada hora','.trabalho'],['semanal','350 moedas a cada 7 dias','.semanal'],['pagar','Transfira moedas','.pagar @membro 100'],['ranking','Veja os maiores saldos','.ranking']]},
   {id:'perfil',title:'Perfil e loja',items:[

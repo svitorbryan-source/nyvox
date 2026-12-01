@@ -14,7 +14,7 @@ const amount=(n:string,d:string,max=1000000000000)=>cmd(n,d).addIntegerOption(o=
 const code=(n:string,d:string)=>cmd(n,d).addStringOption(o=>o.setName('codigo').setDescription('Código opcional; sem código abre o menu').setMaxLength(20));
 const target=(n:string,d:string)=>cmd(n,d).addUserOption(o=>o.setName('usuario').setDescription('Outro membro').setRequired(true));
 export const extraDefinitions=[
- cmd('termo','Leia os termos de uso e regras da comunidade'),
+ cmd('termo','Consulte os termos e políticas oficiais do Discord'),
  cmd('notificacoes','Crie ou configure o canal oficial de ofertas'),
  cmd('say','Envie uma mensagem normal como Nyvox (equipe)').addStringOption(o=>o.setName('mensagem').setDescription('Texto da mensagem').setRequired(true).setMaxLength(1800)),
  cmd('banco','Consulte seu banco virtual'),amount('depositar','Guarde moedas'),amount('sacar','Retire moedas do banco'),
