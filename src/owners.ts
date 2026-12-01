@@ -6,12 +6,23 @@ export const TEAM = [
   { name:'K4', role:'Subdono', key:'NYVOX_OWNER_K4_ID' },
 ] as const;
 type Env=Record<string,string|undefined>;
-export function ownerFor(userId:string,env:Env=process.env) {
+
+// Fixed project defaults; explicit hosting environment values can override or disable access.
+function configuredEnv(): Env {
+  return {
+    NYVOX_OWNER_HZ_ID:'1339727259300397178',
+    NYVOX_OWNER_JK_ID:'1470421990744784978',
+    NYVOX_OWNER_K4_ID:'808786374294896691',
+    DISCORD_GUILD_ID:'1576487031931015321',
+    ...process.env,
+  };
+}
+export function ownerFor(userId:string,env:Env=configuredEnv()) {
   if(!/^\d{17,20}$/.test(userId))return undefined;
   const matches=TEAM.filter(member=>env[member.key]?.trim()===userId);
   return matches.length===1?matches[0]:undefined;
 }
-export function authorizeNotice(userId:string,guildId:string,message:string,env:Env=process.env) {
+export function authorizeNotice(userId:string,guildId:string,message:string,env:Env=configuredEnv()) {
   const owner=ownerFor(userId,env);
   if(!owner)throw new RuleError('Este comando é exclusivo dos donos do Nyvox.');
   const home=env.DISCORD_GUILD_ID?.trim();
