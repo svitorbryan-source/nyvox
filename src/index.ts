@@ -15,8 +15,8 @@ client.on(Events.InteractionCreate,async i=>{
   try {await execute(i,db,giveaways);} catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando:',i.commandName,e instanceof Error?e.name:'Erro');
     try {const content=e instanceof RuleError?e.message:'Não foi possível concluir o comando. Tente novamente.';
-      if(i.replied || i.deferred) await i.followUp({content,flags:MessageFlags.Ephemeral});
-      else await i.reply({content,flags:MessageFlags.Ephemeral});
+      if(i.replied || i.deferred) await i.followUp({embeds:[embed('Não foi possível concluir',content)],flags:MessageFlags.Ephemeral});
+      else await i.reply({embeds:[embed('Não foi possível concluir',content)],flags:MessageFlags.Ephemeral});
     } catch {console.error('Não foi possível responder à interação.');}
   }
 });
@@ -32,12 +32,12 @@ client.on(Events.MessageCreate,async m=>{
       guildId:m.guildId,user:m.author,id:m.id,commandName:parsed.name,ping:client.ws.ping,
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
       channelId:m.channelId,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,
-      minutes:parsed.minutes,prize:parsed.prize,code:parsed.code,
+      minutes:parsed.minutes,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
       reply:embed=>m.reply({embeds:[embed],allowedMentions:{parse:[],repliedUser:false}}),
     },db,giveaways);
   } catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando de prefixo:',e instanceof Error?e.name:'Erro');
-    try {await m.reply({content:e instanceof RuleError?e.message:'Não foi possível concluir o comando. Tente novamente.',allowedMentions:{parse:[],repliedUser:false}});}
+    try {await m.reply({embeds:[embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')],allowedMentions:{parse:[],repliedUser:false}});}
     catch {console.error('Não foi possível responder à mensagem.');}
   }
 });

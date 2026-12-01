@@ -1,4 +1,4 @@
-# Nyvox — V0.2.0
+# Nyvox — V0.2.1
 
 Seu servidor, novas possibilidades.
 
@@ -29,6 +29,10 @@ Preencha DISCORD_TOKEN, DISCORD_CLIENT_ID e DISCORD_GUILD_ID no .env local. Nunc
 /ajuda, /ping, /saldo, /daily, /pagar, /ranking, /perfil, /loja, /comprar, /inventario, /equipar, /jokenpo e /dado.
 
 Todos os comandos também funcionam com o prefixo `n.` (por exemplo, `n.ajuda`, `n.daily`, `n.pagar @usuario 25`, `n.comprar estrela` e `n.jokenpo pedra`). O conteúdo das mensagens não é armazenado; somente comandos reconhecidos são executados.
+
+## Novidades V0.2.1
+
+Central de ajuda por categorias, 23 comandos, perfil com ranking, loja e sorteios organizados, créditos Hz (fundador), JK e K4 (subdonos). Configure NYVOX_OWNER_HZ_ID, NYVOX_OWNER_JK_ID e NYVOX_OWNER_K4_ID com IDs individuais do Discord e DISCORD_GUILD_ID com o servidor oficial. Sem IDs válidos, recados ficam bloqueados. Use `n.recado Olá, comunidade!` ou `/recado mensagem:...` no servidor oficial. O recado é assinado pelo dono e não dispara menções. Execute npm run register para atualizar os comandos de barra. Não há novas dependências nem alterações destrutivas no banco.
 
 ## Novidades V0.2
 

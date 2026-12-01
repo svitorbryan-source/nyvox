@@ -1,5 +1,7 @@
 import { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
 import type { ChatInputCommandInteraction, User } from 'discord.js';
+import { CATEGORIES, normalizeCategory } from './help.ts';
+import { TEAM, ownerFor, authorizeNotice } from './owners.ts';
 import { Giveaways } from './giveaways.ts';
 import { randomInt } from 'node:crypto';
 import { Economy, SHOP, DAILY_REWARD, RuleError } from './economy.ts';
@@ -7,7 +9,10 @@ import { Economy, SHOP, DAILY_REWARD, RuleError } from './economy.ts';
 const command = (name:string,description:string) => new SlashCommandBuilder().setName(name).setDescription(description).setDMPermission(false);
 const options = SHOP.map(x => ({ name:x.name, value:x.id }));
 export const definitions = [
-  command('ajuda','Conheça os comandos do bot'),
+  command('ajuda','Conheça os comandos do bot').addStringOption(o=>o.setName('categoria').setDescription('Escolha uma categoria').addChoices(...CATEGORIES.map(c=>({name:c.title,value:c.id})))),
+  command('sobre','Informações sobre o Nyvox'),
+  command('donos','Conheça os donos do Nyvox'),
+  command('recado','Publique um recado oficial da equipe').addStringOption(o=>o.setName('mensagem').setDescription('Texto do recado').setRequired(true).setMaxLength(1500)),
   command('ping','Consulte a latência do bot'),
   command('saldo','Confira suas moedas virtuais').addUserOption(o=>o.setName('usuario').setDescription('Outro membro')),
   command('daily','Resgate sua recompensa diária'),
@@ -30,7 +35,7 @@ export const definitions = [
 ];
 const fmt = (v:number) => v.toLocaleString('pt-BR');
 const badge = (id:string|null) => SHOP.find(x=>x.id===id)?.name ?? 'Nenhum';
-export const embed = (title:string, description:string) => new EmbedBuilder().setColor(0x8B5CF6).setAuthor({name:'NYVOX • seu servidor, novas possibilidades'}).setTitle(title).setDescription(description).setFooter({text:'Nyvox • Economia virtual sem valor monetário'}).setTimestamp();
+export const embed = (title:string, description:string) => new EmbedBuilder().setColor(0x8B5CF6).setTitle(title).setDescription(description).setFooter({text:'Nyvox'});
 
 type CommandContext = {
   guildId: string;
@@ -45,6 +50,8 @@ type CommandContext = {
   minutes?:number;
   prize?:string;
   code?:string;
+  category?:string;
+  message?:string;
   channelId:string;
   canManageGuild:boolean;
   reply: (embed: EmbedBuilder) => Promise<unknown>;
@@ -54,6 +61,7 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
   return runCommand({
     guildId:i.guildId,user:i.user,id:i.id,commandName:i.commandName,ping:i.client.ws.ping,
     target:i.options.getUser('usuario') ?? undefined,
+    category:i.options.getString('categoria')??undefined,message:i.options.getString('mensagem')??undefined,
     channelId:i.channelId,canManageGuild:i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)??false,
     minutes:i.options.getInteger('minutos')??undefined,prize:i.options.getString('premio')??undefined,code:i.options.getString('codigo')??undefined,
     amount:i.options.getInteger('valor') ?? undefined,
@@ -67,14 +75,29 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
   const target = () => i.target ?? i.user;
   const send = (title:string, description:string) => i.reply(embed(title,description));
   switch(i.commandName) {
-    case 'ajuda': return send('Comandos',definitions.map(d=>`**/${d.name}** · \`n.${d.name}\` — ${d.description}`).join('\n'));
-    case 'ping': return send('Conexão',`Gateway: ${i.ping} ms`);
-    case 'saldo': { const t=target(); return send('Carteira',`<@${t.id}> possui **${fmt(db.profile(g,t.id).balance)} moedas**.`); }
-    case 'daily': { const result=db.daily(g,u); return send('Recompensa diária',result.ok?`Você recebeu **${DAILY_REWARD} moedas**! Próximo resgate <t:${Math.floor(result.next/1000)}:R>.`:`Você já resgatou. Volte <t:${Math.floor(result.next/1000)}:R>.`); }
+    case 'ajuda': {
+      const own=ownerFor(u);
+      const visible=CATEGORIES.filter(c=>c.id!=='equipe'||own);
+      if(i.category){
+        const c=visible.find(x=>x.id===normalizeCategory(i.category!));
+        if(!c)throw new RuleError('Categoria não encontrada. Use n.ajuda para ver as opções.');
+        return i.reply(embed(c.title,'Use os comandos com `n.` ou `/`.').addFields(c.items.map(([name,desc,example])=>({name:`/${name} · n.${name}`,value:`${desc}\nExemplo: \`${example}\``}))));
+      }
+      return i.reply(embed('Central de comandos','Seu servidor, novas possibilidades.\nEscolha uma categoria para ver os comandos e exemplos.').addFields(visible.map(c=>({name:`${c.title} · ${c.items.length} comandos`,value:`\`n.ajuda ${c.id}\` — ${c.items.map(x=>x[0]).join(', ')}`}))).setFooter({text:'Nyvox • Também disponível em /ajuda'}));
+    }
+    case 'sobre': return i.reply(embed('Conheça o Nyvox','Economia, perfis, diversão e sorteios em um só lugar.').addFields({name:'Versão',value:'0.2.1',inline:true},{name:'Comandos',value:String(definitions.length),inline:true},{name:'Equipe',value:'Hz · JK · K4'},{name:'Comece aqui',value:'`n.ajuda` ou `/ajuda`'}));
+    case 'donos': return i.reply(embed('Equipe Nyvox','Conheça quem desenvolve e administra o projeto.').addFields(TEAM.map(x=>({name:x.role,value:x.name,inline:true}))));
+    case 'recado': {
+      const notice=authorizeNotice(u,g,i.message??'');
+      return i.reply(embed('Comunicado Nyvox',escapeMarkdown(notice.body)).setFooter({text:`Publicado por ${notice.owner.name} • ${notice.owner.role}`}).setTimestamp());
+    }
+    case 'ping': return i.reply(embed('Conexão','Nyvox está online.').addFields({name:'Latência do Discord',value:`${i.ping} ms`,inline:true},{name:'Versão',value:'0.2.1',inline:true}));
+    case 'saldo': { const t=target(); return i.reply(embed('Carteira',`<@${t.id}>`).setThumbnail(t.displayAvatarURL()).addFields({name:'Saldo disponível',value:`**${fmt(db.profile(g,t.id).balance)} moedas**`}).setFooter({text:'Nyvox • Moedas virtuais, sem valor monetário'})); }
+    case 'daily': { const result=db.daily(g,u); return i.reply(embed('Recompensa diária',result.ok?'Recompensa resgatada com sucesso.':'Sua recompensa já foi resgatada.').addFields({name:'Recompensa',value:`${DAILY_REWARD} moedas`,inline:true},{name:'Próximo resgate',value:`<t:${Math.floor(result.next/1000)}:R>`,inline:true},{name:'Saldo atual',value:`${fmt(db.profile(g,u).balance)} moedas`})); }
     case 'pagar': {const t=i.target, n=i.amount; if(!t || n===undefined) throw new RuleError('Use n.pagar @usuario valor.'); if(t.bot) throw new RuleError('Não é possível transferir moedas para bots.'); db.transfer(g,u,t.id,n,i.id); return send('Transferência concluída',`<@${u}> enviou **${fmt(n)} moedas** para <@${t.id}>.`);}
     case 'ranking': return send('Ranking do servidor',db.ranking(g).map((r,j)=>`**${j+1}.** <@${r.user_id}> — ${fmt(r.balance)} moedas`).join('\n') || 'Ainda não há participantes com saldo.');
-    case 'perfil': {const t=target(),p=db.profile(g,t.id); return i.reply(embed('Perfil',`<@${t.id}>\n**Moedas:** ${fmt(p.balance)}\n**Badge:** ${badge(p.badge)}\n**Coleção:** ${db.inventory(g,t.id).length} itens`).setThumbnail(t.displayAvatarURL()));}
-    case 'loja': return send('Loja de badges',SHOP.map(x=>`**${x.name}** — ${fmt(x.price)} moedas`).join('\n')+'\n\nUse /comprar ou n.comprar para adquirir um badge.');
+    case 'perfil': {const t=target(),p=db.profile(g,t.id); return i.reply(embed('Perfil',`<@${t.id}>`).setThumbnail(t.displayAvatarURL()).addFields({name:'Saldo',value:`${fmt(p.balance)} moedas`,inline:true},{name:'Badge equipado',value:badge(p.badge),inline:true},{name:'Inventário',value:`${db.inventory(g,t.id).length} itens`,inline:true},{name:'Posição no ranking',value:db.position(g,t.id)?.toString()??'Sem posição',inline:true}));}
+    case 'loja': return i.reply(embed('Loja Nyvox','Personalize seu perfil com badges colecionáveis.').addFields([...SHOP].sort((a,b)=>a.price-b.price).map(x=>({name:x.name,value:`${fmt(x.price)} moedas · \`n.comprar ${x.id}\``}))).setFooter({text:'Nyvox • Moedas virtuais, sem valor monetário'}));
     case 'comprar': {const item=db.buy(g,u,i.item ?? '',i.id); return send('Compra concluída',`${item.name} foi adicionado ao seu inventário e equipado.`);}
     case 'inventario': return send('Seu inventário',db.inventory(g,u).map(x=>badge(x)).join('\n') || 'Você ainda não possui badges.');
     case 'equipar': {const id=i.item ?? ''; db.equip(g,u,id); return send('Perfil atualizado',`Você equipou ${badge(id)}.`);}
@@ -82,7 +105,7 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
     case 'dado': return send('🎲 Dado',`Resultado: **${randomInt(1,7)}**`);
     case 'trabalho': case 'semanal': {
       const r=db.reward(g,u,i.commandName);
-      return send(i.commandName==='trabalho'?'💼 Trabalho':'🎁 Recompensa semanal',r.ok?`Você ganhou **${r.amount} moedas**! Próximo resgate <t:${Math.floor(r.next/1000)}:R>.`:`Volte <t:${Math.floor(r.next/1000)}:R>.`);
+      return i.reply(embed(i.commandName==='trabalho'?'Trabalho':'Recompensa semanal',r.ok?'Recompensa recebida.':'Recompensa ainda indisponível.').addFields({name:'Recompensa',value:`${r.amount} moedas`,inline:true},{name:'Próximo resgate',value:`<t:${Math.floor(r.next/1000)}:R>`,inline:true},{name:'Saldo atual',value:`${fmt(db.profile(g,u).balance)} moedas`}));
     }
     case 'caraoucoroa': {
       if(i.play!=='cara'&&i.play!=='coroa')throw new RuleError('Escolha cara ou coroa.');
@@ -97,7 +120,7 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
     case 'sorteio': {
       if(!i.canManageGuild)throw new RuleError('Apenas quem pode gerenciar o servidor pode criar sorteios.');
       const r=giveaways.create(g,i.channelId,u,i.id,i.prize??'',i.minutes??0);
-      return send('🎉 Sorteio aberto',`**Prêmio:** ${escapeMarkdown(r.prize)}\n**Encerra:** <t:${Math.floor(r.ends_at/1000)}:R>\n**Código:** \`${r.id}\`\n\nParticipe gratuitamente com \`n.participar ${r.id}\` ou /participar. Sem apostas ou cobrança.`);
+      return i.reply(embed('🎉 Sorteio aberto','Participe gratuitamente.').addFields({name:'Prêmio',value:escapeMarkdown(r.prize)},{name:'Organizador',value:`<@${u}>`,inline:true},{name:'Encerramento',value:`<t:${Math.floor(r.ends_at/1000)}:R>`,inline:true},{name:'Código',value:r.id},{name:'Como participar',value:`\`n.participar ${r.id}\` ou /participar`}));
     }
     case 'participar': {
       const n=giveaways.join(g,i.code??'',u);
@@ -105,7 +128,7 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
     }
     case 'sorteios': {
       const r=giveaways.get(g,i.code??'');if(!r)throw new RuleError('Sorteio não encontrado neste servidor.');
-      return send('🎁 Sorteio',`**Prêmio:** ${escapeMarkdown(r.prize)}\n**Participantes:** ${giveaways.count(r.id)}\n**Status:** ${r.closed?(r.winner?'Vencedor: <@'+r.winner+'>':'Encerrado sem participantes'):'Encerra <t:'+Math.floor(r.ends_at/1000)+':R>'}`);
+      return i.reply(embed('Sorteio',escapeMarkdown(r.prize)).addFields({name:'Organizador',value:`<@${r.host_id}>`,inline:true},{name:'Participantes',value:String(giveaways.count(r.id)),inline:true},{name:'Status',value:r.closed?(r.winner?'Vencedor: <@'+r.winner+'>':'Encerrado sem participantes'):'Encerra <t:'+Math.floor(r.ends_at/1000)+':R>'},{name:'Código',value:r.id}));
     }
     default: throw new RuleError('Comando desconhecido. Registre os comandos novamente.');
   }

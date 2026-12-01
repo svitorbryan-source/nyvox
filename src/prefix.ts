@@ -1,7 +1,7 @@
 import { RuleError } from './economy.ts';
 export const PREFIX='n.';
-type Parsed={name:string; targetId?:string; amount?:number; item?:string; play?:string;minutes?:number;prize?:string;code?:string};
-const simple=new Set(['ajuda','ping','daily','ranking','loja','inventario','dado','trabalho','semanal']);
+type Parsed={name:string; targetId?:string; amount?:number; item?:string; play?:string;minutes?:number;prize?:string;code?:string;category?:string;message?:string};
+const simple=new Set(['sobre','donos','ping','daily','ranking','loja','inventario','dado','trabalho','semanal']);
 function mention(arg:string):string {
   const match=/^<@!?(\d{17,20})>$/.exec(arg);
   if(!match) throw new RuleError('Mencione um membro válido com @usuario.');
@@ -15,6 +15,14 @@ export function parsePrefix(content:string):Parsed|null {
     return {name};
   }
   switch(name) {
+    case 'ajuda':
+      if(args.length>1)throw new RuleError('Use n.ajuda [categoria].');
+      return args.length?{name,category:args[0]}:{name};
+    case 'recado': {
+      const message=content.slice(PREFIX.length).trim().replace(/^recado\s*/i,'').trim();
+      if(!message||message.length>1500)throw new RuleError('Use n.recado seguido de uma mensagem de até 1500 caracteres.');
+      return {name,message};
+    }
     case 'saldo': case 'perfil':
       if(args.length>1) throw new RuleError('Use n.'+name+' [@usuario].');
       return args.length?{name,targetId:mention(args[0])}:{name};

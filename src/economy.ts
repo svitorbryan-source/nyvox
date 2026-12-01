@@ -106,6 +106,12 @@ export class Economy {
       this.db.prepare('UPDATE accounts SET badge=? WHERE guild_id=? AND user_id=?').run(id,g,u);
     });
   }
+  position(g:string,u:string):number|null {
+    const {balance}=this.profile(g,u);
+    if(balance<=0)return null;
+    const count=this.db.prepare('SELECT COUNT(*) AS n FROM accounts WHERE guild_id=? AND (balance>? OR (balance=? AND user_id<?))').get(g,balance,balance,u);
+    return Number(count?.n??0)+1;
+  }
   ranking(g:string): Rank[] {
     return this.db.prepare('SELECT user_id,balance FROM accounts WHERE guild_id=? AND balance>0 ORDER BY balance DESC,user_id LIMIT 10').all(g) as Rank[];
   }
