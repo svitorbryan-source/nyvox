@@ -1,8 +1,12 @@
-# Nyvox — V0.3.3
+# Nyvox — V0.4.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V0.4.0
+
+Primeira integração BioX, sem alterar o site: `.vincular username` gera código privado de 128 bits válido por 10 minutos. O usuário coloca o código temporariamente na bio pública e usa `.vincular` para confirmar. O Nyvox consulta apenas campos públicos via RLS com a chave pública anon da BioX; não recebe senhas ou tokens do usuário. O vínculo é único por conta Discord e ID de perfil, persistido no SQLite. `.biox [@membro]` mostra o perfil atual se publicado e o nível/XP local do servidor; `.desvincular` revoga o vínculo. Remova o código da bio após confirmação. Não há badge no site nem sincronização do XP com a BioX nesta etapa. Requer acesso HTTPS ao Supabase na hospedagem. O site atual e o banco remoto não foram alterados. Registre os slash commands novamente se desejar /biox, /vincular e /desvincular.
 
 ## V0.3.3
 

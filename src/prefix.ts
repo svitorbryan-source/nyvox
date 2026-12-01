@@ -1,8 +1,8 @@
 import { endTime, TIME_HELP } from './schedule.ts';
 import { RuleError } from './economy.ts';
 export const PREFIX='.';
-type Parsed={name:string; targetId?:string; amount?:number; item?:string; play?:string;minutes?:number;time?:string;prize?:string;code?:string;winners?:number;category?:string;message?:string};
-const simple=new Set(['termo','notificacoes','sobre','donos','ping','daily','ranking','loja','inventario','dado','trabalho','semanal','banco','missoes','conquistas','nivel','quiz','promocoes','painel','historico','convite','memoria']);
+type Parsed={name:string; bioxUsername?:string; targetId?:string; amount?:number; item?:string; play?:string;minutes?:number;time?:string;prize?:string;code?:string;winners?:number;category?:string;message?:string};
+const simple=new Set(['desvincular','termo','notificacoes','sobre','donos','ping','daily','ranking','loja','inventario','dado','trabalho','semanal','banco','missoes','conquistas','nivel','quiz','promocoes','painel','historico','convite','memoria']);
 function mention(arg:string):string {
   const match=/^<@!?(\d{17,20})>$/.exec(arg);
   if(!match) throw new RuleError('Mencione um membro válido com @usuario.');
@@ -54,7 +54,10 @@ export function parsePrefix(content:string):Parsed|null {
       if(!message||message.length>1500)throw new RuleError('Use .recado seguido de uma mensagem de até 1500 caracteres.');
       return {name,message};
     }
-    case 'saldo': case 'perfil':
+    case 'vincular':
+      if(args.length>1||args.length===1&&!/^[a-z0-9][a-z0-9._-]{2,23}$/.test(args[0]))throw new RuleError('Use .vincular SEU_USERNAME ou .vincular para confirmar.');
+      return args.length?{name,bioxUsername:args[0]}:{name};
+    case 'biox': case 'saldo': case 'perfil':
       if(args.length>1) throw new RuleError('Use .'+name+' [@usuario].');
       return args.length?{name,targetId:mention(args[0])}:{name};
     case 'pagar': {

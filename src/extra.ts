@@ -1,4 +1,5 @@
 import {SlashCommandBuilder,escapeMarkdown} from 'discord.js';
+import {BIOX_URL} from './biox.ts';
 import {termsView} from './terms.ts';
 import {embed} from './views.ts';
 import {RuleError} from './economy.ts';
@@ -14,6 +15,9 @@ const amount=(n:string,d:string,max=1000000000000)=>cmd(n,d).addIntegerOption(o=
 const code=(n:string,d:string)=>cmd(n,d).addStringOption(o=>o.setName('codigo').setDescription('Código opcional; sem código abre o menu').setMaxLength(20));
 const target=(n:string,d:string)=>cmd(n,d).addUserOption(o=>o.setName('usuario').setDescription('Outro membro').setRequired(true));
 export const extraDefinitions=[
+ cmd('biox','Veja a BioX vinculada a um membro').addUserOption(o=>o.setName('usuario').setDescription('Membro do servidor')),
+ cmd('vincular','Vincule sua BioX com um código temporário').addStringOption(o=>o.setName('username').setDescription('Username BioX; omita para confirmar').setMinLength(3).setMaxLength(24)),
+ cmd('desvincular','Remova sua conexão BioX'),
  cmd('termo','Consulte os termos e políticas oficiais do Discord'),
  cmd('notificacoes','Crie ou configure o canal oficial de ofertas'),
  cmd('say','Envie uma mensagem normal como Nyvox (equipe)').addStringOption(o=>o.setName('mensagem').setDescription('Texto da mensagem').setRequired(true).setMaxLength(1800)),
@@ -32,6 +36,22 @@ export async function extra(i:CommandContext,db:Economy,gw:Giveaways){
  const send=(t:string,d:string)=>i.reply(embed(t,d));
  const owner=()=>{if(!ownerFor(u))throw new RuleError('Comando exclusivo dos donos do Nyvox.');};
  switch(i.commandName){
+ case 'biox':{
+  const target=i.target??i.user;if(target.bot)throw new RuleError('Bots não possuem perfil BioX vinculado.');
+  const profile=await i.biox.profile(target.id);
+  if(!profile)return send('🖤 BioX',target.id===u?'Crie sua identidade digital na [BioX]('+BIOX_URL+').\nUse `.vincular SEU_USERNAME` para conectar seu perfil.':'Este membro não tem um perfil público BioX vinculado.');
+  const xp=db.progress(g,target.id).xp;
+  return i.reply(embed('🖤 Perfil BioX','**@'+escapeMarkdown(profile.username)+'**\n✅ Perfil vinculado\n[Visualizar BioX]('+BIOX_URL+'/'+profile.username+')').setThumbnail(target.displayAvatarURL()).addFields({name:'Nível Nyvox neste servidor',value:String(Math.floor(xp/100)+1),inline:true},{name:'XP',value:String(xp),inline:true}));
+ }
+ case 'vincular':{
+  if(i.bioxUsername){
+   const p=await i.biox.begin(u,i.bioxUsername);
+   return i.privateReply(embed('🔗 Vincular BioX','1. Abra seu [perfil BioX]('+BIOX_URL+'/'+p.username+').\n2. Adicione temporariamente este código à bio (separe com um espaço):\n`'+p.code+'`\n3. Salve e publique. Depois use `.vincular` sem username.\nO código expira em 10 minutos. Não envie o código a outra pessoa.'));
+  }
+  const p=await i.biox.confirm(u);
+  return i.privateReply(embed('✅ BioX vinculada','Perfil **@'+escapeMarkdown(p.username)+'** conectado! Você pode remover o código da sua bio. Use .biox para abrir seu perfil.'));
+ }
+ case 'desvincular':return i.privateReply(embed('🔗 BioX',i.biox.unlink(u)?'Conexão e solicitações removidas.':'Nenhuma conexão ou solicitação encontrada.'));
  case 'termo':return i.reply(termsView());
  case 'notificacoes':{
   if(!i.canManageGuild&&!ownerFor(u))throw new RuleError('Somente os responsáveis pelo servidor podem configurar notificações.');
