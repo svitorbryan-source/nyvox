@@ -1,2 +1,41 @@
-# nyvox
-Bot multifuncional para Discord.
+# Nyvox — V0.1.1
+
+Seu servidor, novas possibilidades.
+
+Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## Instalação
+
+Requer Node.js 24 ou superior e um aplicativo próprio no Discord. No portal de desenvolvedores, habilite Guild Install com os escopos bot e applications.commands e as permissões View Channels, Send Messages e Embed Links. Não conceda Administrator nem habilite intents privilegiadas.
+
+No diretório privado do Termux:
+
+```sh
+npm install
+cp .env.example .env
+chmod 600 .env
+nano .env
+npm audit
+npm test
+npm run typecheck
+npm run register
+npm start
+```
+
+Preencha DISCORD_TOKEN, DISCORD_CLIENT_ID e DISCORD_GUILD_ID no .env local. Nunca compartilhe o token. O registro dos comandos é específico ao servidor de teste. O bot permanece online enquanto o processo estiver executando.
+
+## Comandos
+
+/ajuda, /ping, /saldo, /daily, /pagar, /ranking, /perfil, /loja, /comprar, /inventario, /equipar, /jokenpo e /dado.
+
+## Arquitetura
+
+TypeScript, discord.js e SQLite local via node:sqlite. A economia utiliza transações atômicas, parâmetros SQL e isolamento por servidor. O banco fica em data/bot.sqlite por padrão. Para backup, pare o processo e copie o diretório data. Execute uma única instância; SQLite local não deve ser utilizado em filesystem efêmero. O .env, as dependências e o banco são ignorados pelo Git.
+
+## Versão 0.1.1
+
+Migração para o repositório Nyvox e atualização de discord.js para 14.28.1, conforme a recomendação da auditoria npm da instalação anterior. A auditoria, a checagem de tipos e a conexão real precisam ser validadas após instalar as dependências atualizadas.
+
+## Próximas versões
+
+Tickets, sorteios, alertas de promoções oficiais, dashboard e integração BioX. Ainda não implementados.
