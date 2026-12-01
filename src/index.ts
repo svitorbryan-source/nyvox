@@ -1,7 +1,7 @@
-import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType } from 'discord.js';
+import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, PermissionFlagsBits } from 'discord.js';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed } from './commands.ts';
-import { giveawayButton, giveawayView } from './views.ts';
+import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
 import { Giveaways } from './giveaways.ts';
 import { parsePrefix } from './prefix.ts';
 import { required } from './config.ts';
@@ -43,16 +43,17 @@ client.on(Events.MessageCreate,async m=>{
     if(!parsed) return;
     const target=parsed.targetId?m.mentions.users.get(parsed.targetId):undefined;
     if(parsed.targetId && !target) throw new RuleError('Mencione um membro válido.');
+    const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
     await runCommand({
       guildId:m.guildId,user:m.author,id:m.id,commandName:parsed.name,ping:client.ws.ping,
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
       channelId:m.channelId,
       minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
-      reply:(embed,components=[])=>m.reply({embeds:[embed],components,allowedMentions:{parse:[],repliedUser:false}}),
+      reply:(embed,components=[])=>m.reply({...brandedPayload(embed,attach),components,allowedMentions:{parse:[],repliedUser:false}}),
       notice:async embed=>{
         if(!m.deletable)throw new RuleError('Para publicar sem mostrar seu comando, conceda ao Nyvox a permissão Gerenciar mensagens neste canal. Você também pode usar /recado.');
         if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
-        await m.channel.send({embeds:[embed],allowedMentions:{parse:[]}});
+        await m.channel.send({...brandedPayload(embed,attach),allowedMentions:{parse:[]}});
         try{await m.delete();}catch{
           await m.reply({content:'Recado publicado, mas não consegui apagar seu comando. Apague-o manualmente.',allowedMentions:{parse:[],repliedUser:false}}).catch(()=>{});
         }
@@ -75,10 +76,11 @@ async function settleGiveaways(){
         const channel=await client.channels.fetch(row.channel_id);
         if(!channel?.isSendable())throw new Error('Canal indisponível');
         const result=giveawayView(row,giveaways.count(row.id));
-        await channel.send({embeds:[result],allowedMentions:{parse:[]},nonce:row.id,enforceNonce:true});
+        const attach='permissionsFor' in channel ? channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false : false;
+        await channel.send({...brandedPayload(result,attach),allowedMentions:{parse:[]},nonce:row.id,enforceNonce:true});
         const post=giveaways.post(row.id);
         if(post&&channel.isTextBased()){
-          try{const message=await channel.messages.fetch(post);await message.edit({embeds:[result],components:[giveawayButton(row.id,true)],allowedMentions:{parse:[]}});}catch{console.error('Não foi possível atualizar o painel do sorteio:',row.id);}
+          try{const message=await channel.messages.fetch(post);await message.edit({...brandedPayload(result,attach),attachments:[],components:[giveawayButton(row.id,true)],allowedMentions:{parse:[]}});}catch{console.error('Não foi possível atualizar o painel do sorteio:',row.id);}
         }
         giveaways.announced(row.id);
       }catch{giveaways.retry(due.id);console.error('Não foi possível anunciar sorteio:',due.id);}

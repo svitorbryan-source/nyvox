@@ -1,8 +1,8 @@
-import { SlashCommandBuilder, escapeMarkdown, MessageFlags } from 'discord.js';
+import { SlashCommandBuilder, escapeMarkdown, MessageFlags, PermissionFlagsBits } from 'discord.js';
 import type { ChatInputCommandInteraction, User, EmbedBuilder, ActionRowBuilder, ButtonBuilder } from 'discord.js';
 import { CATEGORIES, normalizeCategory } from './help.ts';
 import { TEAM, ownerFor, authorizeNotice, authorizeGiveaway } from './owners.ts';
-import { embed, giveawayButton, giveawayView } from './views.ts';
+import { embed, giveawayButton, giveawayView, brandedPayload } from './views.ts';
 import { endTime, TIME_HELP } from './schedule.ts';
 export { embed } from './views.ts';
 import { Giveaways } from './giveaways.ts';
@@ -32,8 +32,8 @@ export const definitions = [
   command('semanal','Resgate 350 moedas por semana'),
   command('caraoucoroa','Tente acertar o lado da moeda, sem apostas').addStringOption(o=>o.setName('jogada').setDescription('Seu palpite').setRequired(true).addChoices({name:'Cara',value:'cara'},{name:'Coroa',value:'coroa'})),
   command('adivinhar','Tente acertar um número entre 1 e 5').addIntegerOption(o=>o.setName('valor').setDescription('Seu palpite').setRequired(true).setMinValue(1).setMaxValue(5)),
-  command('sorteio','Crie um sorteio gratuito (donos do Nyvox)').addStringOption(o=>o.setName('premio').setDescription('Prêmio simbólico, sem cobrança').setRequired(true).setMaxLength(100)).addStringOption(o=>o.setName('tempo').setDescription('Ex.: 30m, 2h, 1d ou 21:30 (Brasília)').setMaxLength(12)).addIntegerOption(o=>o.setName('minutos').setDescription('Alternativa: duração em minutos').setMinValue(1).setMaxValue(10080)),
-  command('participar','Participe gratuitamente de um sorteio').addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio').setRequired(true).setMaxLength(20)),
+  command('sorteio','Crie um sorteio (donos do Nyvox)').addStringOption(o=>o.setName('premio').setDescription('Prêmio simbólico, sem cobrança').setRequired(true).setMaxLength(100)).addStringOption(o=>o.setName('tempo').setDescription('Ex.: 30m, 2h, 1d ou 21:30 (Brasília)').setMaxLength(12)).addIntegerOption(o=>o.setName('minutos').setDescription('Alternativa: duração em minutos').setMinValue(1).setMaxValue(10080)),
+  command('participar','Participe de um sorteio').addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio').setRequired(true).setMaxLength(20)),
   command('sorteios','Liste sorteios ativos ou consulte pelo código').addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio (opcional)').setMaxLength(20)),
 ];
 const fmt = (v:number) => v.toLocaleString('pt-BR');
@@ -70,11 +70,11 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
     amount:i.options.getInteger('valor') ?? undefined,
     item:i.options.getString('item') ?? undefined,
     play:i.options.getString('jogada') ?? undefined,
-    reply:async (embed,components=[])=>{await i.reply({embeds:[embed],components,allowedMentions:{parse:[]}});return i.fetchReply();},
+    reply:async (embed,components=[])=>{await i.reply({...brandedPayload(embed,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),components,allowedMentions:{parse:[]}});return i.fetchReply();},
     notice:async embed=>{
       if(!i.channel?.isSendable())throw new RuleError('Não é possível publicar neste canal.');
       await i.deferReply({flags:MessageFlags.Ephemeral});
-      await i.channel.send({embeds:[embed],allowedMentions:{parse:[]}});
+      await i.channel.send({...brandedPayload(embed,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),allowedMentions:{parse:[]}});
       await i.editReply({content:'✅ Recado publicado.'});
     },
   },db,giveaways);
@@ -92,15 +92,15 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
         if(!c)throw new RuleError('Categoria não encontrada. Use n.ajuda para ver as opções.');
         return i.reply(embed(c.title,'Use os comandos com `n.` ou `/`.').addFields(c.items.map(([name,desc,example])=>({name:`/${name} · n.${name}`,value:`${desc}\nExemplo: \`${example}\``}))));
       }
-      return i.reply(embed('🧭 Central de comandos','Seu servidor, novas possibilidades.\nEscolha uma categoria para ver os comandos e exemplos.').addFields(visible.map(c=>({name:`${c.title} · ${c.items.length} comandos`,value:`\`n.ajuda ${c.id}\` — ${c.items.map(x=>x[0]).join(', ')}`}))).setFooter({text:'Nyvox • Também disponível em /ajuda'}));
+      return i.reply(embed('🧭 Central de comandos','Seu servidor, novas possibilidades.\nEscolha uma categoria para ver os comandos e exemplos.','geral').addFields(visible.map(c=>({name:`${c.title} · ${c.items.length} comandos`,value:`\`n.ajuda ${c.id}\` — ${c.items.map(x=>x[0]).join(', ')}`}))).setFooter({text:'Nyvox • Também disponível em /ajuda'}));
     }
-    case 'sobre': return i.reply(embed('Conheça o Nyvox','Economia, perfis, diversão e sorteios em um só lugar.').addFields({name:'Versão',value:'0.2.2',inline:true},{name:'Comandos',value:String(definitions.length),inline:true},{name:'Equipe',value:'Hz · JK · K4'},{name:'Comece aqui',value:'`n.ajuda` ou `/ajuda`'}));
-    case 'donos': return i.reply(embed('👑 Equipe Nyvox','Conheça quem desenvolve e administra o projeto.').addFields(TEAM.map(x=>({name:x.role,value:x.name,inline:true}))));
+    case 'sobre': return i.reply(embed('Conheça o Nyvox','Economia, perfis, diversão e sorteios em um só lugar.','geral').addFields({name:'Versão',value:'0.2.3',inline:true},{name:'Comandos',value:String(definitions.length),inline:true},{name:'Equipe',value:'Hz · JK · K4'},{name:'Comece aqui',value:'`n.ajuda` ou `/ajuda`'}));
+    case 'donos': return i.reply(embed('👑 Equipe Nyvox','Conheça quem desenvolve e administra o projeto.','geral').addFields(TEAM.map(x=>({name:x.role,value:x.name,inline:true}))));
     case 'recado': {
       const notice=authorizeNotice(u,g,i.message??'');
-      return i.notice(embed('📢 Comunicado Nyvox',escapeMarkdown(notice.body)).setFooter({text:`Publicado por ${notice.owner.name} • ${notice.owner.role}`}).setTimestamp());
+      return i.notice(embed('📢 Comunicado Nyvox',escapeMarkdown(notice.body),'recado').setFooter({text:`Publicado por ${notice.owner.name} • ${notice.owner.role}`}).setTimestamp());
     }
-    case 'ping': return i.reply(embed('Conexão','Nyvox está online.').addFields({name:'Latência do Discord',value:`${i.ping} ms`,inline:true},{name:'Versão',value:'0.2.2',inline:true}));
+    case 'ping': return i.reply(embed('Conexão','Nyvox está online.').addFields({name:'Latência do Discord',value:`${i.ping} ms`,inline:true},{name:'Versão',value:'0.2.3',inline:true}));
     case 'saldo': { const t=target(); return i.reply(embed('💰 Carteira',`<@${t.id}>`).setThumbnail(t.displayAvatarURL()).addFields({name:'Saldo disponível',value:`**${fmt(db.profile(g,t.id).balance)} moedas**`}).setFooter({text:'Nyvox • Moedas virtuais, sem valor monetário'})); }
     case 'daily': { const result=db.daily(g,u); return i.reply(embed('🎁 Recompensa diária',result.ok?'Recompensa resgatada com sucesso.':'Sua recompensa já foi resgatada.').addFields({name:'Recompensa',value:`${DAILY_REWARD} moedas`,inline:true},{name:'Próximo resgate',value:`<t:${Math.floor(result.next/1000)}:R>`,inline:true},{name:'Saldo atual',value:`${fmt(db.profile(g,u).balance)} moedas`})); }
     case 'pagar': {const t=i.target, n=i.amount; if(!t || n===undefined) throw new RuleError('Use n.pagar @usuario valor.'); if(t.bot) throw new RuleError('Não é possível transferir moedas para bots.'); db.transfer(g,u,t.id,n,i.id); return send('✅ Transferência concluída',`<@${u}> enviou **${fmt(n)} moedas** para <@${t.id}>.`);}

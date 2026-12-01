@@ -1,4 +1,4 @@
-# Nyvox — V0.2.2
+# Nyvox — V0.2.3
 
 Seu servidor, novas possibilidades.
 
@@ -29,6 +29,10 @@ Preencha DISCORD_TOKEN, DISCORD_CLIENT_ID e DISCORD_GUILD_ID no .env local. Nunc
 /ajuda, /ping, /saldo, /daily, /pagar, /ranking, /perfil, /loja, /comprar, /inventario, /equipar, /jokenpo e /dado.
 
 Todos os comandos também funcionam com o prefixo `n.` (por exemplo, `n.ajuda`, `n.daily`, `n.pagar @usuario 25`, `n.comprar estrela` e `n.jokenpo pedra`). O conteúdo das mensagens não é armazenado; somente comandos reconhecidos são executados.
+
+## Novidades V0.2.3
+
+Banners locais em JPEG: geral (ajuda, sobre e donos), recado e sorteio, extraídos das artes aprovadas. As informações dinâmicas são enviadas como embeds reais abaixo da imagem. Conceda Anexar arquivos nos canais em que deseja exibir os banners; sem essa permissão, o bot mantém o texto e os botões. Nenhuma hospedagem externa de imagens ou dependência nova.
 
 ## Novidades V0.2.2
 

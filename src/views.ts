@@ -1,11 +1,31 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
+import { readFileSync } from 'node:fs';
 import type { Giveaway } from './giveaways.ts';
-export const embed=(title:string,description:string)=>new EmbedBuilder().setColor(0x8B5CF6).setTitle(title).setDescription(description).setFooter({text:'Nyvox'});
+type Banner = 'geral'|'recado'|'sorteio';
+const banners = new WeakMap<EmbedBuilder,Banner>();
+const COLOR=0x8B5CF6;
+export function embed(title:string,description:string,banner?:Banner){
+  const e=new EmbedBuilder().setColor(COLOR).setTitle(title).setDescription(description).setFooter({text:'Nyvox'});
+  if(banner)banners.set(e,banner);
+  return e;
+}
+// Keep the artwork and live text separate. An attachment-only header is placed first.
+export function brandedPayload(e:EmbedBuilder,allowAttachments=true){
+  const kind=banners.get(e);
+  if(kind&&allowAttachments){
+    const name=kind+'-nyvox.jpg';
+    try{
+      const attachment=readFileSync(new URL('../assets/'+name,import.meta.url));
+      return {embeds:[new EmbedBuilder().setColor(COLOR).setImage('attachment://'+name),e],files:[{attachment,name}]};
+    }catch{console.error('Banner indisponível:',kind);}
+  }
+  return {embeds:[e],files:[]};
+}
 export function giveawayButton(id:string,disabled=false){
   return new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:join:'+id).setLabel(disabled?'Sorteio encerrado':'Participar').setEmoji('🎉').setStyle(ButtonStyle.Primary).setDisabled(disabled));
 }
 export function giveawayView(row:Giveaway,count?:number){
-  const e=embed(row.closed?'🎊 Sorteio encerrado':'🎉 Sorteio aberto',row.closed?(row.winner?'Parabéns ao vencedor!':'Não houve participantes.'):'Inscrições abertas. Boa sorte a todos!');
+  const e=embed(row.closed?'🎊 Sorteio encerrado':'🎉 Sorteio aberto',row.closed?(row.winner?'Parabéns ao vencedor!':'Não houve participantes.'):'Inscrições abertas. Boa sorte a todos!','sorteio');
   e.addFields({name:'🎁 Prêmio',value:escapeMarkdown(row.prize)},{name:'👤 Organizador',value:'<@'+row.host_id+'>',inline:true},{name:'🕒 Encerramento',value:'<t:'+Math.floor(row.ends_at/1000)+':f>\n<t:'+Math.floor(row.ends_at/1000)+':R>',inline:true});
   if(count!==undefined)e.addFields({name:'👥 Participantes',value:String(count),inline:true});
   if(row.closed)e.addFields({name:'🏆 Vencedor',value:row.winner?'<@'+row.winner+'>':'Nenhum participante'});
