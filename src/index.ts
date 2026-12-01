@@ -2,6 +2,7 @@ import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, Permissi
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
+import { notificationChannel } from './notification-channel.ts';
 import { confirmManagement } from './management.ts';
 import { authorizeGiveaway } from './owners.ts';
 import { endTime } from './schedule.ts';
@@ -123,6 +124,7 @@ client.on(Events.MessageCreate,async m=>{
       minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
       reply:(embed,components=[])=>m.reply({...brandedPayload(embed,attach),components,allowedMentions:{parse:[],repliedUser:false}}),
       privateReply:async embed=>{try{await m.author.send({embeds:[embed],allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber o painel da equipe.');}},
+      setupNotifications:()=>notificationChannel(m.guild),
       say:async body=>{
         if(!m.deletable)throw new RuleError('Para usar .say, conceda Gerenciar mensagens neste canal. Ou use /say.');
         if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');

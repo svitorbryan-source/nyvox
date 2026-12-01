@@ -6,6 +6,8 @@ Bot multifuncional para Discord, em português e sem moderação. Economia virtu
 
 ## V0.3.1
 
+`.termo` mostra regras da comunidade, uso do bot e privacidade. `.notificacoes` cria ou reutiliza #notificacoes e registra o canal para ofertas; restrito a donos do Nyvox ou membros com Gerenciar servidor. A criação requer Gerenciar canais para o bot; alternativamente crie o canal manualmente e use `.alertas ativar` dentro dele. Não altera permissões dos membros. A automação Xbox é experimental; Nitro, Epic e Steam são curados manualmente com `.oferta`.
+
 `.say Olá!` envia uma mensagem normal, sem assinatura pública nem embed, e apaga o comando depois da publicação. Apenas os três donos, no servidor oficial, podem usar. Menções não são disparadas, prévias de links são suprimidas e o histórico interno guarda autor, ação e data, não o texto. O Discord mantém a identificação APP e o horário padrão. Use Gerenciar mensagens no canal ou /say, que confirma em privado. .encerrar e .resortear sem código abrem menus com confirmação. Para banners de maior resolução, coloque os PNGs aprovados em assets/geral-nyvox.png, assets/recado-nyvox.png e assets/sorteio-nyvox.png. Os JPGs existentes continuam como fallback. O Discord define o tamanho máximo de exibição.
 
 ## V0.3.0

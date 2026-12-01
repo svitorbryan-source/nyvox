@@ -1,4 +1,5 @@
 import {SlashCommandBuilder,escapeMarkdown} from 'discord.js';
+import {termsView} from './terms.ts';
 import {embed} from './views.ts';
 import {RuleError} from './economy.ts';
 import type {Economy} from './economy.ts';
@@ -13,6 +14,8 @@ const amount=(n:string,d:string,max=1000000000000)=>cmd(n,d).addIntegerOption(o=
 const code=(n:string,d:string)=>cmd(n,d).addStringOption(o=>o.setName('codigo').setDescription('Código opcional; sem código abre o menu').setMaxLength(20));
 const target=(n:string,d:string)=>cmd(n,d).addUserOption(o=>o.setName('usuario').setDescription('Outro membro').setRequired(true));
 export const extraDefinitions=[
+ cmd('termo','Leia os termos de uso e regras da comunidade'),
+ cmd('notificacoes','Crie ou configure o canal oficial de ofertas'),
  cmd('say','Envie uma mensagem normal como Nyvox (equipe)').addStringOption(o=>o.setName('mensagem').setDescription('Texto da mensagem').setRequired(true).setMaxLength(1800)),
  cmd('banco','Consulte seu banco virtual'),amount('depositar','Guarde moedas'),amount('sacar','Retire moedas do banco'),
  cmd('missoes','Consulte ou resgate sua missão diária'),cmd('conquistas','Veja suas conquistas'),cmd('nivel','Veja seu nível e XP'),
@@ -29,6 +32,12 @@ export async function extra(i:CommandContext,db:Economy,gw:Giveaways){
  const send=(t:string,d:string)=>i.reply(embed(t,d));
  const owner=()=>{if(!ownerFor(u))throw new RuleError('Comando exclusivo dos donos do Nyvox.');};
  switch(i.commandName){
+ case 'termo':return i.reply(termsView());
+ case 'notificacoes':{
+  if(!i.canManageGuild&&!ownerFor(u))throw new RuleError('Somente os responsáveis pelo servidor podem configurar notificações.');
+  const channel=await i.setupNotifications();db.alertChannel(g,channel);db.audit(i.id,g,u,'Canal de notificações configurado');
+  return send('🔔 Notificações configuradas','Canal: <#'+channel+'>\nXbox: monitor experimental de Free Play Days.\nNitro, Epic e Steam: ofertas oficiais verificadas e publicadas pela equipe.\nUse .promocoes para consultar as fontes.');
+ }
  case 'banco':return i.reply(embed('🏦 Banco Nyvox','Guarde suas moedas virtuais.').addFields({name:'Carteira',value:String(db.profile(g,u).balance),inline:true},{name:'Banco',value:String(p().bank),inline:true},{name:'Como usar',value:'.depositar 100 · .sacar 100'}));
  case 'depositar':case 'sacar':{const r=db.bankMove(g,u,i.amount??0,i.commandName==='depositar',i.id);return send('🏦 Operação concluída','Banco: **'+r.bank+'** moedas\nCarteira: **'+db.profile(g,u).balance+'** moedas');}
  case 'nivel':return send('✨ Nível e experiência','Nível **'+(Math.floor(p().xp/100)+1)+'** · '+p().xp+' XP\nGanhe 10 XP por atividade válida, até 20 por dia.');

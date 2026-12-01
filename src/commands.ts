@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, escapeMarkdown, MessageFlags, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import type { ChatInputCommandInteraction, User, EmbedBuilder } from 'discord.js';
+import { notificationChannel } from './notification-channel.ts';
 import { extraDefinitions, extra } from './extra.ts';
 import { CATEGORIES, normalizeCategory } from './help.ts';
 import { TEAM, ownerFor, authorizeNotice, authorizeGiveaway } from './owners.ts';
@@ -65,6 +66,7 @@ export type CommandContext = {
   reply: (embed: EmbedBuilder,components?:(ActionRowBuilder<ButtonBuilder>|ActionRowBuilder<StringSelectMenuBuilder>)[]) => Promise<{id:string}>;
   notice: (embed:EmbedBuilder) => Promise<unknown>;
   say: (body:string) => Promise<unknown>;
+  setupNotifications: () => Promise<string>;
   privateReply: (embed:EmbedBuilder) => Promise<unknown>;
 };
 export async function execute(i:ChatInputCommandInteraction, db:Economy, giveaways:Giveaways) {
@@ -80,6 +82,7 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
     play:i.options.getString('jogada') ?? undefined,
     reply:async (embed,components=[])=>{await i.reply({...brandedPayload(embed,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),components,allowedMentions:{parse:[]}});return i.fetchReply();},
     privateReply:embed=>i.reply({embeds:[embed],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}),
+    setupNotifications:()=>notificationChannel(i.guild),
     say:async body=>{
       if(!i.channel?.isSendable())throw new RuleError('Não é possível publicar neste canal.');
       await i.deferReply({flags:MessageFlags.Ephemeral});

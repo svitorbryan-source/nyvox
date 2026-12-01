@@ -23,7 +23,7 @@ test('prefixos novos e recado preserva maiúsculas e linhas',()=>{
   assert.throws(()=>parsePrefix('.recado'));
   assert.equal(normalizeCategory('Diversão'),'diversao');
   const names=CATEGORIES.flatMap(c=>c.items.map(i=>i[0]));
-  assert.equal(names.length,46);assert.equal(new Set(names).size,46);
+  assert.equal(names.length,48);assert.equal(new Set(names).size,48);
 });
 test('posição no ranking usa desempate e isolamento',()=>{
   const db=new Economy(':memory:');try{
