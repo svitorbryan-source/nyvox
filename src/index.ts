@@ -3,6 +3,7 @@ import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
 import { BioxLinks } from './biox.ts';
+import { bioxAction,bioxModal,bioxCodePayload,bioxSuccess } from './biox-ui.ts';
 import { notificationChannel } from './notification-channel.ts';
 import { confirmManagement } from './management.ts';
 import { authorizeGiveaway } from './owners.ts';
@@ -22,6 +23,29 @@ const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.Gui
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('.ajuda | /ajuda', {type:ActivityType.Playing});});
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
+  if((i.isButton()||i.isModalSubmit())&&i.customId.startsWith('nyvox:biox:')){
+    try{
+      if(!i.inGuild())throw new RuleError('Use .vincular em um servidor.');
+      const {action,username}=bioxAction(i.customId,i.user.id);
+      if(i.isButton()&&action==='start'&&!username){await i.showModal(bioxModal(i.user.id));return;}
+      if(i.isModalSubmit()&&action!=='modal'||i.isButton()&&action==='modal')throw new RuleError('Ação inválida.');
+      await i.deferReply({flags:MessageFlags.Ephemeral});
+      if(action==='confirm'){
+        const p=await biox.confirm(i.user.id);
+        await i.editReply({embeds:[bioxSuccess(p)],components:[],allowedMentions:{parse:[]}});
+      }else{
+        const name=i.isModalSubmit()?i.fields.getTextInputValue('username').trim().toLowerCase():username!;
+        const p=await biox.begin(i.user.id,name);
+        await i.editReply({...bioxCodePayload(i.user.id,p),allowedMentions:{parse:[]}});
+      }
+    }catch(e){
+      const content=e instanceof RuleError?e.message:'Não foi possível concluir a vinculação. Tente novamente.';
+      if(!(e instanceof RuleError))console.error('Falha no painel BioX:',e instanceof Error?e.name:'Erro');
+      if(i.deferred||i.replied)await i.editReply({embeds:[embed('Não foi possível concluir',content)],components:[]}).catch(()=>{});
+      else await i.reply({embeds:[embed('Não foi possível concluir',content)],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}).catch(()=>{});
+    }
+    return;
+  }
   if(i.isStringSelectMenu()&&i.customId.startsWith('nyvox:manage:')){
     try{
       authorizeGiveaway(i.user.id);

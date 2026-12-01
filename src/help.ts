@@ -4,7 +4,7 @@ export const CATEGORIES = [
   {id:'economia',title:'Economia',items:[
     ['saldo','Consulte a carteira','.saldo'],['daily','100 moedas a cada 24 h','.daily'],['trabalho','50 moedas a cada hora','.trabalho'],['semanal','350 moedas a cada 7 dias','.semanal'],['pagar','Transfira moedas','.pagar @membro 100'],['ranking','Veja os maiores saldos','.ranking']]},
   {id:'perfil',title:'Perfil e loja',items:[
-    ['perfil','Veja seu perfil ou o de outro membro','.perfil @membro'],['loja','Veja os badges disponíveis','.loja'],['comprar','Adquira um badge','.comprar estrela'],['inventario','Veja sua coleção','.inventario'],['equipar','Escolha seu badge','.equipar estrela'],['biox','Abra o perfil BioX vinculado','.biox @membro'],['vincular','Conecte sua BioX','.vincular username'],['desvincular','Remova sua conexão BioX','.desvincular']]},
+    ['perfil','Veja seu perfil ou o de outro membro','.perfil @membro'],['loja','Veja os badges disponíveis','.loja'],['comprar','Adquira um badge','.comprar estrela'],['inventario','Veja sua coleção','.inventario'],['equipar','Escolha seu badge','.equipar estrela'],['biox','Abra o perfil BioX vinculado','.biox @membro'],['vincular','Abra o painel de vinculação BioX','.vincular'],['desvincular','Remova sua conexão BioX','.desvincular']]},
   {id:'diversao',title:'Diversão',items:[
     ['jokenpo','Pedra, papel ou tesoura','.jokenpo pedra'],['dado','Role um dado','.dado'],['caraoucoroa','Adivinhe o lado da moeda','.caraoucoroa cara'],['adivinhar','Acerte um número de 1 a 5','.adivinhar 3']]},
   {id:'sorteios',title:'Sorteios',items:[

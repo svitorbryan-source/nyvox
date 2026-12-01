@@ -1,5 +1,6 @@
 import {SlashCommandBuilder,escapeMarkdown} from 'discord.js';
 import {BIOX_URL} from './biox.ts';
+import {bioxPanel} from './biox-ui.ts';
 import {termsView} from './terms.ts';
 import {embed} from './views.ts';
 import {RuleError} from './economy.ts';
@@ -44,14 +45,10 @@ export async function extra(i:CommandContext,db:Economy,gw:Giveaways){
   return i.reply(embed('🖤 Perfil BioX','**@'+escapeMarkdown(profile.username)+'**\n✅ Perfil vinculado\n[Visualizar BioX]('+BIOX_URL+'/'+profile.username+')').setThumbnail(target.displayAvatarURL()).addFields({name:'Nível Nyvox neste servidor',value:String(Math.floor(xp/100)+1),inline:true},{name:'XP',value:String(xp),inline:true}));
  }
  case 'vincular':{
-  if(i.bioxUsername){
-   const p=await i.biox.begin(u,i.bioxUsername);
-   return i.privateReply(embed('🔗 Vincular BioX','1. Abra seu [perfil BioX]('+BIOX_URL+'/'+p.username+').\n2. Adicione temporariamente este código à bio (separe com um espaço):\n`'+p.code+'`\n3. Salve e publique. Depois use `.vincular` sem username.\nO código expira em 10 minutos. Não envie o código a outra pessoa.'));
-  }
-  const p=await i.biox.confirm(u);
-  return i.privateReply(embed('✅ BioX vinculada','Perfil **@'+escapeMarkdown(p.username)+'** conectado! Você pode remover o código da sua bio. Use .biox para abrir seu perfil.'));
+  const panel=bioxPanel(u,i.bioxUsername);
+  return i.reply(panel.embed,[panel.row]);
  }
- case 'desvincular':return i.privateReply(embed('🔗 BioX',i.biox.unlink(u)?'Conexão e solicitações removidas.':'Nenhuma conexão ou solicitação encontrada.'));
+ case 'desvincular':return i.reply(embed('🔗 BioX',i.biox.unlink(u)?'Conexão e solicitações removidas.':'Nenhuma conexão ou solicitação encontrada.'));
  case 'termo':return i.reply(termsView());
  case 'notificacoes':{
   if(!i.canManageGuild&&!ownerFor(u))throw new RuleError('Somente os responsáveis pelo servidor podem configurar notificações.');

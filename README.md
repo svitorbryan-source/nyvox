@@ -1,8 +1,12 @@
-# Nyvox — V0.4.0
+# Nyvox — V0.4.1
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V0.4.1
+
+`.vincular` abre painel com botões e formulário de username; `.vincular username` abre painel com o perfil selecionado. A consulta e o código ocorrem em resposta efêmera ao clique, sem depender de DMs. Somente quem abriu o painel pode interagir com seus botões. O botão Confirmar código verifica a bio pública e o vínculo continua único. `.desvincular` confirma no canal sem expor códigos; slash responde em privado. Não exige novos slash commands para usar o painel de prefixo.
 
 ## V0.4.0
 
