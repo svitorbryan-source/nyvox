@@ -14,6 +14,9 @@ export class Giveaways {
       CREATE TABLE IF NOT EXISTS giveaway_entries(
         giveaway_id TEXT NOT NULL,user_id TEXT NOT NULL,PRIMARY KEY(giveaway_id,user_id),
         FOREIGN KEY(giveaway_id) REFERENCES giveaways(id));
+      CREATE TABLE IF NOT EXISTS giveaway_posts(
+        giveaway_id TEXT PRIMARY KEY,message_id TEXT NOT NULL,
+        FOREIGN KEY(giveaway_id) REFERENCES giveaways(id));
       CREATE INDEX IF NOT EXISTS giveaway_due ON giveaways(announced,next_attempt,ends_at);
       CREATE INDEX IF NOT EXISTS giveaway_guild ON giveaways(guild_id,closed,ends_at);`);
   }
@@ -21,15 +24,22 @@ export class Giveaways {
   private tx<T>(fn:()=>T):T{this.db.exec('BEGIN IMMEDIATE');try{const r=fn();this.db.exec('COMMIT');return r;}catch(e){this.db.exec('ROLLBACK');throw e;}}
   get(g:string,id:string):Giveaway|undefined{return this.db.prepare('SELECT * FROM giveaways WHERE guild_id=? AND id=?').get(g,id) as Giveaway|undefined;}
   create(g:string,c:string,host:string,id:string,prize:string,minutes:number,now=Date.now()){
+    if(!Number.isInteger(minutes)||minutes<1||minutes>10080)throw new RuleError('Escolha uma duração entre 1 minuto e 7 dias.');
+    return this.createAt(g,c,host,id,prize,now+minutes*60000,now);
+  }
+  createAt(g:string,c:string,host:string,id:string,prize:string,endsAt:number,now=Date.now()){
     prize=prize.trim();
-    if(!prize || prize.length>100 || !Number.isInteger(minutes)||minutes<1||minutes>10080) throw new RuleError('Informe um prêmio de até 100 caracteres e duração de 1 a 10080 minutos.');
+    if(!prize||prize.length>100||!Number.isSafeInteger(endsAt)||endsAt<=now||endsAt-now>604800000)throw new RuleError('Informe um prêmio de até 100 caracteres e encerramento nos próximos 7 dias.');
     return this.tx(()=>{
       const active=Number(this.db.prepare('SELECT COUNT(*) AS n FROM giveaways WHERE guild_id=? AND closed=0 AND ends_at>?').get(g,now)?.n??0);
       if(active>=5) throw new RuleError('Limite de 5 sorteios ativos neste servidor.');
-      this.db.prepare('INSERT INTO giveaways(id,guild_id,channel_id,host_id,prize,ends_at) VALUES (?,?,?,?,?,?)').run(id,g,c,host,prize,now+minutes*60000);
+      this.db.prepare('INSERT INTO giveaways(id,guild_id,channel_id,host_id,prize,ends_at) VALUES (?,?,?,?,?,?)').run(id,g,c,host,prize,endsAt);
       return this.get(g,id)!;
     });
   }
+  attach(id:string,messageId:string){this.db.prepare('INSERT INTO giveaway_posts VALUES (?,?) ON CONFLICT(giveaway_id) DO UPDATE SET message_id=excluded.message_id').run(id,messageId);}
+  post(id:string):string|undefined {const r=this.db.prepare('SELECT message_id FROM giveaway_posts WHERE giveaway_id=?').get(id);return r?String(r.message_id):undefined;}
+  active(g:string,now=Date.now()):Giveaway[]{return this.db.prepare('SELECT * FROM giveaways WHERE guild_id=? AND closed=0 AND ends_at>? ORDER BY ends_at LIMIT 10').all(g,now) as Giveaway[];}
   count(id:string){return Number(this.db.prepare('SELECT COUNT(*) AS n FROM giveaway_entries WHERE giveaway_id=?').get(id)?.n??0);}
   join(g:string,id:string,u:string,now=Date.now()){
     return this.tx(()=>{

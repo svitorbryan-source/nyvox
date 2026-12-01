@@ -1,6 +1,7 @@
-import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, escapeMarkdown } from 'discord.js';
+import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType } from 'discord.js';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed } from './commands.ts';
+import { giveawayButton, giveawayView } from './views.ts';
 import { Giveaways } from './giveaways.ts';
 import { parsePrefix } from './prefix.ts';
 import { required } from './config.ts';
@@ -11,6 +12,20 @@ const giveaways=new Giveaways(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],allowedMentions:{parse:[]}});
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('n.ajuda | /ajuda', {type:ActivityType.Playing});});
 client.on(Events.InteractionCreate,async i=>{
+  if(i.isButton()&&i.customId.startsWith('nyvox:join:')){
+    try{
+      if(!i.guildId||i.user.bot)throw new RuleError('Participação inválida.');
+      const id=i.customId.slice('nyvox:join:'.length);
+      if(!/^\d{17,20}$/.test(id))throw new RuleError('Sorteio inválido.');
+      const row=giveaways.get(i.guildId,id);
+      if(!row||row.channel_id!==i.channelId)throw new RuleError('Este sorteio não está disponível neste canal.');
+      const n=giveaways.join(i.guildId,id,i.user.id);
+      await i.reply({embeds:[embed('✅ Participação confirmada','Você está concorrendo! Total de participantes: **'+n+'**.')],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});
+    }catch(e){
+      if(!i.replied)await i.reply({content:e instanceof RuleError?e.message:'Não foi possível participar. Tente novamente.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}).catch(()=>{});
+    }
+    return;
+  }
   if(!i.isChatInputCommand()) return;
   try {await execute(i,db,giveaways);} catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando:',i.commandName,e instanceof Error?e.name:'Erro');
@@ -32,8 +47,16 @@ client.on(Events.MessageCreate,async m=>{
       guildId:m.guildId,user:m.author,id:m.id,commandName:parsed.name,ping:client.ws.ping,
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
       channelId:m.channelId,
-      minutes:parsed.minutes,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
-      reply:embed=>m.reply({embeds:[embed],allowedMentions:{parse:[],repliedUser:false}}),
+      minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
+      reply:(embed,components=[])=>m.reply({embeds:[embed],components,allowedMentions:{parse:[],repliedUser:false}}),
+      notice:async embed=>{
+        if(!m.deletable)throw new RuleError('Para publicar sem mostrar seu comando, conceda ao Nyvox a permissão Gerenciar mensagens neste canal. Você também pode usar /recado.');
+        if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
+        await m.channel.send({embeds:[embed],allowedMentions:{parse:[]}});
+        try{await m.delete();}catch{
+          await m.reply({content:'Recado publicado, mas não consegui apagar seu comando. Apague-o manualmente.',allowedMentions:{parse:[],repliedUser:false}}).catch(()=>{});
+        }
+      },
     },db,giveaways);
   } catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando de prefixo:',e instanceof Error?e.name:'Erro');
@@ -51,7 +74,12 @@ async function settleGiveaways(){
         const row=giveaways.finish(due.guild_id,due.id);
         const channel=await client.channels.fetch(row.channel_id);
         if(!channel?.isSendable())throw new Error('Canal indisponível');
-        await channel.send({embeds:[embed('🎊 Sorteio encerrado',`**Prêmio:** ${escapeMarkdown(row.prize)}\n**Código:** ${row.id}\n${row.winner?'**Vencedor:** <@'+row.winner+'>':'Nenhum participante.'}`)],allowedMentions:{parse:[]},nonce:row.id,enforceNonce:true});
+        const result=giveawayView(row,giveaways.count(row.id));
+        await channel.send({embeds:[result],allowedMentions:{parse:[]},nonce:row.id,enforceNonce:true});
+        const post=giveaways.post(row.id);
+        if(post&&channel.isTextBased()){
+          try{const message=await channel.messages.fetch(post);await message.edit({embeds:[result],components:[giveawayButton(row.id,true)],allowedMentions:{parse:[]}});}catch{console.error('Não foi possível atualizar o painel do sorteio:',row.id);}
+        }
         giveaways.announced(row.id);
       }catch{giveaways.retry(due.id);console.error('Não foi possível anunciar sorteio:',due.id);}
     }

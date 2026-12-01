@@ -1,7 +1,10 @@
-import { SlashCommandBuilder, EmbedBuilder, escapeMarkdown } from 'discord.js';
-import type { ChatInputCommandInteraction, User } from 'discord.js';
+import { SlashCommandBuilder, escapeMarkdown, MessageFlags } from 'discord.js';
+import type { ChatInputCommandInteraction, User, EmbedBuilder, ActionRowBuilder, ButtonBuilder } from 'discord.js';
 import { CATEGORIES, normalizeCategory } from './help.ts';
 import { TEAM, ownerFor, authorizeNotice, authorizeGiveaway } from './owners.ts';
+import { embed, giveawayButton, giveawayView } from './views.ts';
+import { endTime, TIME_HELP } from './schedule.ts';
+export { embed } from './views.ts';
 import { Giveaways } from './giveaways.ts';
 import { randomInt } from 'node:crypto';
 import { Economy, SHOP, DAILY_REWARD, RuleError } from './economy.ts';
@@ -29,13 +32,12 @@ export const definitions = [
   command('semanal','Resgate 350 moedas por semana'),
   command('caraoucoroa','Tente acertar o lado da moeda, sem apostas').addStringOption(o=>o.setName('jogada').setDescription('Seu palpite').setRequired(true).addChoices({name:'Cara',value:'cara'},{name:'Coroa',value:'coroa'})),
   command('adivinhar','Tente acertar um número entre 1 e 5').addIntegerOption(o=>o.setName('valor').setDescription('Seu palpite').setRequired(true).setMinValue(1).setMaxValue(5)),
-  command('sorteio','Crie um sorteio gratuito (donos do Nyvox)').addIntegerOption(o=>o.setName('minutos').setDescription('Duração em minutos').setRequired(true).setMinValue(1).setMaxValue(10080)).addStringOption(o=>o.setName('premio').setDescription('Prêmio simbólico, sem cobrança').setRequired(true).setMaxLength(100)),
+  command('sorteio','Crie um sorteio gratuito (donos do Nyvox)').addStringOption(o=>o.setName('premio').setDescription('Prêmio simbólico, sem cobrança').setRequired(true).setMaxLength(100)).addStringOption(o=>o.setName('tempo').setDescription('Ex.: 30m, 2h, 1d ou 21:30 (Brasília)').setMaxLength(12)).addIntegerOption(o=>o.setName('minutos').setDescription('Alternativa: duração em minutos').setMinValue(1).setMaxValue(10080)),
   command('participar','Participe gratuitamente de um sorteio').addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio').setRequired(true).setMaxLength(20)),
-  command('sorteios','Consulte um sorteio pelo código').addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio').setRequired(true).setMaxLength(20)),
+  command('sorteios','Liste sorteios ativos ou consulte pelo código').addStringOption(o=>o.setName('codigo').setDescription('Código do sorteio (opcional)').setMaxLength(20)),
 ];
 const fmt = (v:number) => v.toLocaleString('pt-BR');
 const badge = (id:string|null) => SHOP.find(x=>x.id===id)?.name ?? 'Nenhum';
-export const embed = (title:string, description:string) => new EmbedBuilder().setColor(0x8B5CF6).setTitle(title).setDescription(description).setFooter({text:'Nyvox'});
 
 type CommandContext = {
   guildId: string;
@@ -48,12 +50,14 @@ type CommandContext = {
   item?: string;
   play?: string;
   minutes?:number;
+  time?:string;
   prize?:string;
   code?:string;
   category?:string;
   message?:string;
   channelId:string;
-  reply: (embed: EmbedBuilder) => Promise<unknown>;
+  reply: (embed: EmbedBuilder,components?:ActionRowBuilder<ButtonBuilder>[]) => Promise<{id:string}>;
+  notice: (embed:EmbedBuilder) => Promise<unknown>;
 };
 export async function execute(i:ChatInputCommandInteraction, db:Economy, giveaways:Giveaways) {
   if (!i.guildId) throw new RuleError('Use este comando em um servidor.');
@@ -62,11 +66,17 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
     target:i.options.getUser('usuario') ?? undefined,
     category:i.options.getString('categoria')??undefined,message:i.options.getString('mensagem')??undefined,
     channelId:i.channelId,
-    minutes:i.options.getInteger('minutos')??undefined,prize:i.options.getString('premio')??undefined,code:i.options.getString('codigo')??undefined,
+    minutes:i.options.getInteger('minutos')??undefined,time:i.options.getString('tempo')??undefined,prize:i.options.getString('premio')??undefined,code:i.options.getString('codigo')??undefined,
     amount:i.options.getInteger('valor') ?? undefined,
     item:i.options.getString('item') ?? undefined,
     play:i.options.getString('jogada') ?? undefined,
-    reply:embed=>i.reply({embeds:[embed],allowedMentions:{parse:[]}}),
+    reply:async (embed,components=[])=>{await i.reply({embeds:[embed],components,allowedMentions:{parse:[]}});return i.fetchReply();},
+    notice:async embed=>{
+      if(!i.channel?.isSendable())throw new RuleError('Não é possível publicar neste canal.');
+      await i.deferReply({flags:MessageFlags.Ephemeral});
+      await i.channel.send({embeds:[embed],allowedMentions:{parse:[]}});
+      await i.editReply({content:'✅ Recado publicado.'});
+    },
   },db,giveaways);
 }
 export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveaways) {
@@ -82,29 +92,29 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
         if(!c)throw new RuleError('Categoria não encontrada. Use n.ajuda para ver as opções.');
         return i.reply(embed(c.title,'Use os comandos com `n.` ou `/`.').addFields(c.items.map(([name,desc,example])=>({name:`/${name} · n.${name}`,value:`${desc}\nExemplo: \`${example}\``}))));
       }
-      return i.reply(embed('Central de comandos','Seu servidor, novas possibilidades.\nEscolha uma categoria para ver os comandos e exemplos.').addFields(visible.map(c=>({name:`${c.title} · ${c.items.length} comandos`,value:`\`n.ajuda ${c.id}\` — ${c.items.map(x=>x[0]).join(', ')}`}))).setFooter({text:'Nyvox • Também disponível em /ajuda'}));
+      return i.reply(embed('🧭 Central de comandos','Seu servidor, novas possibilidades.\nEscolha uma categoria para ver os comandos e exemplos.').addFields(visible.map(c=>({name:`${c.title} · ${c.items.length} comandos`,value:`\`n.ajuda ${c.id}\` — ${c.items.map(x=>x[0]).join(', ')}`}))).setFooter({text:'Nyvox • Também disponível em /ajuda'}));
     }
-    case 'sobre': return i.reply(embed('Conheça o Nyvox','Economia, perfis, diversão e sorteios em um só lugar.').addFields({name:'Versão',value:'0.2.1',inline:true},{name:'Comandos',value:String(definitions.length),inline:true},{name:'Equipe',value:'Hz · JK · K4'},{name:'Comece aqui',value:'`n.ajuda` ou `/ajuda`'}));
-    case 'donos': return i.reply(embed('Equipe Nyvox','Conheça quem desenvolve e administra o projeto.').addFields(TEAM.map(x=>({name:x.role,value:x.name,inline:true}))));
+    case 'sobre': return i.reply(embed('Conheça o Nyvox','Economia, perfis, diversão e sorteios em um só lugar.').addFields({name:'Versão',value:'0.2.2',inline:true},{name:'Comandos',value:String(definitions.length),inline:true},{name:'Equipe',value:'Hz · JK · K4'},{name:'Comece aqui',value:'`n.ajuda` ou `/ajuda`'}));
+    case 'donos': return i.reply(embed('👑 Equipe Nyvox','Conheça quem desenvolve e administra o projeto.').addFields(TEAM.map(x=>({name:x.role,value:x.name,inline:true}))));
     case 'recado': {
       const notice=authorizeNotice(u,g,i.message??'');
-      return i.reply(embed('Comunicado Nyvox',escapeMarkdown(notice.body)).setFooter({text:`Publicado por ${notice.owner.name} • ${notice.owner.role}`}).setTimestamp());
+      return i.notice(embed('📢 Comunicado Nyvox',escapeMarkdown(notice.body)).setFooter({text:`Publicado por ${notice.owner.name} • ${notice.owner.role}`}).setTimestamp());
     }
-    case 'ping': return i.reply(embed('Conexão','Nyvox está online.').addFields({name:'Latência do Discord',value:`${i.ping} ms`,inline:true},{name:'Versão',value:'0.2.1',inline:true}));
-    case 'saldo': { const t=target(); return i.reply(embed('Carteira',`<@${t.id}>`).setThumbnail(t.displayAvatarURL()).addFields({name:'Saldo disponível',value:`**${fmt(db.profile(g,t.id).balance)} moedas**`}).setFooter({text:'Nyvox • Moedas virtuais, sem valor monetário'})); }
-    case 'daily': { const result=db.daily(g,u); return i.reply(embed('Recompensa diária',result.ok?'Recompensa resgatada com sucesso.':'Sua recompensa já foi resgatada.').addFields({name:'Recompensa',value:`${DAILY_REWARD} moedas`,inline:true},{name:'Próximo resgate',value:`<t:${Math.floor(result.next/1000)}:R>`,inline:true},{name:'Saldo atual',value:`${fmt(db.profile(g,u).balance)} moedas`})); }
-    case 'pagar': {const t=i.target, n=i.amount; if(!t || n===undefined) throw new RuleError('Use n.pagar @usuario valor.'); if(t.bot) throw new RuleError('Não é possível transferir moedas para bots.'); db.transfer(g,u,t.id,n,i.id); return send('Transferência concluída',`<@${u}> enviou **${fmt(n)} moedas** para <@${t.id}>.`);}
-    case 'ranking': return send('Ranking do servidor',db.ranking(g).map((r,j)=>`**${j+1}.** <@${r.user_id}> — ${fmt(r.balance)} moedas`).join('\n') || 'Ainda não há participantes com saldo.');
-    case 'perfil': {const t=target(),p=db.profile(g,t.id); return i.reply(embed('Perfil',`<@${t.id}>`).setThumbnail(t.displayAvatarURL()).addFields({name:'Saldo',value:`${fmt(p.balance)} moedas`,inline:true},{name:'Badge equipado',value:badge(p.badge),inline:true},{name:'Inventário',value:`${db.inventory(g,t.id).length} itens`,inline:true},{name:'Posição no ranking',value:db.position(g,t.id)?.toString()??'Sem posição',inline:true}));}
-    case 'loja': return i.reply(embed('Loja Nyvox','Personalize seu perfil com badges colecionáveis.').addFields([...SHOP].sort((a,b)=>a.price-b.price).map(x=>({name:x.name,value:`${fmt(x.price)} moedas · \`n.comprar ${x.id}\``}))).setFooter({text:'Nyvox • Moedas virtuais, sem valor monetário'}));
-    case 'comprar': {const item=db.buy(g,u,i.item ?? '',i.id); return send('Compra concluída',`${item.name} foi adicionado ao seu inventário e equipado.`);}
-    case 'inventario': return send('Seu inventário',db.inventory(g,u).map(x=>badge(x)).join('\n') || 'Você ainda não possui badges.');
-    case 'equipar': {const id=i.item ?? ''; db.equip(g,u,id); return send('Perfil atualizado',`Você equipou ${badge(id)}.`);}
-    case 'jokenpo': {const plays=['pedra','papel','tesoura'];const p=plays.indexOf(i.play ?? '');if(p<0)throw new RuleError('Jogada inválida.');const b=randomInt(3);return send('Jokenpô',`Você: **${plays[p]}**\nBot: **${plays[b]}**\n\n${p===b?'Empate!':(p-b+3)%3===1?'Você venceu!':'O bot venceu!'}`);}
+    case 'ping': return i.reply(embed('Conexão','Nyvox está online.').addFields({name:'Latência do Discord',value:`${i.ping} ms`,inline:true},{name:'Versão',value:'0.2.2',inline:true}));
+    case 'saldo': { const t=target(); return i.reply(embed('💰 Carteira',`<@${t.id}>`).setThumbnail(t.displayAvatarURL()).addFields({name:'Saldo disponível',value:`**${fmt(db.profile(g,t.id).balance)} moedas**`}).setFooter({text:'Nyvox • Moedas virtuais, sem valor monetário'})); }
+    case 'daily': { const result=db.daily(g,u); return i.reply(embed('🎁 Recompensa diária',result.ok?'Recompensa resgatada com sucesso.':'Sua recompensa já foi resgatada.').addFields({name:'Recompensa',value:`${DAILY_REWARD} moedas`,inline:true},{name:'Próximo resgate',value:`<t:${Math.floor(result.next/1000)}:R>`,inline:true},{name:'Saldo atual',value:`${fmt(db.profile(g,u).balance)} moedas`})); }
+    case 'pagar': {const t=i.target, n=i.amount; if(!t || n===undefined) throw new RuleError('Use n.pagar @usuario valor.'); if(t.bot) throw new RuleError('Não é possível transferir moedas para bots.'); db.transfer(g,u,t.id,n,i.id); return send('✅ Transferência concluída',`<@${u}> enviou **${fmt(n)} moedas** para <@${t.id}>.`);}
+    case 'ranking': return send('🏆 Ranking do servidor',db.ranking(g).map((r,j)=>`**${j+1}.** <@${r.user_id}> — ${fmt(r.balance)} moedas`).join('\n') || 'Ainda não há participantes com saldo.');
+    case 'perfil': {const t=target(),p=db.profile(g,t.id); return i.reply(embed('👤 Perfil',`<@${t.id}>`).setThumbnail(t.displayAvatarURL()).addFields({name:'Saldo',value:`${fmt(p.balance)} moedas`,inline:true},{name:'Badge equipado',value:badge(p.badge),inline:true},{name:'Inventário',value:`${db.inventory(g,t.id).length} itens`,inline:true},{name:'Posição no ranking',value:db.position(g,t.id)?.toString()??'Sem posição',inline:true}));}
+    case 'loja': return i.reply(embed('🛍️ Loja Nyvox','Personalize seu perfil com badges colecionáveis.').addFields([...SHOP].sort((a,b)=>a.price-b.price).map(x=>({name:x.name,value:`${fmt(x.price)} moedas · \`n.comprar ${x.id}\``}))).setFooter({text:'Nyvox • Moedas virtuais, sem valor monetário'}));
+    case 'comprar': {const item=db.buy(g,u,i.item ?? '',i.id); return send('✅ Compra concluída',`${item.name} foi adicionado ao seu inventário e equipado.`);}
+    case 'inventario': return send('🎒 Seu inventário',db.inventory(g,u).map(x=>badge(x)).join('\n') || 'Você ainda não possui badges.');
+    case 'equipar': {const id=i.item ?? ''; db.equip(g,u,id); return send('✅ Perfil atualizado',`Você equipou ${badge(id)}.`);}
+    case 'jokenpo': {const plays=['pedra','papel','tesoura'];const p=plays.indexOf(i.play ?? '');if(p<0)throw new RuleError('Jogada inválida.');const b=randomInt(3);return send('✊ Jokenpô',`Você: **${plays[p]}**\nBot: **${plays[b]}**\n\n${p===b?'Empate!':(p-b+3)%3===1?'Você venceu!':'O bot venceu!'}`);}
     case 'dado': return send('🎲 Dado',`Resultado: **${randomInt(1,7)}**`);
     case 'trabalho': case 'semanal': {
       const r=db.reward(g,u,i.commandName);
-      return i.reply(embed(i.commandName==='trabalho'?'Trabalho':'Recompensa semanal',r.ok?'Recompensa recebida.':'Recompensa ainda indisponível.').addFields({name:'Recompensa',value:`${r.amount} moedas`,inline:true},{name:'Próximo resgate',value:`<t:${Math.floor(r.next/1000)}:R>`,inline:true},{name:'Saldo atual',value:`${fmt(db.profile(g,u).balance)} moedas`}));
+      return i.reply(embed(i.commandName==='trabalho'?'💼 Trabalho'':'🎁 Recompensa semanal',r.ok?'Recompensa recebida.':'Recompensa ainda indisponível.').addFields({name:'Recompensa',value:`${r.amount} moedas`,inline:true},{name:'Próximo resgate',value:`<t:${Math.floor(r.next/1000)}:R>`,inline:true},{name:'Saldo atual',value:`${fmt(db.profile(g,u).balance)} moedas`}));
     }
     case 'caraoucoroa': {
       if(i.play!=='cara'&&i.play!=='coroa')throw new RuleError('Escolha cara ou coroa.');
@@ -118,16 +128,25 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
     }
     case 'sorteio': {
       authorizeGiveaway(u);
-      const r=giveaways.create(g,i.channelId,u,i.id,i.prize??'',i.minutes??0);
-      return i.reply(embed('🎉 Sorteio aberto','Participe gratuitamente.').addFields({name:'Prêmio',value:escapeMarkdown(r.prize)},{name:'Organizador',value:`<@${u}>`,inline:true},{name:'Encerramento',value:`<t:${Math.floor(r.ends_at/1000)}:R>`,inline:true},{name:'Código',value:r.id},{name:'Como participar',value:`\`n.participar ${r.id}\` ou /participar`}));
+      if(!i.prize||(!i.time&&i.minutes===undefined))return send('🎉 Criar sorteio',TIME_HELP+'\n\nExemplos:\n`n.sorteio 2h Badge especial`\n`n.sorteio 21:30 Badge especial`\n\nO horário é o próximo horário indicado (hoje ou amanhã).');
+      if(i.time&&i.minutes!==undefined)throw new RuleError('Informe apenas tempo ou minutos, não ambos.');
+      const now=Date.now();
+      const r=giveaways.createAt(g,i.channelId,u,i.id,i.prize,endTime(i.time??String(i.minutes),now),now);
+      const posted=await i.reply(giveawayView(r),[giveawayButton(r.id)]);
+      giveaways.attach(r.id,posted.id);
+      return posted;
     }
     case 'participar': {
       const n=giveaways.join(g,i.code??'',u);
       return send('🎉 Participação confirmada',`Você está concorrendo! Total de participantes: **${n}**.`);
     }
     case 'sorteios': {
-      const r=giveaways.get(g,i.code??'');if(!r)throw new RuleError('Sorteio não encontrado neste servidor.');
-      return i.reply(embed('Sorteio',escapeMarkdown(r.prize)).addFields({name:'Organizador',value:`<@${r.host_id}>`,inline:true},{name:'Participantes',value:String(giveaways.count(r.id)),inline:true},{name:'Status',value:r.closed?(r.winner?'Vencedor: <@'+r.winner+'>':'Encerrado sem participantes'):'Encerra <t:'+Math.floor(r.ends_at/1000)+':R>'},{name:'Código',value:r.id}));
+      if(!i.code){
+        const rows=giveaways.active(g);
+        return i.reply(embed('🎁 Sorteios ativos',rows.length?'Veja os sorteios disponíveis neste servidor.':'Nenhum sorteio aberto no momento.').addFields(rows.map(r=>({name:escapeMarkdown(r.prize),value:`Encerra <t:${Math.floor(r.ends_at/1000)}:R> · ${giveaways.count(r.id)} participantes\n\`n.participar ${r.id}\``}))));
+      }
+      const r=giveaways.get(g,i.code);if(!r)throw new RuleError('Sorteio não encontrado neste servidor.');
+      return i.reply(giveawayView(r,giveaways.count(r.id)),r.closed||r.ends_at<=Date.now()?[]:[giveawayButton(r.id)]);
     }
     default: throw new RuleError('Comando desconhecido. Registre os comandos novamente.');
   }

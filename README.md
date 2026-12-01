@@ -1,4 +1,4 @@
-# Nyvox — V0.2.1
+# Nyvox — V0.2.2
 
 Seu servidor, novas possibilidades.
 
@@ -29,6 +29,10 @@ Preencha DISCORD_TOKEN, DISCORD_CLIENT_ID e DISCORD_GUILD_ID no .env local. Nunc
 /ajuda, /ping, /saldo, /daily, /pagar, /ranking, /perfil, /loja, /comprar, /inventario, /equipar, /jokenpo e /dado.
 
 Todos os comandos também funcionam com o prefixo `n.` (por exemplo, `n.ajuda`, `n.daily`, `n.pagar @usuario 25`, `n.comprar estrela` e `n.jokenpo pedra`). O conteúdo das mensagens não é armazenado; somente comandos reconhecidos são executados.
+
+## Novidades V0.2.2
+
+Sorteios com `n.sorteio 30m prêmio`, `n.sorteio 2h prêmio`, `n.sorteio 1d prêmio` ou `n.sorteio 21:30 prêmio` (próximo horário de Brasília, UTC−3). Limite de 7 dias. Botão de participação, confirmação privada, lista com `n.sorteios`, resultado automático e tentativa de desativar o botão original. Sorteios e recados continuam exclusivos dos donos. Para `n.recado`, conceda Gerenciar mensagens apenas no canal de recados; a mensagem do comando é apagada após a publicação bem-sucedida. `/recado` publica separadamente e confirma em privado, sem exigir Gerenciar mensagens. Registre novamente os comandos de barra via npm run register. Não há novas dependências.
 
 ## Novidades V0.2.1
 
