@@ -114,7 +114,7 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
     case 'dado': return send('🎲 Dado',`Resultado: **${randomInt(1,7)}**`);
     case 'trabalho': case 'semanal': {
       const r=db.reward(g,u,i.commandName);
-      return i.reply(embed(i.commandName==='trabalho'?'💼 Trabalho'':'🎁 Recompensa semanal',r.ok?'Recompensa recebida.':'Recompensa ainda indisponível.').addFields({name:'Recompensa',value:`${r.amount} moedas`,inline:true},{name:'Próximo resgate',value:`<t:${Math.floor(r.next/1000)}:R>`,inline:true},{name:'Saldo atual',value:`${fmt(db.profile(g,u).balance)} moedas`}));
+      return i.reply(embed(i.commandName==='trabalho'?'💼 Trabalho':'🎁 Recompensa semanal',r.ok?'Recompensa recebida.':'Recompensa ainda indisponível.').addFields({name:'Recompensa',value:`${r.amount} moedas`,inline:true},{name:'Próximo resgate',value:`<t:${Math.floor(r.next/1000)}:R>`,inline:true},{name:'Saldo atual',value:`${fmt(db.profile(g,u).balance)} moedas`}));
     }
     case 'caraoucoroa': {
       if(i.play!=='cara'&&i.play!=='coroa')throw new RuleError('Escolha cara ou coroa.');
