@@ -18,7 +18,7 @@ client.on(Events.InteractionCreate,async i=>{
   if(i.isButton()&&i.customId==='nyvox:create'){
     try{
       authorizeGiveaway(i.user.id);
-      if(!i.guildId)throw new RuleError('Use no servidor.');
+      if(!i.guildId||!i.channelId)throw new RuleError('Use em um canal do servidor.');
       const field=(id:string,label:string,placeholder:string,max:number)=>new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(TextInputStyle.Short).setPlaceholder(placeholder).setMaxLength(max).setRequired(true));
       await i.showModal(new ModalBuilder().setCustomId('nyvox:giveaway').setTitle('Configurar sorteio').addComponents(field('prize','Prêmio','Badge especial',100),field('time','Duração ou horário (Brasília)','2h ou 21:30',12),field('winners','Quantidade de vencedores','1 a 10',2)));
     }catch(e){await i.reply({content:e instanceof RuleError?e.message:'Não foi possível abrir o formulário.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
@@ -27,7 +27,7 @@ client.on(Events.InteractionCreate,async i=>{
   if(i.isModalSubmit()&&i.customId==='nyvox:giveaway'){
     try{
       authorizeGiveaway(i.user.id);
-      if(!i.guildId)throw new RuleError('Use no servidor.');
+      if(!i.guildId||!i.channelId)throw new RuleError('Use em um canal do servidor.');
       const now=Date.now(),w=Number(i.fields.getTextInputValue('winners'));
       const row=giveaways.createAt(i.guildId,i.channelId,i.user.id,i.id,i.fields.getTextInputValue('prize'),endTime(i.fields.getTextInputValue('time'),now),now,w);
       const result=giveawayView(row,0,[],w);
