@@ -1,8 +1,12 @@
-# Nyvox — V0.2.3
+# Nyvox — V0.3.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V0.3.0
+
+Prefixo exclusivo `.` (ex.: `.ajuda`); comandos de barra preservados. Economia: banco, missões, XP por atividade com intervalo de 1 minuto e teto diário, bio, conquistas e novos badges. Jogos: quiz, memória e jogo da velha (sessões de 10 minutos, não persistidas em reinícios). Sorteios: até 10 vencedores, encerramento antecipado e novo vencedor que exclui todos os vencedores anteriores. Exemplo: `.sorteio 2h 3v Badge especial`. Donos controlam sorteios, recados e ofertas. `.painel` e `.historico` exibem dados da equipe. `.promocoes` lista fontes oficiais; `.alertas ativar` define o canal, e `.oferta URL descrição` publica manualmente ofertas conferidas pela equipe nesse canal. Não há detecção automática de promoções. Não há integração BioX nem dashboard web autenticado nesta versão. Site estático em site/; ainda precisa ser hospedado. Sem novas dependências. Antes do deploy execute npm run check e faça backup do SQLite.
 
 ## Instalação
 
@@ -28,7 +32,7 @@ Preencha DISCORD_TOKEN, DISCORD_CLIENT_ID e DISCORD_GUILD_ID no .env local. Nunc
 
 /ajuda, /ping, /saldo, /daily, /pagar, /ranking, /perfil, /loja, /comprar, /inventario, /equipar, /jokenpo e /dado.
 
-Todos os comandos também funcionam com o prefixo `n.` (por exemplo, `n.ajuda`, `n.daily`, `n.pagar @usuario 25`, `n.comprar estrela` e `n.jokenpo pedra`). O conteúdo das mensagens não é armazenado; somente comandos reconhecidos são executados.
+Todos os comandos também funcionam com o prefixo `.` (por exemplo, `.ajuda`, `.daily`, `.pagar @usuario 25`, `.comprar estrela` e `.jokenpo pedra`). O conteúdo das mensagens não é armazenado; somente comandos reconhecidos são executados.
 
 ## Novidades V0.2.3
 
@@ -36,15 +40,15 @@ Banners locais em JPEG: geral (ajuda, sobre e donos), recado e sorteio, extraíd
 
 ## Novidades V0.2.2
 
-Sorteios com `n.sorteio 30m prêmio`, `n.sorteio 2h prêmio`, `n.sorteio 1d prêmio` ou `n.sorteio 21:30 prêmio` (próximo horário de Brasília, UTC−3). Limite de 7 dias. Botão de participação, confirmação privada, lista com `n.sorteios`, resultado automático e tentativa de desativar o botão original. Sorteios e recados continuam exclusivos dos donos. Para `n.recado`, conceda Gerenciar mensagens apenas no canal de recados; a mensagem do comando é apagada após a publicação bem-sucedida. `/recado` publica separadamente e confirma em privado, sem exigir Gerenciar mensagens. Registre novamente os comandos de barra via npm run register. Não há novas dependências.
+Sorteios com `.sorteio 30m prêmio`, `.sorteio 2h prêmio`, `.sorteio 1d prêmio` ou `.sorteio 21:30 prêmio` (próximo horário de Brasília, UTC−3). Limite de 7 dias. Botão de participação, confirmação privada, lista com `.sorteios`, resultado automático e tentativa de desativar o botão original. Sorteios e recados continuam exclusivos dos donos. Para `.recado`, conceda Gerenciar mensagens apenas no canal de recados; a mensagem do comando é apagada após a publicação bem-sucedida. `/recado` publica separadamente e confirma em privado, sem exigir Gerenciar mensagens. Registre novamente os comandos de barra via npm run register. Não há novas dependências.
 
 ## Novidades V0.2.1
 
-Central de ajuda por categorias, 23 comandos, perfil com ranking, loja e sorteios organizados, créditos Hz (fundador), JK e K4 (subdonos). Os IDs dos três donos e do servidor oficial já estão cadastrados como padrões no repositório privado; as variáveis NYVOX_OWNER_HZ_ID, NYVOX_OWNER_JK_ID, NYVOX_OWNER_K4_ID e DISCORD_GUILD_ID permitem configuração explícita. Sem IDs válidos, recados ficam bloqueados. Use `n.recado Olá, comunidade!` ou `/recado mensagem:...` no servidor oficial. O recado é assinado pelo dono e não dispara menções. Execute npm run register para atualizar os comandos de barra. Não há novas dependências nem alterações destrutivas no banco.
+Central de ajuda por categorias, 23 comandos, perfil com ranking, loja e sorteios organizados, créditos Hz (fundador), JK e K4 (subdonos). Os IDs dos três donos e do servidor oficial já estão cadastrados como padrões no repositório privado; as variáveis NYVOX_OWNER_HZ_ID, NYVOX_OWNER_JK_ID, NYVOX_OWNER_K4_ID e DISCORD_GUILD_ID permitem configuração explícita. Sem IDs válidos, recados ficam bloqueados. Use `.recado Olá, comunidade!` ou `/recado mensagem:...` no servidor oficial. O recado é assinado pelo dono e não dispara menções. Execute npm run register para atualizar os comandos de barra. Não há novas dependências nem alterações destrutivas no banco.
 
 ## Novidades V0.2
 
-Comandos novos (barra e n.): trabalho, semanal, caraoucoroa, adivinhar, sorteio, participar e sorteios. Sorteios gratuitos, sem cobrança ou apostas, criados exclusivamente pelos três donos autorizados, independentemente do cargo no servidor; qualquer membro elegível pode participar gratuitamente. Exemplo: `n.sorteio 10 Badge especial`, depois `n.participar CODIGO`. Resultado automático persistido em SQLite; o anúncio é tentado a cada 15 segundos, com nova tentativa após 5 minutos em caso de erro. As permissões de enviar mensagens e embeds precisam estar disponíveis no canal. Use prêmio simbólico, sem valor monetário. O código não exclui dados anteriores. Antes de atualizar na hospedagem, faça backup do banco e confirme que DATABASE_PATH aponta para o volume persistente. Rode `npm run register` para atualizar comandos de barra, depois reinicie uma única instância.
+Comandos novos (barra e n.): trabalho, semanal, caraoucoroa, adivinhar, sorteio, participar e sorteios. Sorteios gratuitos, sem cobrança ou apostas, criados exclusivamente pelos três donos autorizados, independentemente do cargo no servidor; qualquer membro elegível pode participar gratuitamente. Exemplo: `.sorteio 10 Badge especial`, depois `.participar CODIGO`. Resultado automático persistido em SQLite; o anúncio é tentado a cada 15 segundos, com nova tentativa após 5 minutos em caso de erro. As permissões de enviar mensagens e embeds precisam estar disponíveis no canal. Use prêmio simbólico, sem valor monetário. O código não exclui dados anteriores. Antes de atualizar na hospedagem, faça backup do banco e confirme que DATABASE_PATH aponta para o volume persistente. Rode `npm run register` para atualizar comandos de barra, depois reinicie uma única instância.
 
 ## Arquitetura
 

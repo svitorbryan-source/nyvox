@@ -45,9 +45,9 @@ test('sorteio vazio e limites',()=>{
  }finally{db.close();}
 });
 test('novos prefixos e validação',()=>{
- assert.deepEqual(parsePrefix('n.trabalho'),{name:'trabalho'});
- assert.deepEqual(parsePrefix('n.adivinhar 5'),{name:'adivinhar',amount:5});
- assert.deepEqual(parsePrefix('n.caraoucoroa cara'),{name:'caraoucoroa',play:'cara'});
- assert.deepEqual(parsePrefix('n.sorteio 10 Badge Especial'),{name:'sorteio',minutes:10,prize:'Badge Especial'});
- assert.throws(()=>parsePrefix('n.adivinhar 6'));assert.throws(()=>parsePrefix('n.sorteio 0 x'));
+ assert.deepEqual(parsePrefix('.trabalho'),{name:'trabalho'});
+ assert.deepEqual(parsePrefix('.adivinhar 5'),{name:'adivinhar',amount:5});
+ assert.deepEqual(parsePrefix('.caraoucoroa cara'),{name:'caraoucoroa',play:'cara'});
+ assert.deepEqual(parsePrefix('.sorteio 10 Badge Especial'),{name:'sorteio',minutes:10,prize:'Badge Especial'});
+ assert.throws(()=>parsePrefix('.adivinhar 6'));assert.throws(()=>parsePrefix('.sorteio 0 x'));
 });

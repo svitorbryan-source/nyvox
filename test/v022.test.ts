@@ -10,8 +10,8 @@ test('duração e horário de Brasília',()=>{
  assert.equal(endTime('2h',now),now+7200000);
  assert.equal(endTime('30m',now),now+1800000);
  for(const x of ['0','8d','25:00','10:61','abc'])assert.throws(()=>endTime(x,now));
- assert.deepEqual(parsePrefix('n.sorteio 21:30 Badge Especial'),{name:'sorteio',time:'21:30',prize:'Badge Especial'});
- assert.deepEqual(parsePrefix('n.sorteios'),{name:'sorteios'});
+ assert.deepEqual(parsePrefix('.sorteio 21:30 Badge Especial'),{name:'sorteio',time:'21:30',prize:'Badge Especial'});
+ assert.deepEqual(parsePrefix('.sorteios'),{name:'sorteios'});
 });
 test('sorteios ativos e associação da mensagem',()=>{
  const db=new Giveaways(':memory:');try{

@@ -10,7 +10,7 @@ const path=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
 const db=new Economy(path);
 const giveaways=new Giveaways(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],allowedMentions:{parse:[]}});
-client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('n.ajuda | /ajuda', {type:ActivityType.Playing});});
+client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('.ajuda | /ajuda', {type:ActivityType.Playing});});
 client.on(Events.InteractionCreate,async i=>{
   if(i.isButton()&&i.customId.startsWith('nyvox:join:')){
     try{
@@ -37,7 +37,7 @@ client.on(Events.InteractionCreate,async i=>{
 });
 client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
-  if(!m.content.toLowerCase().startsWith('n.')) return;
+  if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
     const parsed=parsePrefix(m.content);
     if(!parsed) return;
@@ -47,7 +47,7 @@ client.on(Events.MessageCreate,async m=>{
     await runCommand({
       guildId:m.guildId,user:m.author,id:m.id,commandName:parsed.name,ping:client.ws.ping,
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
-      channelId:m.channelId,
+      channelId:m.channelId,winners:parsed.winners,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,guildCount:client.guilds.cache.size,memberCount:m.guild.memberCount,
       minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
       reply:(embed,components=[])=>m.reply({...brandedPayload(embed,attach),components,allowedMentions:{parse:[],repliedUser:false}}),
       notice:async embed=>{
@@ -59,6 +59,7 @@ client.on(Events.MessageCreate,async m=>{
         }
       },
     },db,giveaways);
+    if(parsed.name!=='missoes')db.activity(m.guildId,m.author.id);
   } catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando de prefixo:',e instanceof Error?e.name:'Erro');
     try {await m.reply({embeds:[embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')],allowedMentions:{parse:[],repliedUser:false}});}
@@ -75,7 +76,7 @@ async function settleGiveaways(){
         const row=giveaways.finish(due.guild_id,due.id);
         const channel=await client.channels.fetch(row.channel_id);
         if(!channel?.isSendable())throw new Error('Canal indisponível');
-        const result=giveawayView(row,giveaways.count(row.id));
+        const result=giveawayView(row,giveaways.count(row.id),giveaways.winners(row.guild_id,row.id),giveaways.winnerCount(row.id));
         const attach='permissionsFor' in channel ? channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false : false;
         await channel.send({...brandedPayload(result,attach),allowedMentions:{parse:[]},nonce:row.id,enforceNonce:true});
         const post=giveaways.post(row.id);

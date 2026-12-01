@@ -24,11 +24,12 @@ export function brandedPayload(e:EmbedBuilder,allowAttachments=true){
 export function giveawayButton(id:string,disabled=false){
   return new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:join:'+id).setLabel(disabled?'Sorteio encerrado':'Participar').setEmoji('🎉').setStyle(ButtonStyle.Primary).setDisabled(disabled));
 }
-export function giveawayView(row:Giveaway,count?:number){
+export function giveawayView(row:Giveaway,count?:number,winners:string[]=row.winner?[row.winner]:[],winnerCount=1){
   const e=embed(row.closed?'🎊 Sorteio encerrado':'🎉 Sorteio aberto',row.closed?(row.winner?'Parabéns ao vencedor!':'Não houve participantes.'):'Inscrições abertas. Boa sorte a todos!','sorteio');
   e.addFields({name:'🎁 Prêmio',value:escapeMarkdown(row.prize)},{name:'👤 Organizador',value:'<@'+row.host_id+'>',inline:true},{name:'🕒 Encerramento',value:'<t:'+Math.floor(row.ends_at/1000)+':f>\n<t:'+Math.floor(row.ends_at/1000)+':R>',inline:true});
   if(count!==undefined)e.addFields({name:'👥 Participantes',value:String(count),inline:true});
-  if(row.closed)e.addFields({name:'🏆 Vencedor',value:row.winner?'<@'+row.winner+'>':'Nenhum participante'});
-  else e.addFields({name:'Como participar sem botão',value:'`n.participar '+row.id+'`'});
+  e.addFields({name:'🏆 Vagas de vencedor',value:String(winnerCount),inline:true});
+  if(row.closed)e.addFields({name:'🏆 Vencedores',value:winners.length?winners.map(x=>'<@'+x+'>').join(', '):'Nenhum participante'});
+  else e.addFields({name:'Como participar sem botão',value:'`.participar '+row.id+'`'});
   return e.setFooter({text:'Nyvox • Código: '+row.id});
 }

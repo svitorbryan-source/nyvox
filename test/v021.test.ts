@@ -17,13 +17,13 @@ test('recados: somente IDs autorizados e servidor oficial',()=>{
   assert.throws(()=>authorizeNotice(hz,g,'x'.repeat(1501),env));
 });
 test('prefixos novos e recado preserva maiúsculas e linhas',()=>{
-  assert.deepEqual(parsePrefix('n.ajuda economia'),{name:'ajuda',category:'economia'});
-  assert.deepEqual(parsePrefix('n.donos'),{name:'donos'});
-  assert.deepEqual(parsePrefix('n.RECADO Olá!\nTudo certo?'),{name:'recado',message:'Olá!\nTudo certo?'});
-  assert.throws(()=>parsePrefix('n.recado'));
+  assert.deepEqual(parsePrefix('.ajuda economia'),{name:'ajuda',category:'economia'});
+  assert.deepEqual(parsePrefix('.donos'),{name:'donos'});
+  assert.deepEqual(parsePrefix('.RECADO Olá!\nTudo certo?'),{name:'recado',message:'Olá!\nTudo certo?'});
+  assert.throws(()=>parsePrefix('.recado'));
   assert.equal(normalizeCategory('Diversão'),'diversao');
   const names=CATEGORIES.flatMap(c=>c.items.map(i=>i[0]));
-  assert.equal(names.length,23);assert.equal(new Set(names).size,23);
+  assert.equal(names.length,45);assert.equal(new Set(names).size,45);
 });
 test('posição no ranking usa desempate e isolamento',()=>{
   const db=new Economy(':memory:');try{

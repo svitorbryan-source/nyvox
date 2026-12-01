@@ -1,15 +1,21 @@
 export const CATEGORIES = [
   {id:'geral',title:'Geral',items:[
-    ['ajuda','Conheça os comandos','n.ajuda economia'],['ping','Verifique a conexão','n.ping'],['sobre','Conheça o Nyvox','n.sobre'],['donos','Conheça a equipe','n.donos']]},
+    ['ajuda','Conheça os comandos','.ajuda economia'],['ping','Verifique a conexão','.ping'],['sobre','Conheça o Nyvox','.sobre'],['donos','Conheça a equipe','.donos']]},
   {id:'economia',title:'Economia',items:[
-    ['saldo','Consulte a carteira','n.saldo'],['daily','100 moedas a cada 24 h','n.daily'],['trabalho','50 moedas a cada hora','n.trabalho'],['semanal','350 moedas a cada 7 dias','n.semanal'],['pagar','Transfira moedas','n.pagar @membro 100'],['ranking','Veja os maiores saldos','n.ranking']]},
+    ['saldo','Consulte a carteira','.saldo'],['daily','100 moedas a cada 24 h','.daily'],['trabalho','50 moedas a cada hora','.trabalho'],['semanal','350 moedas a cada 7 dias','.semanal'],['pagar','Transfira moedas','.pagar @membro 100'],['ranking','Veja os maiores saldos','.ranking']]},
   {id:'perfil',title:'Perfil e loja',items:[
-    ['perfil','Veja seu perfil ou o de outro membro','n.perfil @membro'],['loja','Veja os badges disponíveis','n.loja'],['comprar','Adquira um badge','n.comprar estrela'],['inventario','Veja sua coleção','n.inventario'],['equipar','Escolha seu badge','n.equipar estrela']]},
+    ['perfil','Veja seu perfil ou o de outro membro','.perfil @membro'],['loja','Veja os badges disponíveis','.loja'],['comprar','Adquira um badge','.comprar estrela'],['inventario','Veja sua coleção','.inventario'],['equipar','Escolha seu badge','.equipar estrela']]},
   {id:'diversao',title:'Diversão',items:[
-    ['jokenpo','Pedra, papel ou tesoura','n.jokenpo pedra'],['dado','Role um dado','n.dado'],['caraoucoroa','Adivinhe o lado da moeda','n.caraoucoroa cara'],['adivinhar','Acerte um número de 1 a 5','n.adivinhar 3']]},
+    ['jokenpo','Pedra, papel ou tesoura','.jokenpo pedra'],['dado','Role um dado','.dado'],['caraoucoroa','Adivinhe o lado da moeda','.caraoucoroa cara'],['adivinhar','Acerte um número de 1 a 5','.adivinhar 3']]},
   {id:'sorteios',title:'Sorteios',items:[
-    ['sorteio','Crie um sorteio (donos do Nyvox)','n.sorteio 21:30 Badge especial'],['participar','Entre no sorteio','n.participar CODIGO'],['sorteios','Liste ativos ou consulte pelo código','n.sorteios']]},
+    ['sorteio','Crie um sorteio (donos do Nyvox)','.sorteio 21:30 2v Badge especial'],['participar','Entre no sorteio','.participar CODIGO'],['sorteios','Liste ativos ou consulte pelo código','.sorteios']]},
+  {id:'banco',title:'Banco e progresso',items:[
+    ['banco','Veja suas reservas','.banco'],['depositar','Guarde moedas','.depositar 100'],['sacar','Retire moedas','.sacar 100'],['missoes','Missão diária e recompensa','.missoes'],['nivel','Nível e XP','.nivel'],['conquistas','Conquistas desbloqueadas','.conquistas'],['bio','Personalize sua bio','.bio Olá!']]},
+  {id:'jogos',title:'Jogos interativos',items:[
+    ['quiz','Pergunta de conhecimentos gerais','.quiz'],['resposta','Responda ao quiz','.resposta 1'],['velha','Jogo da velha','.velha @membro'],['desafio','Desafie um amigo','.desafio @membro'],['jogar','Faça sua jogada','.jogar 5'],['memoria','Jogo da memória','.memoria'],['par','Tente encontrar um par','.par 1 2']]},
+  {id:'promocoes',title:'Promoções',items:[
+    ['promocoes','Fontes oficiais','.promocoes'],['alertas','Configure o canal de alertas','.alertas ativar'],['convite','Adicione o Nyvox','.convite']]},
   {id:'equipe',title:'Equipe Nyvox',items:[
-    ['recado','Publique um recado oficial sem mostrar o comando (donos)','n.recado Olá, comunidade!']]},
+    ['recado','Publique um recado oficial','.recado Olá, comunidade!'],['encerrar','Encerre um sorteio','.encerrar CODIGO'],['resortear','Escolha outro vencedor','.resortear CODIGO'],['painel','Estatísticas e ações','.painel'],['historico','Histórico da equipe','.historico'],['oferta','Publique uma oferta oficial','.oferta LINK descrição']]},
 ] as const;
 export function normalizeCategory(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();}
