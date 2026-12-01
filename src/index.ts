@@ -1,15 +1,18 @@
-import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType } from 'discord.js';
+import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, PermissionFlagsBits, escapeMarkdown } from 'discord.js';
 import { Economy, RuleError } from './economy.ts';
-import { execute, runCommand } from './commands.ts';
+import { execute, runCommand, embed } from './commands.ts';
+import { Giveaways } from './giveaways.ts';
 import { parsePrefix } from './prefix.ts';
 import { required } from './config.ts';
 const token=required('DISCORD_TOKEN');
-const db=new Economy(process.env.DATABASE_PATH?.trim() || './data/bot.sqlite');
+const path=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
+const db=new Economy(path);
+const giveaways=new Giveaways(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],allowedMentions:{parse:[]}});
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('n.ajuda | /ajuda', {type:ActivityType.Playing});});
 client.on(Events.InteractionCreate,async i=>{
   if(!i.isChatInputCommand()) return;
-  try {await execute(i,db);} catch(e) {
+  try {await execute(i,db,giveaways);} catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando:',i.commandName,e instanceof Error?e.name:'Erro');
     try {const content=e instanceof RuleError?e.message:'Não foi possível concluir o comando. Tente novamente.';
       if(i.replied || i.deferred) await i.followUp({content,flags:MessageFlags.Ephemeral});
@@ -28,14 +31,36 @@ client.on(Events.MessageCreate,async m=>{
     await runCommand({
       guildId:m.guildId,user:m.author,id:m.id,commandName:parsed.name,ping:client.ws.ping,
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
+      channelId:m.channelId,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,
+      minutes:parsed.minutes,prize:parsed.prize,code:parsed.code,
       reply:embed=>m.reply({embeds:[embed],allowedMentions:{parse:[],repliedUser:false}}),
-    },db);
+    },db,giveaways);
   } catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando de prefixo:',e instanceof Error?e.name:'Erro');
     try {await m.reply({content:e instanceof RuleError?e.message:'Não foi possível concluir o comando. Tente novamente.',allowedMentions:{parse:[],repliedUser:false}});}
     catch {console.error('Não foi possível responder à mensagem.');}
   }
 });
+let running=false;
+async function settleGiveaways(){
+  if(running||!client.isReady())return;
+  running=true;
+  try{
+    for(const due of giveaways.due()){
+      try{
+        const row=giveaways.finish(due.guild_id,due.id);
+        const channel=await client.channels.fetch(row.channel_id);
+        if(!channel?.isSendable())throw new Error('Canal indisponível');
+        await channel.send({embeds:[embed('🎊 Sorteio encerrado',`**Prêmio:** ${escapeMarkdown(row.prize)}\n**Código:** ${row.id}\n${row.winner?'**Vencedor:** <@'+row.winner+'>':'Nenhum participante.'}`)],allowedMentions:{parse:[]},nonce:row.id,enforceNonce:true});
+        giveaways.announced(row.id);
+      }catch{giveaways.retry(due.id);console.error('Não foi possível anunciar sorteio:',due.id);}
+    }
+  }catch{console.error('Falha ao consultar sorteios.');}
+  finally{running=false;}
+}
+const timer=setInterval(()=>{void settleGiveaways();},15000);
+timer.unref();
+client.once(Events.ClientReady,()=>{void settleGiveaways();});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{client.destroy();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');client.destroy();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);client.destroy();giveaways.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);client.destroy();giveaways.close();db.close();process.exitCode=1;}

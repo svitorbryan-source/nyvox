@@ -1,4 +1,4 @@
-# Nyvox — V0.1.2
+# Nyvox — V0.2.0
 
 Seu servidor, novas possibilidades.
 
@@ -30,6 +30,10 @@ Preencha DISCORD_TOKEN, DISCORD_CLIENT_ID e DISCORD_GUILD_ID no .env local. Nunc
 
 Todos os comandos também funcionam com o prefixo `n.` (por exemplo, `n.ajuda`, `n.daily`, `n.pagar @usuario 25`, `n.comprar estrela` e `n.jokenpo pedra`). O conteúdo das mensagens não é armazenado; somente comandos reconhecidos são executados.
 
+## Novidades V0.2
+
+Comandos novos (barra e n.): trabalho, semanal, caraoucoroa, adivinhar, sorteio, participar e sorteios. Sorteios gratuitos, sem cobrança ou apostas, criados por quem tem Gerenciar Servidor. Exemplo: `n.sorteio 10 Badge especial`, depois `n.participar CODIGO`. Resultado automático persistido em SQLite; o anúncio é tentado a cada 15 segundos, com nova tentativa após 5 minutos em caso de erro. As permissões de enviar mensagens e embeds precisam estar disponíveis no canal. Use prêmio simbólico, sem valor monetário. O código não exclui dados anteriores. Antes de atualizar na hospedagem, faça backup do banco e confirme que DATABASE_PATH aponta para o volume persistente. Rode `npm run register` para atualizar comandos de barra, depois reinicie uma única instância.
+
 ## Arquitetura
 
 TypeScript, discord.js e SQLite local via node:sqlite. A economia utiliza transações atômicas, parâmetros SQL e isolamento por servidor. O banco fica em data/bot.sqlite por padrão. Para backup, pare o processo e copie o diretório data. Execute uma única instância; SQLite local não deve ser utilizado em filesystem efêmero. O .env, as dependências e o banco são ignorados pelo Git.
@@ -44,4 +48,4 @@ Migração para o repositório Nyvox e atualização de discord.js para 14.28.1,
 
 ## Próximas versões
 
-Tickets, sorteios, alertas de promoções oficiais, dashboard e integração BioX. Ainda não implementados.
+Alertas de promoções oficiais, dashboard e integração BioX. Tickets removidos do escopo.

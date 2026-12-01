@@ -1,7 +1,7 @@
 import { RuleError } from './economy.ts';
 export const PREFIX='n.';
-type Parsed={name:string; targetId?:string; amount?:number; item?:string; play?:string};
-const simple=new Set(['ajuda','ping','daily','ranking','loja','inventario','dado']);
+type Parsed={name:string; targetId?:string; amount?:number; item?:string; play?:string;minutes?:number;prize?:string;code?:string};
+const simple=new Set(['ajuda','ping','daily','ranking','loja','inventario','dado','trabalho','semanal']);
 function mention(arg:string):string {
   const match=/^<@!?(\d{17,20})>$/.exec(arg);
   if(!match) throw new RuleError('Mencione um membro válido com @usuario.');
@@ -25,11 +25,27 @@ export function parsePrefix(content:string):Parsed|null {
       return {name,targetId:mention(args[0]),amount};
     }
     case 'comprar': case 'equipar':
-      if(args.length!==1) throw new RuleError('Use n.'+name+' estrela, raio ou diamante.');
+      if(args.length!==1) throw new RuleError('Use n.'+name+' estrela, raio, diamante, lua, galaxia ou coroa.');
       return {name,item:args[0]};
     case 'jokenpo':
       if(args.length!==1 || !['pedra','papel','tesoura'].includes(args[0])) throw new RuleError('Use n.jokenpo pedra, papel ou tesoura.');
       return {name,play:args[0]};
+    case 'caraoucoroa':
+      if(args.length!==1||!['cara','coroa'].includes(args[0]))throw new RuleError('Use n.caraoucoroa cara ou coroa.');
+      return {name,play:args[0]};
+    case 'adivinhar':
+      if(args.length!==1||!/^([1-5])$/.test(args[0]))throw new RuleError('Use n.adivinhar 1 a 5.');
+      return {name,amount:Number(args[0])};
+    case 'sorteio': {
+      const match=/^n\.sorteio\s+(\d+)\s+(.+)$/i.exec(content.trim());
+      if(!match)throw new RuleError('Use n.sorteio minutos prêmio.');
+      const minutes=Number(match[1]); const prize=match[2].trim();
+      if(!Number.isInteger(minutes)||minutes<1||minutes>10080||!prize||prize.length>100)throw new RuleError('Use 1 a 10080 minutos e prêmio de até 100 caracteres.');
+      return {name,minutes,prize};
+    }
+    case 'participar':case 'sorteios':
+      if(args.length!==1||!/^\d{17,20}$/.test(args[0]))throw new RuleError('Informe o código do sorteio.');
+      return {name,code:args[0]};
     default: return null;
   }
 }

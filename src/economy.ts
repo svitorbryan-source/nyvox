@@ -9,6 +9,9 @@ export const SHOP = [
   { id: 'estrela', name: '⭐ Estrela', price: 250 },
   { id: 'raio', name: '⚡ Raio', price: 500 },
   { id: 'diamante', name: '💎 Diamante', price: 1000 },
+  { id: 'lua', name: '🌙 Lua', price: 350 },
+  { id: 'galaxia', name: '🌌 Galáxia', price: 1500 },
+  { id: 'coroa', name: '👑 Coroa', price: 2500 },
 ] as const;
 export class RuleError extends Error {}
 type Account = { balance: number; last_daily: number | null; badge: string | null };
@@ -29,6 +32,9 @@ export class Economy {
         PRIMARY KEY(guild_id,user_id,item_id),
         FOREIGN KEY(guild_id,user_id) REFERENCES accounts(guild_id,user_id));
       CREATE TABLE IF NOT EXISTS operations (id TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS rewards (
+        guild_id TEXT NOT NULL,user_id TEXT NOT NULL,kind TEXT NOT NULL,last_at INTEGER NOT NULL,
+        PRIMARY KEY(guild_id,user_id,kind));
       CREATE INDEX IF NOT EXISTS ranking_idx ON accounts(guild_id,balance DESC,user_id);`);
   }
   close() { this.db.close(); }
@@ -55,6 +61,18 @@ export class Economy {
       if (a.balance > MAX_BALANCE - DAILY_REWARD) throw new RuleError('Limite de saldo atingido.');
       this.db.prepare('UPDATE accounts SET balance=balance+?,last_daily=? WHERE guild_id=? AND user_id=?').run(DAILY_REWARD,now,g,u);
       return { ok:true, next:now+DAY };
+    });
+  }
+  reward(g:string,u:string,kind:'trabalho'|'semanal',now=Date.now()) {
+    const [amount,cooldown]=kind==='trabalho'?[50,3_600_000]:[350,7*DAY];
+    return this.transaction(()=>{
+      this.ensure(g,u);
+      const row=this.db.prepare('SELECT last_at FROM rewards WHERE guild_id=? AND user_id=? AND kind=?').get(g,u,kind);
+      if(row && now<Number(row.last_at)+cooldown) return {ok:false,amount,next:Number(row.last_at)+cooldown};
+      if(this.profile(g,u).balance>MAX_BALANCE-amount) throw new RuleError('Limite de saldo atingido.');
+      this.db.prepare('UPDATE accounts SET balance=balance+? WHERE guild_id=? AND user_id=?').run(amount,g,u);
+      this.db.prepare('INSERT INTO rewards VALUES (?,?,?,?) ON CONFLICT(guild_id,user_id,kind) DO UPDATE SET last_at=excluded.last_at').run(g,u,kind,now);
+      return {ok:true,amount,next:now+cooldown};
     });
   }
   transfer(g: string, from: string, to: string, amount: number, operation: string) {
