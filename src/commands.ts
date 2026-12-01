@@ -74,6 +74,8 @@ export type CommandContext = {
 };
 export async function execute(i:ChatInputCommandInteraction, db:Economy, giveaways:Giveaways, biox:BioxLinks) {
   if (!i.guildId) throw new RuleError('Use este comando em um servidor.');
+  if(i.commandName==='biox')await i.deferReply();
+  if(i.commandName==='vincular'||i.commandName==='desvincular')await i.deferReply({flags:MessageFlags.Ephemeral});
   return runCommand({
     guildId:i.guildId,user:i.user,id:i.id,commandName:i.commandName,ping:i.client.ws.ping,biox,bioxUsername:i.options.getString('username')??undefined,
     target:i.options.getUser('usuario') ?? undefined,
@@ -83,8 +85,8 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
     amount:i.options.getInteger('valor') ?? undefined,
     item:i.options.getString('item') ?? undefined,
     play:i.options.getString('jogada') ?? undefined,
-    reply:async (embed,components=[])=>{await i.reply({...brandedPayload(embed,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),components,allowedMentions:{parse:[]}});return i.fetchReply();},
-    privateReply:embed=>i.reply({embeds:[embed],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}),
+    reply:async (embed,components=[])=>{const payload={...brandedPayload(embed,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),components,allowedMentions:{parse:[] as []}};if(i.deferred)await i.editReply(payload);else await i.reply(payload);return i.fetchReply();},
+    privateReply:embed=>i.deferred?i.editReply({embeds:[embed],allowedMentions:{parse:[]}}):i.reply({embeds:[embed],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}),
     setupNotifications:()=>notificationChannel(i.guild),
     say:async body=>{
       if(!i.channel?.isSendable())throw new RuleError('Não é possível publicar neste canal.');

@@ -107,7 +107,8 @@ client.on(Events.InteractionCreate,async i=>{
   try {await execute(i,db,giveaways,biox);} catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando:',i.commandName,e instanceof Error?e.name:'Erro');
     try {const content=e instanceof RuleError?e.message:'Não foi possível concluir o comando. Tente novamente.';
-      if(i.replied || i.deferred) await i.followUp({embeds:[embed('Não foi possível concluir',content)],flags:MessageFlags.Ephemeral});
+      if(i.deferred&&!i.replied&&['biox','vincular','desvincular'].includes(i.commandName))await i.editReply({embeds:[embed('Não foi possível concluir',content)]});
+      else if(i.replied || i.deferred) await i.followUp({embeds:[embed('Não foi possível concluir',content)],flags:MessageFlags.Ephemeral});
       else await i.reply({embeds:[embed('Não foi possível concluir',content)],flags:MessageFlags.Ephemeral});
     } catch {console.error('Não foi possível responder à interação.');}
   }

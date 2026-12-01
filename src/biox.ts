@@ -35,7 +35,9 @@ export async function publicProfile(filter:{username:string}|{user_id:string}):P
 }
 export class BioxLinks{
  private db:DatabaseSync;
- constructor(path:string,private lookup:Lookup=publicProfile){
+ private lookup:Lookup;
+ constructor(path:string,lookup:Lookup=publicProfile){
+  this.lookup=lookup;
   this.db=new DatabaseSync(path);this.db.exec(`PRAGMA busy_timeout=5000;
    CREATE TABLE IF NOT EXISTS biox_links(discord_id TEXT PRIMARY KEY,profile_id TEXT NOT NULL UNIQUE,linked_at INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS biox_pending(discord_id TEXT PRIMARY KEY,profile_id TEXT NOT NULL,username TEXT NOT NULL,digest TEXT NOT NULL,expires INTEGER NOT NULL,issued INTEGER NOT NULL);
@@ -62,11 +64,13 @@ export class BioxLinks{
   this.check(id);this.rate(id,now);
   const p=this.pending(id);
   if(!p||p.expires<=now)throw new RuleError('Código expirado ou não solicitado. Use .vincular SEU_USERNAME.');
+  const started=Date.now();
   const profile=await this.lookup({user_id:p.profile_id});
+  const confirmedAt=now+Math.max(0,Date.now()-started);
   if(!profile||!(profile.bio.match(CODE)??[]).some(code=>hash(code)===p.digest))throw new RuleError('Código não encontrado na bio pública. Salve a alteração e tente novamente.');
   this.tx(()=>{
    const current=this.pending(id);
-   if(!current||current.digest!==p.digest||current.expires<=now)throw new RuleError('Solicitação expirou ou foi substituída.');
+   if(!current||current.digest!==p.digest||current.expires<=confirmedAt)throw new RuleError('Solicitação expirou ou foi substituída.');
    if(this.linked(id)||this.db.prepare('SELECT 1 FROM biox_links WHERE profile_id=?').get(p.profile_id))throw new RuleError('Esta conta ou perfil já está vinculado.');
    this.db.prepare('INSERT INTO biox_links VALUES (?,?,?)').run(id,p.profile_id,now);
    this.db.prepare('DELETE FROM biox_pending WHERE discord_id=?').run(id);
