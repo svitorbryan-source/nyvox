@@ -2,6 +2,8 @@ import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, Permissi
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
+import { dashboardOwner,dashboardUrl } from './dashboard.ts';
+import { ButtonBuilder,ButtonStyle } from 'discord.js';
 import { BioxLinks } from './biox.ts';
 import { bioxAction,bioxModal,bioxCodePayload,bioxSuccess,bioxCopyCode } from './biox-ui.ts';
 import { notificationChannel } from './notification-channel.ts';
@@ -23,6 +25,22 @@ const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.Gui
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('.ajuda | /ajuda', {type:ActivityType.Playing});});
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
+  if(i.isButton()&&i.customId.startsWith('nyvox:dashboard:')){
+    try{
+      dashboardOwner(i.customId,i.user.id);
+      if(!i.guildId)throw new RuleError('Use .dashboard em um servidor.');
+      await i.deferReply({flags:MessageFlags.Ephemeral});
+      let profile:string|undefined;
+      try{profile=(await biox.profile(i.user.id))?.username;}catch{}
+      const url=dashboardUrl(db,i.guildId,i.user.id,profile);
+      await i.editReply({embeds:[embed('💜 Painel disponível','Cópia de consulta dos seus dados deste servidor, válida por 10 minutos. Não compartilhe o link. Para atualizar, use .dashboard novamente.')],components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setURL(url).setLabel('Visualizar painel').setStyle(ButtonStyle.Link))],allowedMentions:{parse:[]}});
+    }catch(e){
+      const content=e instanceof RuleError?e.message:'Não foi possível abrir o painel.';
+      if(i.deferred||i.replied)await i.editReply({content,components:[]}).catch(()=>{});
+      else await i.reply({content,flags:MessageFlags.Ephemeral}).catch(()=>{});
+    }
+    return;
+  }
   if((i.isButton()||i.isModalSubmit())&&i.customId.startsWith('nyvox:biox:')){
     try{
       if(!i.inGuild())throw new RuleError('Use .vincular em um servidor.');

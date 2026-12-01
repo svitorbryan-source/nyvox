@@ -1,7 +1,7 @@
 name: Nyvox validation
 on:
   push:
-    branches: [main, v0.3-preview, v0.3.1-preview, v0.3.2-preview, v0.3.3-preview, v0.4-preview, v0.4.1-preview, v0.4.2-preview]
+    branches: [main, v0.3-preview, v0.3.1-preview, v0.3.2-preview, v0.3.3-preview, v0.4-preview, v0.4.1-preview, v0.4.2-preview, v0.4.3-preview]
   pull_request:
 permissions:
   contents: read
@@ -16,3 +16,7 @@ jobs:
           node-version: '24'
       - run: npm install --no-audit --no-fund
       - run: npm run check
+
+      - name: Check live upstream sources (read only)
+        run: npm run check:live
+        continue-on-error: true

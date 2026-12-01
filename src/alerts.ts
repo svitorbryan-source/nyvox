@@ -13,14 +13,18 @@ export function parseXboxFeed(xml:string):Notice[]{
  }
  return [...new Map(notices.map(n=>[n.url,n])).values()];
 }
-export async function pollXbox(db:Economy,send:(guild:string,channel:string,notice:Notice)=>Promise<void>){
- const targets=db.alertTargets();if(!targets.length)return;
+export async function loadXbox(){
  const r=await fetch(FEED,{signal:AbortSignal.timeout(12000),redirect:'error',headers:{Accept:'application/rss+xml,application/xml,text/xml'}});
  if(!r.ok||!r.body)throw Error('Feed indisponível');
  const reader=r.body.getReader();let size=0;const chunks:Uint8Array[]=[];
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>1000000)throw Error('Feed muito grande');chunks.push(value);}}finally{await reader.cancel().catch(()=>{});}
- const xml=Buffer.concat(chunks).toString('utf8'),offers=parseXboxFeed(xml);
- if(!offers.length)return;
+ const xml=Buffer.concat(chunks).toString('utf8');
+ if(!/<rss(?:\s|>)/i.test(xml)||!/<channel(?:\s|>)/i.test(xml))throw Error('Estrutura RSS inesperada');
+ return parseXboxFeed(xml);
+}
+export async function pollXbox(db:Economy,send:(guild:string,channel:string,notice:Notice)=>Promise<void>){
+ const targets=db.alertTargets();if(!targets.length)return;
+ const offers=await loadXbox();if(!offers.length)return;
  for(const t of targets){
   if(!db.alertInitialized(t.guild)){db.initAlerts(t.guild,offers.map(x=>x.url));continue;}
   for(const n of offers.filter(n=>!db.alertSeen(t.guild,n.url)).slice(0,3).reverse()){

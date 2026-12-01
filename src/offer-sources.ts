@@ -61,9 +61,9 @@ async function json(url:string){
  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
 }
 export const providers=[
- {name:'Epic Games',load:async()=>parseEpic(await json(EPIC))},
- {name:'Discord Nitro',load:async()=>parseNitro(await json(DISCORD))},
- {name:'Steam',load:async()=>parseSteam(await json(STEAM))},
+ {name:'Epic Games',load:async()=>{const data=await json(EPIC);if(!Array.isArray(obj(obj(obj(obj(data).data).Catalog).searchStore).elements))throw Error('Estrutura Epic inesperada');return parseEpic(data);}},
+ {name:'Discord Nitro',load:async()=>{const data=await json(DISCORD);if(!Array.isArray(obj(data).articles))throw Error('Estrutura Nitro inesperada');return parseNitro(data);}},
+ {name:'Steam',load:async()=>{const data=await json(STEAM);if(!Array.isArray(obj(obj(data).specials).items))throw Error('Estrutura Steam inesperada');return parseSteam(data);}},
 ] as const;
 export async function pollOffers(db:Economy,send:(g:string,c:string,n:Offer)=>Promise<void>){
  const targets=db.alertTargets();if(!targets.length)return;

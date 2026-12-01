@@ -1,8 +1,12 @@
-# Nyvox — V0.4.2
+# Nyvox — V0.4.3
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V0.4.3
+
+`.dashboard` abre painel web de consulta pessoal em https://nyvox-dashboard.vercel.app/. O botão pertence ao autor; o link é efêmero, com cópia dos dados virtuais do servidor no fragmento da URL (não enviado ao servidor web). O navegador remove o fragmento e limpa os dados após 10 minutos. É uma cópia informativa editável, não autenticação nem painel administrativo, e não permite alterar dados. Nenhum token Discord, ID de usuário ou servidor ou saldo real é enviado. `npm run check:live` verifica as cinco fontes públicas sem enviar mensagens; resultados de rede não comprovam execução na FadeHost. A BioX ainda não foi modificada.
 
 ## V0.4.2
 
