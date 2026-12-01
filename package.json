@@ -7,8 +7,8 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "start": "node --env-file=.env src/index.ts",
-    "register": "node --env-file=.env src/register.ts",
+    "start": "node --env-file-if-exists=.env src/index.ts",
+    "register": "node --env-file-if-exists=.env src/register.ts",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
