@@ -7,11 +7,12 @@ import {managementMenu,confirmManagement} from '../src/management.ts';
 const a='111111111111111111',b='222222222222222222',c='333333333333333333',g='444444444444444444';
 const env={NYVOX_OWNER_HZ_ID:a,NYVOX_OWNER_JK_ID:b,NYVOX_OWNER_K4_ID:c,DISCORD_GUILD_ID:g};
 test('say é exclusivo da equipe e preserva texto',()=>{
-  for(const id of [a,b,c])assert.equal(authorizeSay(id,g,'Olá!\nTudo bem?',env),'Olá!\nTudo bem?');
-  assert.throws(()=>authorizeSay('555555555555555555',g,'Oi',env));
-  assert.throws(()=>authorizeSay(a,'outro','Oi',env));
-  assert.throws(()=>authorizeSay(a,g,'',env));
-  assert.throws(()=>authorizeSay(a,g,'x'.repeat(1801),env));
+  for(const id of [a,b,c])assert.equal(authorizeSay(id,'Olá!\nTudo bem?',env),'Olá!\nTudo bem?');
+  assert.throws(()=>authorizeSay('555555555555555555','Oi',env));
+  assert.equal(authorizeSay(a,'Oi',{...env,DISCORD_GUILD_ID:undefined}),'Oi');
+  assert.throws(()=>authorizeSay(a,'Oi',{...env,NYVOX_OWNER_JK_ID:a}));
+  assert.throws(()=>authorizeSay(a,'',env));
+  assert.throws(()=>authorizeSay(a,'x'.repeat(1801),env));
   assert.deepEqual(parsePrefix('.SAY Oi!\nTudo bem?'),{name:'say',message:'Oi!\nTudo bem?'});
   assert.throws(()=>parsePrefix('.say'));
 });

@@ -38,10 +38,8 @@ export function authorizeGiveaway(userId:string,env:Env=configuredEnv()) {
   return owner;
 }
 
-export function authorizeSay(userId:string,guildId:string,message:string,env:Env=configuredEnv()){
+export function authorizeSay(userId:string,message:string,env:Env=configuredEnv()){
   if(!ownerFor(userId,env))throw new RuleError('Comando exclusivo dos donos do Nyvox.');
-  const home=env.DISCORD_GUILD_ID?.trim();
-  if(!home||guildId!==home)throw new RuleError('Use .say no servidor oficial configurado.');
   const body=message.trim();
   if(!body||body.length>1800)throw new RuleError('Use .say seguido de uma mensagem de até 1800 caracteres.');
   return body;

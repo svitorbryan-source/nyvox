@@ -50,7 +50,7 @@ export async function extra(i:CommandContext,db:Economy,gw:Giveaways){
  case 'jogar':return send('🎮 Jogo da velha',move(g,u,i.amount??0));
  case 'memoria':return send('🧩 Memória',memory(g,u));
  case 'par':return send('🧩 Memória',pair(g,u,i.amount??0,Number(i.play)));
- case 'say':{const body=authorizeSay(u,g,i.message??'');await i.say(body);db.audit(i.id,g,u,'Mensagem .say publicada');return;}
+ case 'say':{const body=authorizeSay(u,i.message??'');await i.say(body);db.audit(i.id,g,u,'Mensagem .say publicada');return;}
  case 'encerrar':case 'resortear':{
   authorizeGiveaway(u);
   if(!i.code){
