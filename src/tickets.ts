@@ -1,5 +1,5 @@
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,MessageFlags,PermissionFlagsBits as P,OverwriteType,SlashCommandBuilder,StringSelectMenuBuilder,ModalBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
-import type {Interaction,ChatInputCommandInteraction,Guild,TextChannel,GuildMember,OverwritesOptions,ButtonInteraction} from 'discord.js';
+import type {Interaction,ChatInputCommandInteraction,Guild,TextChannel,GuildMember,ButtonInteraction} from 'discord.js';
 import {TOPICS,topicFor,ticketActor} from './ticket-store.ts';
 import type {TicketStore,Ticket,TicketConfig} from './ticket-store.ts';
 import {RuleError} from './economy.ts';
@@ -19,7 +19,7 @@ const busy=new Set<string>();
 export function ticketPanel(){
  return {embeds:[embed('🎫 ┃ Central de Atendimento','Precisa de ajuda? Abra um atendimento privado com nossa equipe.\n\n'+TOPICS.map(t=>t.emoji+' **'+t.name+'**\n'+t.description).join('\n\n')+'\n\n**Como funciona**\nSelecione o assunto, descreva o motivo e aguarde a equipe. Você pode ter um ticket ativo por vez.\n\nNão envie senhas, tokens ou dados de pagamento.').setColor(color).setFooter({text:'Nyvox • Atendimento'})],components:[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:ticket:open').setPlaceholder('Selecione o assunto do atendimento').addOptions(TOPICS.map(t=>({label:t.name,value:t.id,emoji:t.emoji,description:t.description}))))],allowedMentions:noMentions};
 }
-export function ticketOverwrites(g:string,bot:string,role:string,owner?:string):OverwritesOptions[]{
+export function ticketOverwrites(g:string,bot:string,role:string,owner?:string):{id:string;type:OverwriteType;allow?:bigint[];deny?:bigint[]}[]{
  if(g===role||bot===owner)throw new RuleError('Cargo ou solicitante inválido.');
  return [{id:g,type:OverwriteType.Role,deny:[P.ViewChannel]},{id:role,type:OverwriteType.Role,allow:privatePermissions},{id:bot,type:OverwriteType.Member,allow:requiredBot},...(owner?[{id:owner,type:OverwriteType.Member,allow:privatePermissions}]:[])];
 }
