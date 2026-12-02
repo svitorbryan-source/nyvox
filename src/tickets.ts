@@ -262,7 +262,7 @@ export async function ticketAICommand(m:Message,store:TicketStore){
   const updated=store.get(t.guild,t.id)!;
   // Best effort refresh of the original bot control message, without reading user history for AI.
   const recent=await ch.messages.fetch({limit:20}).catch(()=>null);
-  const control=recent?.find(x=>x.author.id===m.client.user.id&&x.components.some(r=>r.components.some(c=>'customId' in c&&c.customId==='nyvox:ticket:close:'+t.id)));
+  const control=recent?.find(x=>x.author.id===m.client.user.id&&x.components.some(r=>'components' in r&&r.components.some(c=>'customId' in c&&c.customId==='nyvox:ticket:close:'+t.id)));
   if(control)await control.edit({embeds:[ticketView(updated),...control.embeds.slice(1)],components:[controls(updated,store.aiAllowed(updated)&&aiReady(),store.aiAllowed(updated))],allowedMentions:noMentions}).catch(()=>{});
  }catch(e){await send(e instanceof RuleError?e.message:'Não foi possível alterar o atendimento. Confira as permissões.');}
  finally{busy.delete(key);}
