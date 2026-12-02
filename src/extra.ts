@@ -19,7 +19,6 @@ const code=(n:string,d:string)=>cmd(n,d).addStringOption(o=>o.setName('codigo').
 const target=(n:string,d:string)=>cmd(n,d).addUserOption(o=>o.setName('usuario').setDescription('Outro membro').setRequired(true));
 export const extraDefinitions=[
  cmd('criarservidor','Publique o painel Criar servidor'),
- cmd('inspiraserver','Publique o painel Inspira Server'),
  cmd('dashboard','Abra seu painel web Nyvox'),
  cmd('biox','Veja a BioX vinculada a um membro').addUserOption(o=>o.setName('usuario').setDescription('Membro do servidor')),
  cmd('vincular','Vincule sua BioX com um código temporário').addStringOption(o=>o.setName('username').setDescription('Username BioX; omita para confirmar').setMinLength(3).setMaxLength(24)),
@@ -42,9 +41,9 @@ export async function extra(i:CommandContext,db:Economy,gw:Giveaways){
  const send=(t:string,d:string)=>i.reply(embed(t,d));
  const owner=()=>{if(!ownerFor(u))throw new RuleError('Comando exclusivo dos donos do Nyvox.');};
  switch(i.commandName){
- case 'criarservidor':case 'inspiraserver':{
+ case 'criarservidor':{
   if(!i.canManageGuild)throw new RuleError('Somente quem pode gerenciar este servidor pode publicar os painéis.');
-  const p=serverPanel(i.commandName==='criarservidor'?'build':'inspire');return i.reply(p.embed,[p.row]);
+  const p=serverPanel('build');return i.reply(p.embed,[p.row]);
  }
  case 'dashboard':{const p=dashboardPanel(u);return i.reply(p.embed,[p.row]);}
  case 'biox':{

@@ -1,10 +1,14 @@
-# Nyvox — V0.5.1
+# Nyvox — V1.0.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
 
-## V0.5.1
+## V1.0.0
+
+97 comandos slash. Registro global no início e atualização da guild configurada; desative auto-registro com NYVOX_REGISTER_SLASH=false. Prefixo antigo mantido para compatibilidade; novos comandos são slash. /economia cria ou reutiliza o canal economia e publica o painel, com Gerenciar servidor e permissões do bot. /criarservidor permanece, Inspira Server descontinuado. Cidade RP opcional, persistente no SQLite existente: profissões, atividades, itens fictícios, prisão virtual temporária, fiança e desafios contra NPC, sem afetar outros membros. Sem apostas ou valor monetário. Novos comandos de RP e utilidades respondem privadamente; comandos antigos mantêm comportamento anterior. Não altera cargos do Discord nem restringe acesso ao servidor. Teste real no Discord ainda necessário.
+
+## V0.5.1 (histórico)
 
 Painéis Criar Servidor e Inspirar Servidor com instruções por seções. A referência não exige propriedade: o usuário deve participar do servidor e o Nyvox deve estar instalado. A lista mostra até 25 servidores em comum conhecidos, com confirmação de associação; o botão Informar ID permite selecionar qualquer outro servidor em comum. A consulta verifica associação novamente antes de aplicar, considera somente canais públicos para @everyone, usuário e bot, e até cinco cargos decorativos visíveis (hoisted), não gerenciados e não administrativos. Nunca copia permissões, membros ou atribuições. O destino continua restrito ao proprietário, sem apagar canais existentes.
 

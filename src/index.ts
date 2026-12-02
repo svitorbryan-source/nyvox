@@ -1,6 +1,6 @@
-import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
+import { Client, Events, REST, Routes, GatewayIntentBits, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
 import { Economy, RuleError } from './economy.ts';
-import { execute, runCommand, embed } from './commands.ts';
+import { execute, runCommand, embed, definitions } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
 import { serverInteraction } from './server-tools.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
@@ -23,7 +23,18 @@ const db=new Economy(path);
 const giveaways=new Giveaways(path);
 const biox=new BioxLinks(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],allowedMentions:{parse:[]}});
-client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('.ajuda | /ajuda', {type:ActivityType.Playing});});
+client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('/ajuda | Nyvox V1', {type:ActivityType.Playing});});
+client.once(Events.ClientReady,async c=>{
+  if(process.env.NYVOX_REGISTER_SLASH==='false')return;
+  try{
+    const rest=new REST({version:'10'}).setToken(token);
+    const body=definitions.map(d=>d.toJSON());
+    await rest.put(Routes.applicationCommands(c.user.id),{body});
+    const guild=process.env.DISCORD_GUILD_ID?.trim();
+    if(guild&&/^\d{17,20}$/.test(guild)&&c.guilds.cache.has(guild))await rest.put(Routes.applicationGuildCommands(c.user.id,guild),{body});
+    console.log('Slash commands sincronizados: '+body.length);
+  }catch{console.error('Falha ao sincronizar slash commands. Use npm run register.');}
+});
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
   if((i.isButton()||i.isStringSelectMenu()||i.isModalSubmit())&&await serverInteraction(i))return;

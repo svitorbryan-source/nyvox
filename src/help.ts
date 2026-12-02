@@ -1,3 +1,4 @@
+import {V1_GROUPS} from './v1-catalog.ts';
 export const CATEGORIES = [
   {id:'geral',title:'Geral',items:[
     ['ajuda','Conheça os comandos','.ajuda economia'],['ping','Verifique a conexão','.ping'],['sobre','Conheça o Nyvox','.sobre'],['donos','Conheça a equipe','.donos'],['termo','Consulte os termos oficiais do Discord','.termo']]},
@@ -15,7 +16,8 @@ export const CATEGORIES = [
     ['quiz','Pergunta de conhecimentos gerais','.quiz'],['resposta','Responda ao quiz','.resposta 1'],['velha','Jogo da velha','.velha @membro'],['desafio','Desafie um amigo','.desafio @membro'],['jogar','Faça sua jogada','.jogar 5'],['memoria','Jogo da memória','.memoria'],['par','Tente encontrar um par','.par 1 2']]},
   {id:'promocoes',title:'Promoções',items:[
     ['promocoes','Fontes oficiais','.promocoes'],['notificacoes','Configure o canal exclusivo de ofertas','.notificacoes'],['alertas','Configure alertas do Xbox e ofertas oficiais','.alertas ativar'],['convite','Adicione o Nyvox','.convite']]},
-  {id:'servidor',title:'Server Tools',items:[['criarservidor','Publique o painel de modelos','.criarservidor'],['inspiraserver','Publique o painel de inspiração','.inspiraserver']]},
+  {id:'servidor',title:'Server Tools',items:[['criarservidor','Publique o painel de modelos','.criarservidor']]},
+  ...V1_GROUPS.map(g=>({id:g.id,title:g.title,items:g.items.map(([name,description])=>[name,description,'/'+name] as const)})),
   {id:'equipe',title:'Equipe Nyvox',items:[
     ['say','Envie texto normal como Nyvox','.say Olá!'],['recado','Publique um recado oficial','.recado Olá, comunidade!'],['encerrar','Encerre um sorteio','.encerrar'],['resortear','Escolha outro vencedor','.resortear'],['painel','Estatísticas e ações','.painel'],['historico','Histórico da equipe','.historico'],['oferta','Publique uma oferta oficial','.oferta LINK descrição']]},
 ] as const;

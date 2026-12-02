@@ -2,7 +2,7 @@ import { endTime, TIME_HELP } from './schedule.ts';
 import { RuleError } from './economy.ts';
 export const PREFIX='.';
 type Parsed={name:string; bioxUsername?:string; targetId?:string; amount?:number; item?:string; play?:string;minutes?:number;time?:string;prize?:string;code?:string;winners?:number;category?:string;message?:string};
-const simple=new Set(['criarservidor','inspiraserver','dashboard','desvincular','termo','notificacoes','sobre','donos','ping','daily','ranking','loja','inventario','dado','trabalho','semanal','banco','missoes','conquistas','nivel','quiz','promocoes','painel','historico','convite','memoria']);
+const simple=new Set(['criarservidor','dashboard','desvincular','termo','notificacoes','sobre','donos','ping','daily','ranking','loja','inventario','dado','trabalho','semanal','banco','missoes','conquistas','nivel','quiz','promocoes','painel','historico','convite','memoria']);
 function mention(arg:string):string {
   const match=/^<@!?(\d{17,20})>$/.exec(arg);
   if(!match) throw new RuleError('Mencione um membro válido com @usuario.');
