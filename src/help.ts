@@ -18,6 +18,7 @@ export const CATEGORIES = [
     ['promocoes','Fontes oficiais','.promocoes'],['notificacoes','Configure o canal exclusivo de ofertas','.notificacoes'],['alertas','Configure alertas do Xbox e ofertas oficiais','.alertas ativar'],['convite','Adicione o Nyvox','.convite']]},
   {id:'servidor',title:'Server Tools',items:[['criarservidor','Publique o painel de modelos','.criarservidor']]},
   ...V1_GROUPS.map(g=>({id:g.id,title:g.title,items:g.items.map(([name,description])=>[name,description,'/'+name] as const)})),
+  {id:'atendimento',title:'🎫 Atendimento',items:[['ticket','Painel, fila e status de atendimento','/ticket painel equipe:@Atendimento']]},
   {id:'equipe',title:'Equipe Nyvox',items:[
     ['say','Envie texto normal como Nyvox','.say Olá!'],['recado','Publique um recado oficial','.recado Olá, comunidade!'],['encerrar','Encerre um sorteio','.encerrar'],['resortear','Escolha outro vencedor','.resortear'],['painel','Estatísticas e ações','.painel'],['historico','Histórico da equipe','.historico'],['oferta','Publique uma oferta oficial','.oferta LINK descrição']]},
 ] as const;

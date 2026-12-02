@@ -1,8 +1,12 @@
-# Nyvox — V1.0.0
+# Nyvox — V1.1.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V1.1.0 — Atendimento
+
+Use /ticket painel equipe:@Atendimento no canal de abertura. Requer Gerenciar servidor para configurar e Gerenciar canais/cargos, Ver canal, Enviar mensagens, Ler histórico, Anexar arquivos e Inserir links no bot. O cargo do bot deve ficar acima do cargo escolhido. Cria categoria privada e painel com cinco assuntos. Cada usuário pode ter um ticket ativo; limite de 30 por servidor. O solicitante e a equipe recebem acesso explícito ao canal, com a exceção nativa de proprietários/administradores. A equipe assume; equipe ou solicitante confirma encerramento. Fechar preserva o canal, impede escrita do solicitante quando ele não tem Administrador, e libera nova abertura respeitando intervalo de um minuto. /ticket ativos mostra fila visível à equipe, /ticket status mostra situação no canal. SQLite guarda somente metadados e status, sem copiar mensagens nem exportar transcrições. Motivo fica no canal Discord. Não apaga canais automaticamente. Canais encerrados precisam ser removidos manualmente quando adequado. Painel antigo deixa de funcionar após publicar novo. Não altera cargo de atendimento de uma categoria existente para evitar vazamento. Validar em servidor de teste antes de uso geral.
 
 ## V1.0.0
 

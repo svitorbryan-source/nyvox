@@ -2,6 +2,7 @@ import { SlashCommandBuilder, escapeMarkdown, MessageFlags, PermissionFlagsBits,
 import type { ChatInputCommandInteraction, User, EmbedBuilder } from 'discord.js';
 import type { BioxLinks } from './biox.ts';
 import { notificationChannel } from './notification-channel.ts';
+import {ticketDefinition} from './tickets.ts';
 import {v1Definitions,v1Names,runV1} from './v1.ts';
 import { extraDefinitions, extra } from './extra.ts';
 import { CATEGORIES, normalizeCategory } from './help.ts';
@@ -18,6 +19,7 @@ const options = SHOP.map(x => ({ name:x.name, value:x.id }));
 export const definitions = [
   ...extraDefinitions,
   ...v1Definitions,
+  ticketDefinition,
   command('ajuda','Conheça os comandos do bot').addStringOption(o=>o.setName('categoria').setDescription('Escolha uma categoria').addChoices(...CATEGORIES.map(c=>({name:c.title,value:c.id})))),
   command('sobre','Informações sobre o Nyvox'),
   command('donos','Conheça os donos do Nyvox'),
@@ -120,13 +122,13 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
       }
       return i.reply(embed('🧭 Central de comandos','Seu servidor, novas possibilidades.\nEscolha uma categoria para ver os comandos e exemplos.','geral').addFields(visible.map(c=>({name:`${c.title} · ${c.items.length} comandos`,value:`\`/ajuda ${c.id}\` — ${c.items.map(x=>x[0]).join(', ')}`}))).setFooter({text:'Nyvox • V1.0 • Comandos /'}));
     }
-    case 'sobre': return i.reply(embed('Conheça o Nyvox','Economia, perfis, diversão e sorteios em um só lugar.','geral').addFields({name:'Versão',value:'1.0.0',inline:true},{name:'Comandos',value:String(definitions.length),inline:true},{name:'Equipe',value:'Hz · JK · K4'},{name:'Comece aqui',value:'`.ajuda` ou `/ajuda`'}));
+    case 'sobre': return i.reply(embed('Conheça o Nyvox','Economia, perfis, diversão e sorteios em um só lugar.','geral').addFields({name:'Versão',value:'1.1.0',inline:true},{name:'Comandos',value:String(definitions.length),inline:true},{name:'Equipe',value:'Hz · JK · K4'},{name:'Comece aqui',value:'`.ajuda` ou `/ajuda`'}));
     case 'donos': return i.reply(embed('👑 Equipe Nyvox','Conheça quem desenvolve e administra o projeto.','geral').addFields(TEAM.map(x=>({name:x.role,value:x.name,inline:true}))));
     case 'recado': {
       const notice=authorizeNotice(u,g,i.message??'');
       await i.notice(embed('📢 Comunicado Nyvox',escapeMarkdown(notice.body),'recado').setFooter({text:`Publicado por ${notice.owner.name} • ${notice.owner.role}`}).setTimestamp());db.audit(i.id,g,u,'Comunicado publicado');return;
     }
-    case 'ping': return i.reply(embed('Conexão','Nyvox está online.').addFields({name:'Latência do Discord',value:`${i.ping} ms`,inline:true},{name:'Versão',value:'1.0.0',inline:true}));
+    case 'ping': return i.reply(embed('Conexão','Nyvox está online.').addFields({name:'Latência do Discord',value:`${i.ping} ms`,inline:true},{name:'Versão',value:'1.1.0',inline:true}));
     case 'saldo': { const t=target(); return i.reply(embed('💰 Carteira',`<@${t.id}>`).setThumbnail(t.displayAvatarURL()).addFields({name:'Saldo disponível',value:`**${fmt(db.profile(g,t.id).balance)} moedas**`}).setFooter({text:'Nyvox • Moedas virtuais, sem valor monetário'})); }
     case 'daily': { const result=db.daily(g,u); return i.reply(embed('🎁 Recompensa diária',result.ok?'Recompensa resgatada com sucesso.':'Sua recompensa já foi resgatada.').addFields({name:'Recompensa',value:`${DAILY_REWARD} moedas`,inline:true},{name:'Próximo resgate',value:`<t:${Math.floor(result.next/1000)}:R>`,inline:true},{name:'Saldo atual',value:`${fmt(db.profile(g,u).balance)} moedas`})); }
     case 'pagar': {const t=i.target, n=i.amount; if(!t || n===undefined) throw new RuleError('Use .pagar @usuario valor.'); if(t.bot) throw new RuleError('Não é possível transferir moedas para bots.'); db.transfer(g,u,t.id,n,i.id); return send('✅ Transferência concluída',`<@${u}> enviou **${fmt(n)} moedas** para <@${t.id}>.`);}

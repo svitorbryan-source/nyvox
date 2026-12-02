@@ -1,0 +1,64 @@
+import {DatabaseSync} from 'node:sqlite';
+import {mkdirSync} from 'node:fs';
+import {dirname} from 'node:path';
+import {RuleError} from './economy.ts';
+export const TOPICS=[
+ {id:'suporte',name:'Suporte geral',emoji:'💬',description:'Dúvidas e ajuda com o servidor'},
+ {id:'compras',name:'Compras e serviços',emoji:'🛒',description:'Informações sobre pedidos e produtos'},
+ {id:'denuncia',name:'Denúncia',emoji:'🛡️',description:'Reporte um problema à equipe'},
+ {id:'parceria',name:'Parcerias',emoji:'🤝',description:'Propostas de colaboração'},
+ {id:'outros',name:'Outros assuntos',emoji:'📩',description:'Fale com a equipe sobre outro assunto'}
+] as const;
+export type TicketConfig={guild:string;role:string;category:string;panel:string;message:string};
+export type Ticket={id:string;guild:string;owner:string;role:string;category:string;topic:string;channel:string|null;status:'pending'|'open'|'closed';claimed:string|null;created:number;closed:number|null;closed_by:string|null};
+export function topicFor(id:string){return TOPICS.find(t=>t.id===id);}
+export function ticketActor(t:Ticket,user:string,staff:boolean,action:'claim'|'close'|'status'){
+ if(action==='claim'?!staff:!staff&&t.owner!==user)throw new RuleError('Você não tem acesso a esta ação.');
+}
+export class TicketStore {
+ private db:DatabaseSync;
+ constructor(path:string){
+  if(path!==':memory:')mkdirSync(dirname(path),{recursive:true});
+  this.db=new DatabaseSync(path);
+  this.db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS nyvox_ticket_config(guild TEXT PRIMARY KEY,role TEXT NOT NULL,category TEXT NOT NULL,panel TEXT NOT NULL,message TEXT NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_tickets(id TEXT PRIMARY KEY,guild TEXT NOT NULL,owner TEXT NOT NULL,role TEXT NOT NULL,category TEXT NOT NULL,topic TEXT NOT NULL,channel TEXT UNIQUE,status TEXT NOT NULL CHECK(status IN ('pending','open','closed')),claimed TEXT,created INTEGER NOT NULL,closed INTEGER,closed_by TEXT); CREATE UNIQUE INDEX IF NOT EXISTS nyvox_ticket_active ON nyvox_tickets(guild,owner) WHERE status IN ('pending','open'); CREATE INDEX IF NOT EXISTS nyvox_ticket_guild ON nyvox_tickets(guild,status,created);");
+ }
+ close(){this.db.close();}
+ config(g:string){return this.db.prepare('SELECT * FROM nyvox_ticket_config WHERE guild=?').get(g) as TicketConfig|undefined;}
+ configure(c:TicketConfig){
+  this.db.prepare('INSERT INTO nyvox_ticket_config VALUES (?,?,?,?,?) ON CONFLICT(guild) DO UPDATE SET role=excluded.role,category=excluded.category,panel=excluded.panel,message=excluded.message').run(c.guild,c.role,c.category,c.panel,c.message);
+ }
+ active(g:string,u:string){return this.db.prepare("SELECT * FROM nyvox_tickets WHERE guild=? AND owner=? AND status IN ('pending','open')").get(g,u) as Ticket|undefined;}
+ get(g:string,id:string){return this.db.prepare('SELECT * FROM nyvox_tickets WHERE guild=? AND id=?').get(g,id) as Ticket|undefined;}
+ byChannel(g:string,c:string){return this.db.prepare('SELECT * FROM nyvox_tickets WHERE guild=? AND channel=?').get(g,c) as Ticket|undefined;}
+ list(g:string){return this.db.prepare("SELECT * FROM nyvox_tickets WHERE guild=? AND status IN ('pending','open') ORDER BY created DESC LIMIT 20").all(g) as Ticket[];}
+ reserve(c:TicketConfig,u:string,topic:string,id:string,now=Date.now()){
+  if(!topicFor(topic))throw new RuleError('Assunto inválido.');
+  this.db.exec('BEGIN IMMEDIATE');
+  try{
+   if(this.active(c.guild,u))throw new RuleError('Você já tem um ticket ativo.');
+   const count=Number(this.db.prepare("SELECT COUNT(*) AS n FROM nyvox_tickets WHERE guild=? AND status IN ('pending','open')").get(c.guild)?.n??0);
+   if(count>=30)throw new RuleError('A central atingiu o limite de 30 tickets ativos. Tente mais tarde.');
+   const last=this.db.prepare('SELECT created FROM nyvox_tickets WHERE guild=? AND owner=? ORDER BY created DESC LIMIT 1').get(c.guild,u);
+   if(last&&now-Number(last.created)<60000)throw new RuleError('Aguarde um minuto entre atendimentos.');
+   this.db.prepare("INSERT INTO nyvox_tickets(id,guild,owner,role,category,topic,status,created) VALUES (?,?,?,?,?,?,'pending',?)").run(id,c.guild,u,c.role,c.category,topic,now);
+   this.db.exec('COMMIT');
+   return this.get(c.guild,id)!;
+  }catch(e){this.db.exec('ROLLBACK');throw e;}
+ }
+ attach(g:string,id:string,c:string){
+  if(this.db.prepare("UPDATE nyvox_tickets SET channel=?,status='open' WHERE guild=? AND id=? AND status='pending'").run(c,g,id).changes!==1)throw new RuleError('Ticket indisponível.');
+  return this.get(g,id)!;
+ }
+ claim(g:string,id:string,u:string){
+  if(this.db.prepare("UPDATE nyvox_tickets SET claimed=? WHERE guild=? AND id=? AND status='open' AND claimed IS NULL").run(u,g,id).changes!==1)throw new RuleError('Ticket já assumido ou encerrado.');
+  return this.get(g,id)!;
+ }
+ finish(g:string,id:string,u:string,now=Date.now()){
+  if(this.db.prepare("UPDATE nyvox_tickets SET status='closed',closed=?,closed_by=? WHERE guild=? AND id=? AND status IN ('pending','open')").run(now,u,g,id).changes!==1)throw new RuleError('Ticket já encerrado.');
+  return this.get(g,id)!;
+ }
+ // Only pending reservations with no confirmed channel may be discarded after reconciliation.
+ discardPending(g:string,id:string,now=Date.now()){
+  return this.db.prepare("DELETE FROM nyvox_tickets WHERE guild=? AND id=? AND status='pending' AND channel IS NULL AND created<=?").run(g,id,now-60000).changes===1;
+ }
+}
