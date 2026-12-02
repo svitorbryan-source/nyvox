@@ -35,7 +35,7 @@ export class TicketStore {
   this.db.exec('BEGIN IMMEDIATE');
   try{
    const t=this.get(g,id),r=this.db.prepare('SELECT count,last_at FROM nyvox_ticket_ai WHERE guild=? AND id=?').get(g,id);
-   if(!t||t.owner!==user||!this.aiAllowed(t)||!r||Number(r.count)>=12||Number(r.last_at)>now-20000){this.db.exec('COMMIT');return false;}
+   if(!t||t.owner!==user||!this.aiAllowed(t)||!r||Number(r.count)>=40||Number(r.last_at)>now-3000){this.db.exec('COMMIT');return false;}
    const day=Math.floor(now/86400000);
    const usage=Number(this.db.prepare('SELECT count FROM nyvox_ticket_ai_usage WHERE day=?').get(day)?.count??0);
    const guildUsage=Number(this.db.prepare('SELECT count FROM nyvox_ticket_ai_guild_usage WHERE guild=? AND day=?').get(g,day)?.count??0);

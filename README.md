@@ -1,8 +1,12 @@
-# Nyvox — V1.2.2
+# Nyvox — V1.3.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V1.3.0 — IA com pesquisa e encerramento definitivo
+
+GPT-OSS 20B com ferramenta oficial browser_search via Groq, escolha automática, sem segunda chave. Pesquisa pode usar Exa e tem custo/cota próprios. Fallback sem pesquisa em caso de rejeição da ferramenta, com aviso explícito; erros 429 não são repetidos. Abertura simplificada. Mensagens de texto curtas e até 2400 caracteres; até 2800 na resposta; avisos sobre limites, mensagens bloqueadas, indisponibilidade e concorrência. Intervalo reduzido para 3s e 40 solicitações por ticket, 60 por servidor/dia e 150 globais/dia permanecem. Sem histórico ou anexos enviados. A política do painel informa pesquisa pública; revise aviso de privacidade e republique o painel. Encerrar exclui definitivamente o canal e as mensagens, apenas após validação do canal registrado e permissão; status fechado só após confirmação de exclusão. Tickets antigos já arquivados não são apagados em lote. Comandos IA ASSUMO/ASSUME mantidos. Testes simulados não confirmam a chave real nem o acesso ao browser_search.
 
 ## V1.2.2 — Assistente generalista
 
