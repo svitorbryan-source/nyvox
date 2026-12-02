@@ -1,8 +1,12 @@
-# Nyvox — V1.2.0
+# Nyvox — V1.2.1
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V1.2.1 — Passagem de atendimento
+
+Com GROQ_API_KEY configurada e /ticket ia ativar:true, republique /ticket painel. A primeira opção Suporte geral • IA informa o envio de novas perguntas à Groq e inicia o atendimento automaticamente após abrir o ticket. Suporte humano permanece disponível; demais assuntos são humanos. O motivo inicial nunca vai à API. Dentro de um ticket aberto, a equipe usa `.IA ASSUMO` para pausar a IA, que responde uma confirmação curta e fica em silêncio; `.IA ASSUME` retoma somente se a IA estiver habilitada e o solicitante tiver autorizado. A assunção é persistente no SQLite. A revogação do consentimento não pode ser ignorada. Requisições em andamento são abortadas localmente quando a equipe assume. Encerramento automático preservado.
 
 ## V1.2.0 — Encerramento e assistente opcional
 

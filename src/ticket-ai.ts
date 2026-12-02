@@ -10,9 +10,9 @@ export function safeQuestion(text:string){
  if(/https?:|www\.|discord\.gg|<[@#:]|@|[\w-]{20,}\.[\w-]{5,}\.[\w-]{15,}|\b(?:senha|password|token|api.?key|secret|cpf|rg|pix|cart[aã]o|comprovante|pagamento|conta banc[aá]ria|endere[cç]o|telefone|n[uú]mero pessoal|den[uú]ncia|diagn[oó]stico|doen[cç]a|suic[ií]dio|abuso|sexual|amea[cç]a|menor de idade)\b|\d{5,}|(?:\d[\s().-]*){8,}/i.test(t))return null;
  return t;
 }
-export async function askTicketAI(text:string,key:string,fetcher:typeof fetch=fetch){
+export async function askTicketAI(text:string,key:string,fetcher:typeof fetch=fetch,abort?:AbortSignal){
  const q=safeQuestion(text);if(!q)throw new Error('Mensagem não elegível');
- const response=await fetcher('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:'openai/gpt-oss-20b',messages:[{role:'system',content:SYSTEM},{role:'user',content:q}],max_completion_tokens:600,temperature:0.3,reasoning_effort:'low',include_reasoning:false,stream:false}),signal:AbortSignal.timeout(12000),redirect:'error'});
+ const response=await fetcher('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model:'openai/gpt-oss-20b',messages:[{role:'system',content:SYSTEM},{role:'user',content:q}],max_completion_tokens:600,temperature:0.3,reasoning_effort:'low',include_reasoning:false,stream:false}),signal:abort?AbortSignal.any([abort,AbortSignal.timeout(12000)]):AbortSignal.timeout(12000),redirect:'error'});
  if(!response.ok)throw new Error('Serviço indisponível');
  const raw=await response.text();if(raw.length>64000)throw new Error('Resposta grande demais');
  const data=JSON.parse(raw);
@@ -22,7 +22,12 @@ export async function askTicketAI(text:string,key:string,fetcher:typeof fetch=fe
  if(/https?:|www\.|discord\.gg|<[@#:]|@everyone|@here|[\w-]{20,}\.[\w-]{5,}\.[\w-]{15,}/i.test(answer))return 'Essa dúvida precisa de atendimento humano. Use o botão Falar com equipe.';
  return answer;
 }
-const running=new Set<string>();
+const running=new Map<string,AbortController>();
+export function cancelTicketAI(id:string){running.get(id)?.abort();}
+export function parseAICommand(text:string):'assumo'|'assume'|null{
+ const match=/^\.ia\s+(assumo|assume)$/i.exec(text.trim());
+ return match?match[1].toLowerCase() as 'assumo'|'assume':null;
+}
 export async function respondToTicket(m:Message,store:TicketStore){
  if(!m.inGuild()||m.author.bot||m.webhookId||m.system)return false;
  const t=store.byChannel(m.guildId,m.channelId);
@@ -30,14 +35,14 @@ export async function respondToTicket(m:Message,store:TicketStore){
  if(t.status!=='open'||t.owner!==m.author.id||t.claimed||!store.aiAllowed(t)||!aiReady())return true;
  if(m.attachments.size||m.stickers.size||running.has(t.id)||running.size>=3||!safeQuestion(m.content))return true;
  if(!store.aiPermit(t.guild,t.id,m.author.id,m.id))return true;
- running.add(t.id);
+ const abort=new AbortController();running.set(t.id,abort);
  try{
-  const answer=await askTicketAI(m.content,process.env.GROQ_API_KEY!.trim());
+  const answer=await askTicketAI(m.content,process.env.GROQ_API_KEY!.trim(),fetch,abort.signal);
   const fresh=store.get(t.guild,t.id);
-  if(fresh&&store.aiAllowed(fresh)&&m.channel.isSendable())await m.channel.send({embeds:[embed('🤖 Nyvox • Assistente virtual',answer).setFooter({text:'Resposta por IA · A equipe pode assumir o atendimento'})],allowedMentions:{parse:[]}});
+  if(!abort.signal.aborted&&fresh&&store.aiAllowed(fresh)&&m.channel.isSendable())await m.channel.send({embeds:[embed('🤖 Nyvox • Assistente virtual',answer).setFooter({text:'Resposta por IA · A equipe pode assumir o atendimento'})],allowedMentions:{parse:[]}});
  }catch{
   const fresh=store.get(t.guild,t.id);
-  if(fresh&&store.aiAllowed(fresh)&&m.channel.isSendable())await m.channel.send({content:'O assistente virtual está indisponível. Use Falar com equipe para atendimento humano.',allowedMentions:{parse:[]}}).catch(()=>{});
+  if(!abort.signal.aborted&&fresh&&store.aiAllowed(fresh)&&m.channel.isSendable())await m.channel.send({content:'O assistente virtual está indisponível. Use Falar com equipe para atendimento humano.',allowedMentions:{parse:[]}}).catch(()=>{});
  }finally{running.delete(t.id);}
  return true;
 }

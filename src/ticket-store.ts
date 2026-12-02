@@ -80,6 +80,12 @@ export class TicketStore {
   if(this.db.prepare("UPDATE nyvox_tickets SET claimed=? WHERE guild=? AND id=? AND status='open' AND claimed IS NULL").run(u,g,id).changes!==1)throw new RuleError('Ticket já assumido ou encerrado.');
   return this.get(g,id)!;
  }
+ resumeAI(g:string,id:string){
+  const t=this.get(g,id);
+  if(!t||t.status!=='open'||t.topic!=='suporte'||!this.aiEnabled(g)||!this.db.prepare('SELECT consent FROM nyvox_ticket_ai WHERE guild=? AND id=? AND consent=1').get(g,id))throw new RuleError('A IA precisa estar habilitada e autorizada pelo solicitante neste ticket.');
+  this.db.prepare("UPDATE nyvox_tickets SET claimed=NULL WHERE guild=? AND id=? AND status='open'").run(g,id);
+  return this.get(g,id)!;
+ }
  finish(g:string,id:string,u:string,now=Date.now()){
   if(this.db.prepare("UPDATE nyvox_tickets SET status='closed',closed=?,closed_by=? WHERE guild=? AND id=? AND status IN ('pending','open')").run(now,u,g,id).changes!==1)throw new RuleError('Ticket já encerrado.');
   return this.get(g,id)!;
