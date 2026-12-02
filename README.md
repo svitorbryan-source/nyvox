@@ -1,8 +1,12 @@
-# Nyvox — V1.3.0
+# Nyvox — V1.4.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V1.4.0 — Contexto do servidor e referências
+
+Vexora é a comunidade independente, Nyvox o bot; Hz é o fundador informado. Identificação por ID existente, sem conceder permissões. VEXORA_GUILD_ID opcional fixa a guild; sem ela, identifica pelo nome Vexora. Base de BioX: plataforma de perfis e biolinks, URL oficial informada https://biox-bio.vercel.app/. O bot usa nomes de canais públicos visíveis ao solicitante e ao bot; não lê mensagens de outros canais, não envia IDs ou canais privados. Menções e URLs Discord são resolvidas localmente; links públicos são sanitizados sem parâmetros, fragmentos ou caminhos sensíveis e enviados como referência, não acessados diretamente pelo host. Respostas sem pesquisa podem usar até seis turnos recentes em memória volátil por ticket (15 min de inatividade), descartados ao assumir/encerrar; buscas não recebem esse histórico. Atualize o painel e aviso de privacidade antes de usar. Pesquisa só sob demanda, payload alinhado ao exemplo da Groq, tool_choice required, sem include_reasoning/citation_options com a ferramenta; fallback transparente em 400/403/422. Logs registram apenas status HTTP. Não inventa serviços ou planos. Abertura e exclusão automática preservadas. Testes simulados; API real e canais precisam de teste no Discord.
 
 ## V1.3.0 — IA com pesquisa e encerramento definitivo
 
