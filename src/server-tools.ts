@@ -1,5 +1,5 @@
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,StringSelectMenuBuilder,ChannelType,PermissionFlagsBits,MessageFlags,escapeMarkdown} from 'discord.js';
-import type {Client,Guild,ButtonInteraction,StringSelectMenuInteraction,GuildBasedChannel,EmbedBuilder} from 'discord.js';
+import type {Client,Guild,ButtonInteraction,StringSelectMenuInteraction} from 'discord.js';
 import {randomBytes} from 'node:crypto';
 import {RuleError} from './economy.ts';
 import {embed} from './views.ts';
@@ -26,7 +26,7 @@ export function sourceStructure(channels:readonly {id:string;parentId:string|nul
  const categories=ordered.filter(c=>c.public&&c.type===ChannelType.GuildCategory);
  const result:Structure={groups:[],roles:[]};let total=0;
  const add=(name:string,children:typeof ordered)=>{
-  if(!name||result.groups.length>=LIMIT_GROUPS||total>=LIMIT_CHANNELS)return;
+  if(!name||result.groups.some(x=>x.name===name)||result.groups.length>=LIMIT_GROUPS||total>=LIMIT_CHANNELS)return;
   const seen=new Set<string>(),group:{name:string;channels:{name:string;kind:Kind}[]}={name,channels:[]};
   for(const c of children){const n=safeName(c.name),kind=c.type===ChannelType.GuildVoice?'voice':'text';const k=kind+':'+n;
    if(!n||seen.has(k)||total>=LIMIT_CHANNELS||group.channels.length>=10)continue;
@@ -42,7 +42,7 @@ export function sourceStructure(channels:readonly {id:string;parentId:string|nul
 export function describe(s:Structure){
  const lines=s.groups.map(gr=>'**'+escapeMarkdown(gr.name)+'**\n'+gr.channels.map(c=>(c.kind==='voice'?'🔊 ':'# ')+escapeMarkdown(c.name)).join('\n'));
  if(s.roles.length)lines.push('**Cargos decorativos**\n'+s.roles.map(r=>escapeMarkdown(r.name)).join(' · '));
- return lines.join('\n\n').slice(0,3500)||'Nenhum canal público compatível.';
+ return lines.join('\n\n')||'Nenhum canal público compatível.';
 }
 type Session={id:string;actor:string;origin:string;channel:string;mode:Mode;step:'model'|'source'|'destination'|'confirm';source?:string;dest?:string;structure?:Structure;expires:number};
 const sessions=new Map<string,Session>(),busy=new Set<string>(),recent=new Map<string,number>();
@@ -59,7 +59,7 @@ function cancel(s:Session){return new ActionRowBuilder<ButtonBuilder>().addCompo
 function chooseGuild(client:Client,s:Session,source:boolean){
  const guilds=client.guilds.cache.filter(x=>x.available&&x.ownerId===s.actor&&(!source?x.id!==s.source:true)).sort((a,b)=>a.name.localeCompare(b.name)).first(25);
  if(!guilds.length)throw new RuleError(source?'Não encontrei um servidor de referência que você possua e que tenha o Nyvox.':'Não encontrei outro servidor seu com o Nyvox instalado. Adicione o bot ao destino antes de continuar.');
- return {embeds:[embed(source?'✨ Escolha a referência':'📍 Escolha o destino','Selecione um servidor do qual você é proprietário. '+(source?'Somente canais públicos serão considerados.':'Nenhuma alteração será feita até confirmar.')).setColor(source?0x38bdf8:0x8b5cf6)],components:[select(s,source?'Servidor de referência':'Servidor de destino',guilds.map(x=>({label:safeName(x.name)||'Servidor',value:x.id,description:source?'Referência autorizada':'Seu servidor'}))),cancel(s)]};
+ return {embeds:[embed(source?'✨ Escolha a referência':'📍 Escolha o destino','Selecione um servidor do qual você é proprietário. '+(source?'Somente canais públicos serão considerados (até 5 categorias, 20 canais e 10 por categoria).':'Nenhuma alteração será feita até confirmar.')).setColor(source?0x38bdf8:0x8b5cf6)],components:[select(s,source?'Servidor de referência':'Servidor de destino',guilds.map(x=>({label:safeName(x.name)||'Servidor',value:x.id,description:source?'Referência autorizada':'Seu servidor'}))),cancel(s)]};
 }
 async function owned(client:Client,id:string,actor:string){
  if(!/^\d{17,20}$/.test(id)||!client.guilds.cache.has(id))throw new RuleError('Servidor não encontrado. Adicione o Nyvox antes de continuar.');
@@ -70,12 +70,14 @@ async function owned(client:Client,id:string,actor:string){
 async function readSource(guild:Guild){
  const channels=await guild.channels.fetch();
  const me=await guild.members.fetchMe({force:true});
- return sourceStructure([...channels.values()].filter((c):c is GuildBasedChannel=>c!==null).map(c=>({id:c.id,parentId:c.parentId,name:c.name,type:c.type,position:'rawPosition' in c?c.rawPosition:0,public:('permissionsFor' in c)&&Boolean(c.permissionsFor(guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel))&&Boolean(c.permissionsFor(me)?.has(PermissionFlagsBits.ViewChannel))})));
+ return sourceStructure([...channels.values()].filter(c=>c!==null).map(c=>({id:c.id,parentId:c.parentId,name:c.name,type:c.type,position:'rawPosition' in c?c.rawPosition:0,public:('permissionsFor' in c)&&Boolean(c.permissionsFor(guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel))&&Boolean(c.permissionsFor(me)?.has(PermissionFlagsBits.ViewChannel))})));
 }
 function confirmation(s:Session,dest:Guild){
  const st=s.structure!;
+ const preview=describe(st);
+ if(preview.length>3500)throw new RuleError('A estrutura excede o tamanho da prévia. Escolha uma referência mais compacta.');
  const row=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:server:apply:'+s.id).setLabel('Confirmar criação').setStyle(ButtonStyle.Success).setEmoji('✅'),new ButtonBuilder().setCustomId('nyvox:server:cancel:'+s.id).setLabel('Cancelar').setStyle(ButtonStyle.Secondary));
- return {embeds:[embed('📋 Prévia da estrutura','**Destino:** '+escapeMarkdown(dest.name)+'\n\n'+describe(st)).addFields({name:'Atenção',value:'Somente itens novos serão criados. Cargos novos não têm privilégios. Canais seguem as permissões do destino. Categorias com permissões personalizadas não serão reutilizadas.'}).setColor(0x8b5cf6)],components:[row]};
+ return {embeds:[embed('📋 Prévia da estrutura','**Destino:** '+escapeMarkdown(dest.name)+'\n\n'+preview).addFields({name:'Atenção',value:'Somente itens novos serão criados. Cargos novos não têm privilégios. Canais seguem as permissões do destino; nomes de referência podem ser reduzidos a 80 caracteres. Categorias com permissões personalizadas não serão reutilizadas.'}).setColor(0x8b5cf6)],components:[row]};
 }
 async function applyStructure(guild:Guild,s:Structure,actor:string){
  if(busy.has(guild.id)||busy.size>=3||(recent.get(guild.id)??0)>Date.now())throw new RuleError('Há outra operação em andamento ou recente. Aguarde um minuto.');
