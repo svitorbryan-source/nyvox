@@ -1,8 +1,12 @@
-# Nyvox — V1.2.1
+# Nyvox — V1.2.2
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V1.2.2 — Assistente generalista
+
+Responde perguntas gerais, inclusive fora do Discord, programação, estudos, ciência, idiomas e escrita. Limite de entrada 1200 caracteres; resposta até 1400. Filtro de dados concretos preservado, sem bloquear palavras educacionais isoladas. Não possui internet, ferramentas ou histórico enviado à API. Mantém consentimento, cotas, equipe humana, comandos de transferência e encerramento. A mesma GROQ_API_KEY funciona; republique o painel apenas para atualizar a descrição. A filtragem de credenciais é heurística e não garante anonimização.
 
 ## V1.2.1 — Passagem de atendimento
 
