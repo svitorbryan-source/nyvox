@@ -4,10 +4,12 @@ import {TOPICS,topicFor,ticketActor} from './ticket-store.ts';
 import type {TicketStore,Ticket,TicketConfig} from './ticket-store.ts';
 import {RuleError} from './economy.ts';
 import {embed} from './views.ts';
+import {aiReady} from './ticket-ai.ts';
 export const ticketDefinition=new SlashCommandBuilder().setName('ticket').setDescription('Central de atendimento Nyvox').setDMPermission(false)
  .addSubcommand(s=>s.setName('painel').setDescription('Configure o cargo de atendimento e publique o painel neste canal').addRoleOption(o=>o.setName('equipe').setDescription('Cargo autorizado a atender tickets').setRequired(true)))
  .addSubcommand(s=>s.setName('ativos').setDescription('Liste os tickets ativos (equipe)'))
- .addSubcommand(s=>s.setName('status').setDescription('Consulte o status do ticket neste canal'));
+ .addSubcommand(s=>s.setName('status').setDescription('Consulte o status do ticket neste canal'))
+ .addSubcommand(s=>s.setName('ia').setDescription('Ative ou desative o assistente virtual neste servidor').addBooleanOption(o=>o.setName('ativar').setDescription('Ativar IA de suporte').setRequired(true)));
 const color=0x8b5cf6;
 const mention=(id:string)=>'<@'+id+'>';
 const channelMention=(id:string)=>'<#'+id+'>';
@@ -17,7 +19,7 @@ const noMentions={parse:[] as []};
 const marker=(id:string)=>'nyvox-ticket:'+id;
 const busy=new Set<string>();
 export function ticketPanel(){
- return {embeds:[embed('🎫 ┃ Central de Atendimento','Precisa de ajuda? Abra um atendimento privado com nossa equipe.\n\n'+TOPICS.map(t=>t.emoji+' **'+t.name+'**\n'+t.description).join('\n\n')+'\n\n**Como funciona**\nSelecione o assunto, descreva o motivo e aguarde a equipe. Você pode ter um ticket ativo por vez.\n\nNão envie senhas, tokens ou dados de pagamento.').setColor(color).setFooter({text:'Nyvox • Atendimento'})],components:[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:ticket:open').setPlaceholder('Selecione o assunto do atendimento').addOptions(TOPICS.map(t=>({label:t.name,value:t.id,emoji:t.emoji,description:t.description}))))],allowedMentions:noMentions};
+ return {embeds:[embed('🎫 ┃ Central de Atendimento','Precisa de ajuda? Abra um atendimento privado com nossa equipe.\n\n'+TOPICS.map(t=>t.emoji+' **'+t.name+'**\n'+t.description).join('\n\n')+'\n\n**Como funciona**\nSelecione o assunto, descreva o motivo e aguarde a equipe. Você pode ter um ticket ativo por vez.\n\nNão envie senhas, tokens ou dados de pagamento. Ao encerrar, o canal será arquivado e deixará de aparecer para o solicitante.').setColor(color).setFooter({text:'Nyvox • Atendimento'})],components:[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:ticket:open').setPlaceholder('Selecione o assunto do atendimento').addOptions(TOPICS.map(t=>({label:t.name,value:t.id,emoji:t.emoji,description:t.description}))))],allowedMentions:noMentions};
 }
 export function ticketOverwrites(g:string,bot:string,role:string,owner?:string):{id:string;type:OverwriteType;allow?:bigint[];deny?:bigint[]}[]{
  if(g===role||bot===owner)throw new RuleError('Cargo ou solicitante inválido.');
@@ -27,8 +29,8 @@ function ticketView(t:Ticket){
  const topic=topicFor(t.topic);
  return embed('🎫 ┃ Atendimento #'+t.id.slice(-6),'**Assunto:** '+(topic?.name??'Atendimento')+'\n**Solicitante:** '+mention(t.owner)+'\n**Status:** '+(t.status==='closed'?'🔒 Encerrado':t.claimed?'🟣 Em atendimento':'🟢 Aguardando equipe')+'\n**Responsável:** '+(t.claimed?mention(t.claimed):'Ainda não atribuído')+'\n\nEnvie os detalhes neste canal. Não compartilhe credenciais ou informações financeiras sensíveis.').setColor(t.status==='closed'?0x747f8d:color).setFooter({text:'Nyvox • Atendimento privado'});
 }
-function controls(t:Ticket){
- return new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:ticket:claim:'+t.id).setLabel(t.claimed?'Assumido':'Assumir').setEmoji('🙋').setStyle(ButtonStyle.Primary).setDisabled(Boolean(t.claimed)||t.status!=='open'),new ButtonBuilder().setCustomId('nyvox:ticket:close:'+t.id).setLabel('Encerrar').setEmoji('🔒').setStyle(ButtonStyle.Danger).setDisabled(t.status!=='open'));
+function controls(t:Ticket,ai=false,consented=false){
+ return new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:ticket:claim:'+t.id).setLabel(t.claimed?'Assumido':'Assumir').setEmoji('🙋').setStyle(ButtonStyle.Primary).setDisabled(Boolean(t.claimed)||t.status!=='open'),new ButtonBuilder().setCustomId('nyvox:ticket:close:'+t.id).setLabel('Encerrar').setEmoji('🔒').setStyle(ButtonStyle.Danger).setDisabled(t.status!=='open'),...(ai&&t.status==='open'&&!t.claimed&&t.topic==='suporte'?[new ButtonBuilder().setCustomId('nyvox:ticket:'+(consented?'human':'ai')+':'+t.id).setLabel(consented?'Falar com equipe':'Ativar assistente IA').setEmoji(consented?'🙋':'🤖').setStyle(ButtonStyle.Secondary)]:[]));
 }
 async function guildMember(g:Guild,id:string){return g.members.fetch({user:id,force:true});}
 function staff(m:GuildMember,role:string){return m.id===m.guild.ownerId||m.permissions.has(P.Administrator)||m.roles.cache.has(role);}
@@ -53,6 +55,7 @@ async function setup(i:ChatInputCommandInteraction,store:TicketStore){
   await i.deferReply({flags:MessageFlags.Ephemeral});
   const role=i.options.getRole('equipe',true),me=await verifyBot(g,role.id);
   const panel=await getChannel(g,i.channelId);
+  if(store.byChannel(g.id,i.channelId))throw new RuleError('Publique o painel no canal de abertura, fora de um atendimento privado.');
   if(!panel||panel.type!==ChannelType.GuildText||!panel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.EmbedLinks,P.ReadMessageHistory]))throw new RuleError('Execute em um canal de texto onde o Nyvox possa enviar e ler mensagens.');
   const old=store.config(g.id);
   let cat=old?await getChannel(g,old.category):null;
@@ -106,7 +109,8 @@ async function openTicket(i:import('discord.js').ModalSubmitInteraction,store:Ti
   // Explicit channel overwrites, independent from category sync. No public fallback.
   const ch=await g.channels.create({name:'ticket-'+t.id.slice(-8),type:ChannelType.GuildText,parent:cat.id,topic:marker(t.id),permissionOverwrites:ticketOverwrites(g.id,me.id,t.role,t.owner),reason:'Nyvox: atendimento solicitado'});
   const live=store.attach(g.id,t.id,ch.id);
-  await ch.send({embeds:[ticketView(live),embed('📩 Motivo informado',escapeMarkdown(body)).setColor(color)],components:[controls(live)],allowedMentions:noMentions});
+  await ch.send({embeds:[ticketView(live),embed('📩 Motivo informado',escapeMarkdown(body)).setColor(color)],components:[controls(live,store.aiEnabled(g.id)&&aiReady())],allowedMentions:noMentions});
+  if(store.aiEnabled(g.id)&&aiReady()&&live.topic==='suporte')await ch.send({content:'🤖 Assistente opcional: clique em Ativar assistente IA para enviar apenas suas novas perguntas de suporte à Groq. Não envie informações pessoais ou sensíveis. Você pode voltar ao atendimento humano a qualquer momento. O motivo inicial e mensagens anteriores não serão enviados.',allowedMentions:noMentions});
   await i.editReply({content:'✅ Atendimento criado: '+channelMention(ch.id),allowedMentions:noMentions});
  }finally{busy.delete(key);}
 }
@@ -123,6 +127,12 @@ async function ticketCommand(i:ChatInputCommandInteraction,store:TicketStore){
  if(!i.guild||!i.channelId)throw new RuleError('Use em um servidor.');
  const sub=i.options.getSubcommand();
  if(sub==='painel')return setup(i,store);
+ if(sub==='ia'){
+  if(!i.memberPermissions?.has(P.ManageGuild))throw new RuleError('Somente quem pode gerenciar o servidor pode configurar a IA.');
+  const on=i.options.getBoolean('ativar',true);
+  if(on&&!aiReady())throw new RuleError('O responsável pelo Nyvox precisa configurar GROQ_API_KEY no host.');
+  store.setAI(i.guild.id,on);await i.reply({content:on?'✅ IA disponível em novos tickets de suporte geral, com consentimento individual.':'IA desativada. Todos os atendimentos continuam com a equipe humana.',flags:MessageFlags.Ephemeral});return;
+ }
  await i.deferReply({flags:MessageFlags.Ephemeral});
  const m=await guildMember(i.guild,i.user.id);
  if(sub==='ativos'){
@@ -139,7 +149,7 @@ async function ticketCommand(i:ChatInputCommandInteraction,store:TicketStore){
  }
  if(sub==='status'){
   const t=store.byChannel(i.guild.id,i.channelId);
-  if(!t)throw new RuleError('Use dentro de um canal de ticket.');
+  if(!t)throw new RuleError('Este é o canal de abertura, não um atendimento individual. Use /ticket painel para publicar o menu ou selecione um assunto no painel para abrir um ticket.');
   const ch=await getChannel(i.guild,i.channelId);
   if(ch?.type!==ChannelType.GuildText||!ch.permissionsFor(m)?.has(P.ViewChannel))throw new RuleError('Sem acesso ao atendimento.');
   ticketActor(t,m.id,staff(m,t.role),'status');
@@ -166,7 +176,7 @@ export async function ticketInteraction(i:Interaction,store:TicketStore){
   }
   if(!i.isButton())throw new RuleError('Ação inválida.');
   const [, ,action,id,actor,...rest]=i.customId.split(':');
-  if(rest.length||!id||!['claim','close','confirm','cancel'].includes(action))throw new RuleError('Ação inválida.');
+  if(rest.length||!id||!['claim','close','confirm','cancel','ai','human'].includes(action))throw new RuleError('Ação inválida.');
   if(action==='cancel'||action==='confirm'){
    if(actor!==i.user.id)throw new RuleError('Confirmação pertence a outro usuário.');
    if(action==='cancel'){await i.update({content:'Encerramento cancelado.',embeds:[],components:[]});return true;}
@@ -174,24 +184,37 @@ export async function ticketInteraction(i:Interaction,store:TicketStore){
   await i.deferReply({flags:MessageFlags.Ephemeral});
   const {t,ch,isStaff}=await scoped(i,store,id);
   ticketActor(t,i.user.id,isStaff,action==='claim'?'claim':'close');
-  if(action==='close'){
-   const confirm=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:ticket:confirm:'+id+':'+i.user.id).setLabel('Confirmar encerramento').setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId('nyvox:ticket:cancel:'+id+':'+i.user.id).setLabel('Cancelar').setStyle(ButtonStyle.Secondary));
-   await i.editReply({content:'Encerrar o atendimento? O canal será preservado e ficará somente para leitura para o solicitante. Administradores podem manter acesso de escrita.',components:[confirm]});return true;
+  if(action==='ai'||action==='human'){
+   if(i.user.id!==t.owner)throw new RuleError('Somente o solicitante pode escolher a IA.');
+   if(action==='ai'&&!aiReady())throw new RuleError('Assistente indisponível. Aguarde a equipe.');
+   store.consent(t.guild,t.id,i.user.id,action==='ai');
+   if(i.message.author.id===i.client.user.id)await i.message.edit({components:[controls(t,store.aiEnabled(t.guild)&&aiReady(),action==='ai')],allowedMentions:noMentions}).catch(()=>{});
+   await i.editReply(action==='ai'?'🤖 Assistente ativado. As próximas perguntas de suporte podem ser enviadas à Groq. Não envie dados pessoais.':'🙋 Assistente desativado. Aguarde a equipe humana.');
+   if(action==='human')await ch.send({content:'🙋 O solicitante pediu atendimento humano.',allowedMentions:noMentions}).catch(()=>{});
+   return true;
   }
   const key='ticket:'+t.guild+':'+t.id;
   if(busy.has(key))throw new RuleError('Atendimento em processamento.');
   busy.add(key);
   try{
+   const current=store.get(t.guild,t.id);
+   if(!current||current.status!=='open')throw new RuleError('Atendimento já encerrado.');
    if(action==='claim'){
     const updated=store.claim(t.guild,t.id,i.user.id);
     if(i.message.author.id===i.client.user.id)await i.message.edit({embeds:[ticketView(updated),...i.message.embeds.slice(1)],components:[controls(updated)],allowedMentions:noMentions}).catch(()=>{});
     await ch.send({embeds:[embed('🙋 Atendimento assumido','Responsável: '+mention(i.user.id))],allowedMentions:noMentions}).catch(()=>{});
     await i.editReply('✅ Você assumiu este atendimento.');
    }else{
-    await ch.permissionOverwrites.edit(t.owner,{SendMessages:false,SendMessagesInThreads:false,CreatePublicThreads:false,CreatePrivateThreads:false},{reason:'Nyvox: atendimento encerrado'});
+    // Hide the requester immediately; preserve the transcript only inside Discord.
+    const me=await verifyBot(i.guild!,t.role);
+    if(ch.topic!==marker(t.id)||ch.parentId!==t.category)throw new RuleError('Canal alterado. Não foi possível arquivar com segurança.');
+    const perms=ticketOverwrites(t.guild,me.id,t.role);
+    perms.push({id:t.owner,type:OverwriteType.Member,deny:[P.ViewChannel,P.SendMessages,P.SendMessagesInThreads,P.CreatePublicThreads,P.CreatePrivateThreads]});
+    await ch.edit({name:'fechado-'+t.id.slice(-8),permissionOverwrites:perms,reason:'Nyvox: atendimento encerrado'});
     const updated=store.finish(t.guild,t.id,i.user.id);
+    if(i.message.author.id===i.client.user.id)await i.message.edit({embeds:[ticketView(updated),...i.message.embeds.slice(1)],components:[],allowedMentions:noMentions}).catch(()=>{});
     await ch.send({embeds:[ticketView(updated).addFields({name:'Encerrado por',value:mention(i.user.id)})],allowedMentions:noMentions}).catch(()=>{});
-    await i.editReply('🔒 Atendimento encerrado. Histórico preservado no canal.');
+    await i.editReply('🔒 Atendimento encerrado e arquivado. O canal não aparece mais para o solicitante comum.').catch(()=>{});
    }
   }finally{busy.delete(key);}
   return true;

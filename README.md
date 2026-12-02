@@ -1,10 +1,16 @@
-# Nyvox — V1.1.0
+# Nyvox — V1.2.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
 
-## V1.1.0 — Atendimento
+## V1.2.0 — Encerramento e assistente opcional
+
+Encerrar arquiva o canal imediatamente, renomeia para fechado-ID e retira o acesso do solicitante comum, sem segundo clique. Preserva mensagens no Discord para equipe; proprietários e administradores têm acesso nativo. Não apaga o histórico. Verifique as permissões do cargo de atendimento.
+
+IA: crie uma chave em https://console.groq.com/keys, configure GROQ_API_KEY somente nas variáveis secretas da hospedagem e habilite Zero Data Retention em https://console.groq.com/docs/your-data. Configure aviso de privacidade do servidor antes de ativar /ticket ia ativar:true. A integração usa GPT-OSS 20B via Groq, sem ferramentas, sem treinamento, somente perguntas novas do solicitante que optou pelo assistente em tickets de suporte geral. Não envia motivo inicial, histórico, anexos ou IDs; filtro básico não garante remoção de todos os dados pessoais. Nunca envie dados sensíveis. Respostas automáticas pausam se a equipe assumir, solicitante escolher atendimento humano ou administrador desligar a IA. Limites: 12 tentativas por ticket, 20 segundos entre chamadas, 60 por servidor/dia, 150 globais/dia, máximo de três requisições simultâneas. Sem chave, o atendimento humano continua normal. Uso de API sujeito aos limites e preços do provedor. Testes usam resposta simulada; integração real depende da configuração da chave. Repita /ticket painel para atualizar o aviso.
+
+## V1.1.0 — Atendimento (histórico)
 
 Use /ticket painel equipe:@Atendimento no canal de abertura. Requer Gerenciar servidor para configurar e Gerenciar canais/cargos, Ver canal, Enviar mensagens, Ler histórico, Anexar arquivos e Inserir links no bot. O cargo do bot deve ficar acima do cargo escolhido. Cria categoria privada e painel com cinco assuntos. Cada usuário pode ter um ticket ativo; limite de 30 por servidor. O solicitante e a equipe recebem acesso explícito ao canal, com a exceção nativa de proprietários/administradores. A equipe assume; equipe ou solicitante confirma encerramento. Fechar preserva o canal, impede escrita do solicitante quando ele não tem Administrador, e libera nova abertura respeitando intervalo de um minuto. /ticket ativos mostra fila visível à equipe, /ticket status mostra situação no canal. SQLite guarda somente metadados e status, sem copiar mensagens nem exportar transcrições. Motivo fica no canal Discord. Não apaga canais automaticamente. Canais encerrados precisam ser removidos manualmente quando adequado. Painel antigo deixa de funcionar após publicar novo. Não altera cargo de atendimento de uma categoria existente para evitar vazamento. Validar em servidor de teste antes de uso geral.
 

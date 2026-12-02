@@ -1,6 +1,7 @@
 import { Client, Events, REST, Routes, GatewayIntentBits, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
 import {TicketStore} from './ticket-store.ts';
 import {ticketInteraction} from './tickets.ts';
+import {respondToTicket} from './ticket-ai.ts';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed, definitions } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
@@ -180,6 +181,7 @@ client.on(Events.InteractionCreate,async i=>{
 });
 client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
+  try{if(await respondToTicket(m,tickets))return;}catch{console.error('Falha no atendimento automático.');return;}
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
     const parsed=parsePrefix(m.content);
