@@ -167,7 +167,7 @@ async function applyStructure(guild:Guild,s:Structure,actor:string){
 export async function serverInteraction(i:ButtonInteraction|StringSelectMenuInteraction|ModalSubmitInteraction){
  if(!i.customId.startsWith('nyvox:server:'))return false;
  try{
-  if(!i.guildId)throw new RuleError('Use o painel dentro de um servidor.');
+  if(!i.guildId||!i.channelId)throw new RuleError('Use o painel dentro de um servidor.');
   const [ns,area,action,value,...rest]=i.customId.split(':');
   if(ns!=='nyvox'||area!=='server'||rest.length)throw new RuleError('Painel inválido.');
   if(i.isButton()&&action==='open'&&(value==='build'||value==='inspire')){
