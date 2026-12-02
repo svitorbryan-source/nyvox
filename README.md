@@ -1,8 +1,12 @@
-# Nyvox — V0.5.0
+# Nyvox — V0.5.1
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V0.5.1
+
+Painéis Criar Servidor e Inspirar Servidor com instruções por seções. A referência não exige propriedade: o usuário deve participar do servidor e o Nyvox deve estar instalado. A lista mostra até 25 servidores em comum conhecidos, com confirmação de associação; o botão Informar ID permite selecionar qualquer outro servidor em comum. A consulta verifica associação novamente antes de aplicar, considera somente canais públicos para @everyone, usuário e bot, e até cinco cargos decorativos visíveis (hoisted), não gerenciados e não administrativos. Nunca copia permissões, membros ou atribuições. O destino continua restrito ao proprietário, sem apagar canais existentes.
 
 ## V0.5.0
 

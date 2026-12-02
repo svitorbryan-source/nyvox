@@ -26,7 +26,7 @@ const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.Gui
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('.ajuda | /ajuda', {type:ActivityType.Playing});});
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
-  if((i.isButton()||i.isStringSelectMenu())&&await serverInteraction(i))return;
+  if((i.isButton()||i.isStringSelectMenu()||i.isModalSubmit())&&await serverInteraction(i))return;
   if(i.isButton()&&i.customId.startsWith('nyvox:dashboard:')){
     try{
       dashboardOwner(i.customId,i.user.id);

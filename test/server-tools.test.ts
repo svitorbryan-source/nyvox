@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {ChannelType} from 'discord.js';
-import {MODELS,sourceStructure,describe,serverPanel,assertSession} from '../src/server-tools.ts';
+import {MODELS,sourceStructure,describe,serverPanel,assertSession,publicRoleStructure} from '../src/server-tools.ts';
 import {parsePrefix} from '../src/prefix.ts';
 test('dois painéis independentes e modelos limitados',()=>{
  assert.equal(Object.keys(MODELS).length,5);
@@ -20,4 +20,9 @@ test('inspirar exclui privados e tipos não compatíveis, sem copiar cargos',()=
 test('sessão vinculada ao usuário, servidor, canal e expiração',()=>{
  const s={id:'x',actor:'u',origin:'g',channel:'c',mode:'build' as const,step:'model' as const,expires:1000};
  assert.doesNotThrow(()=>assertSession(s,'u','g','c',0));assert.throws(()=>assertSession(s,'outro','g','c',0));assert.throws(()=>assertSession(s,'u','g','outro',0));assert.throws(()=>assertSession(s,'u','g','c',1000));
+});
+
+test('referência importa somente cargos decorativos não gerenciados e não administrativos',()=>{
+ const role=(name:string,extras={})=>({name,color:0x8b5cf6,managed:false,hoist:true,everyone:false,admin:false,position:1,...extras});
+ assert.deepEqual(publicRoleStructure([role('Membro'),role('Bot',{managed:true}),role('Admin',{admin:true}),role('Privado',{hoist:false}),role('@everyone',{everyone:true})]),[{name:'Membro',color:0x8b5cf6}]);
 });
