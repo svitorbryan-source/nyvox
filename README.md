@@ -1,8 +1,12 @@
-# Nyvox — V0.4.3
+# Nyvox — V0.5.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V0.5.0
+
+Server Tools: crie dois canais no Mercado, por exemplo `🏗️・criar-servidor` e `✨・inspira-server`, e use `.criarservidor` e `.inspiraserver` respectivamente para publicar os painéis permanentes (requer Gerenciar servidor para publicar). Qualquer membro pode iniciar o fluxo privado. Escolha um modelo (comunidade, mercado, gaming, programação ou RP) ou um servidor próprio como referência, selecione um servidor próprio de destino com o bot instalado e confirme a prévia. Não cria uma nova guild: monta a estrutura de uma guild existente. Somente o proprietário de cada guild pode autorizar; até 25 servidores na seleção. Inspira Server usa somente categorias e canais de texto/voz visíveis para @everyone e para o bot, até 5 categorias/20 canais, sem copiar cargos, mensagens, membros, permissões ou arquivos. Modelos incluem cargos decorativos sem permissões. Gerenciar canais é necessário no destino e Gerenciar cargos para modelos. Não concede administrador, não atribui cargos, não altera nem apaga itens existentes; ignora categorias com sobrescritas de permissões. Operação aditiva com limites, confirmação privada, sessão de 10 minutos e relatório de criação parcial. Requer teste em guild de teste antes de uso geral.
 
 ## V0.4.3
 

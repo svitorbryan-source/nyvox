@@ -2,6 +2,7 @@ import { Client, Events, GatewayIntentBits, MessageFlags, ActivityType, Permissi
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
+import { serverInteraction } from './server-tools.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
 import { ButtonBuilder,ButtonStyle } from 'discord.js';
 import { BioxLinks } from './biox.ts';
@@ -25,6 +26,7 @@ const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.Gui
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('.ajuda | /ajuda', {type:ActivityType.Playing});});
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
+  if((i.isButton()||i.isStringSelectMenu())&&await serverInteraction(i))return;
   if(i.isButton()&&i.customId.startsWith('nyvox:dashboard:')){
     try{
       dashboardOwner(i.customId,i.user.id);
