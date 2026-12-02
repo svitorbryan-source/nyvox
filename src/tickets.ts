@@ -4,12 +4,16 @@ import {TOPICS,topicFor,ticketActor} from './ticket-store.ts';
 import type {TicketStore,Ticket,TicketConfig} from './ticket-store.ts';
 import {RuleError} from './economy.ts';
 import {embed} from './views.ts';
-import {aiReady,cancelTicketAI,parseAICommand} from './ticket-ai.ts';
+import {publicServiceStatus} from './ticket-diagnostics.ts';
+import {aiReady,cancelTicketAI,parseAICommand,safeQuestion} from './ticket-ai.ts';
 export const ticketDefinition=new SlashCommandBuilder().setName('ticket').setDescription('Central de atendimento Nyvox').setDMPermission(false)
  .addSubcommand(s=>s.setName('painel').setDescription('Configure o cargo de atendimento e publique o painel neste canal').addRoleOption(o=>o.setName('equipe').setDescription('Cargo autorizado a atender tickets').setRequired(true)))
  .addSubcommand(s=>s.setName('ativos').setDescription('Liste os tickets ativos (equipe)'))
  .addSubcommand(s=>s.setName('status').setDescription('Consulte o status do ticket neste canal'))
- .addSubcommand(s=>s.setName('ia').setDescription('Ative ou desative o assistente virtual neste servidor').addBooleanOption(o=>o.setName('ativar').setDescription('Ativar IA de suporte').setRequired(true)));
+ .addSubcommand(s=>s.setName('ia').setDescription('Ative ou desative o assistente virtual neste servidor').addBooleanOption(o=>o.setName('ativar').setDescription('Ativar IA de suporte').setRequired(true)))
+ .addSubcommand(s=>s.setName('anexos').setDescription('Autorize ou desautorize enviar seus anexos à IA neste ticket').addBooleanOption(o=>o.setName('ativar').setDescription('Autorizar envio dos próximos anexos à Groq').setRequired(true)))
+ .addSubcommand(s=>s.setName('conhecimento').setDescription('Gerencie informações públicas oficiais usadas pela IA').addStringOption(o=>o.setName('acao').setDescription('Operação').setRequired(true).addChoices({name:'Consultar',value:'ver'},{name:'Atualizar',value:'editar'},{name:'Limpar',value:'limpar'})).addStringOption(o=>o.setName('texto').setDescription('Informações públicas, sem credenciais ou dados pessoais').setMaxLength(2500)))
+ .addSubcommand(s=>s.setName('diagnostico').setDescription('Verifique a configuração da IA e serviços públicos'));
 const color=0x8b5cf6;
 const mention=(id:string)=>'<@'+id+'>';
 const channelMention=(id:string)=>'<#'+id+'>';
@@ -19,7 +23,7 @@ const noMentions={parse:[] as []};
 const marker=(id:string)=>'nyvox-ticket:'+id;
 const busy=new Set<string>();
 export function ticketPanel(ai=false){
- return {embeds:[embed('🎫 ┃ Central de Atendimento','Precisa de ajuda? Abra um atendimento privado com nossa equipe.\n\n'+TOPICS.map(t=>t.emoji+' **'+t.name+'**\n'+t.description).join('\n\n')+(ai?'\n\n🤖 **Assistente de IA:** tire dúvidas gerais, mesmo fora do servidor. Ao escolher esta opção, você autoriza o envio das perguntas à Groq, breve contexto da conversa e pesquisas públicas via seu provedor de busca. A IA usa nomes de canais públicos, sem ler mensagens de outros canais. Se preferir, escolha Suporte humano. Não envie dados pessoais. A equipe pode assumir a qualquer momento.':'')+'\n\n**Como funciona**\nSelecione o assunto, descreva o motivo e aguarde o atendimento. Você pode ter um ticket ativo por vez.\n\nNão envie senhas, tokens ou dados de pagamento. Ao encerrar, o canal e as mensagens serão excluídos definitivamente.').setColor(color).setFooter({text:'Nyvox • Atendimento'})],components:[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:ticket:open').setPlaceholder('Selecione o assunto do atendimento').addOptions(...(ai?[{label:'Suporte geral • IA',value:'suporte_ia',emoji:'🤖',description:'Dúvidas gerais • envio de perguntas à Groq'}]:[]),...TOPICS.map(t=>({label:ai&&t.id==='suporte'?'Suporte humano':t.name,value:t.id,emoji:t.emoji,description:t.description}))))],allowedMentions:noMentions};
+ return {embeds:[embed('🎫 ┃ Central de Atendimento','Precisa de ajuda? Abra um atendimento privado com nossa equipe.\n\n'+TOPICS.map(t=>t.emoji+' **'+t.name+'**\n'+t.description).join('\n\n')+(ai?'\n\n🤖 **Assistente de IA:** tire dúvidas gerais, mesmo fora do servidor. Ao escolher esta opção, você autoriza o envio das perguntas à Groq, contexto temporário da conversa e pesquisas públicas via seu provedor de busca. Anexos exigem autorização separada com /ticket anexos; não envie dados sensíveis. A IA usa nomes de canais públicos, sem ler mensagens de outros canais. Se preferir, escolha Suporte humano. Não envie dados pessoais. A equipe pode assumir a qualquer momento.':'')+'\n\n**Como funciona**\nSelecione o assunto, descreva o motivo e aguarde o atendimento. Você pode ter um ticket ativo por vez.\n\nNão envie senhas, tokens ou dados de pagamento. Ao encerrar, o canal e as mensagens serão excluídos definitivamente.').setColor(color).setFooter({text:'Nyvox • Atendimento'})],components:[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:ticket:open').setPlaceholder('Selecione o assunto do atendimento').addOptions(...(ai?[{label:'Suporte geral • IA',value:'suporte_ia',emoji:'🤖',description:'Dúvidas gerais • envio de perguntas à Groq'}]:[]),...TOPICS.map(t=>({label:ai&&t.id==='suporte'?'Suporte humano':t.name,value:t.id,emoji:t.emoji,description:t.description}))))],allowedMentions:noMentions};
 }
 export function ticketOverwrites(g:string,bot:string,role:string,owner?:string):{id:string;type:OverwriteType;allow?:bigint[];deny?:bigint[]}[]{
  if(g===role||bot===owner)throw new RuleError('Cargo ou solicitante inválido.');
@@ -130,6 +134,29 @@ async function ticketCommand(i:ChatInputCommandInteraction,store:TicketStore){
  if(!i.guild||!i.channelId)throw new RuleError('Use em um servidor.');
  const sub=i.options.getSubcommand();
  if(sub==='painel')return setup(i,store);
+ if(sub==='anexos'){
+  const t=store.byChannel(i.guild.id,i.channelId);
+  if(!t)throw new RuleError('Use dentro do seu ticket.');
+  const on=i.options.getBoolean('ativar',true);
+  store.setAttachments(t.guild,t.id,i.user.id,on);
+  if(!on)cancelTicketAI(t.id);
+  await i.reply({content:on?'Anexos autorizados neste ticket. Imagens ou textos enviados serão processados pela Groq. Recorte dados pessoais e credenciais; não é possível garantir sua remoção automática. Envie apenas arquivos que você tem direito de compartilhar.':'Envio de anexos desativado.',flags:MessageFlags.Ephemeral});return;
+ }
+ if(sub==='conhecimento'||sub==='diagnostico'){
+  if(!i.memberPermissions?.has(P.ManageGuild))throw new RuleError('Apenas quem pode gerenciar o servidor pode usar este comando.');
+  if(sub==='conhecimento'){
+   const action=i.options.getString('acao',true);
+   if(action==='editar'){
+    const body=i.options.getString('texto')?.trim()??'';
+    if(!body||body.length>2400||!safeQuestion(body))throw new RuleError('Informe até 2400 caracteres de informações públicas, sem dados pessoais.');
+    store.setKnowledge(i.guild.id,safeQuestion(body)!);
+   }else if(action==='limpar')store.setKnowledge(i.guild.id,'');
+   await i.reply({embeds:[embed('📚 Base de conhecimento pública',store.knowledge(i.guild.id)||'Nenhuma informação adicional cadastrada.')],flags:MessageFlags.Ephemeral,allowedMentions:noMentions});return;
+  }
+  await i.deferReply({flags:MessageFlags.Ephemeral});
+  const results=await Promise.all([publicServiceStatus('biox'),publicServiceStatus('discord')]);
+  await i.editReply({embeds:[embed('🧰 Diagnóstico','Chave da IA: '+(aiReady()?'configurada (validade não testada)':'ausente')+'\nIA neste servidor: '+(store.aiEnabled(i.guild.id)?'habilitada':'desabilitada')+'\n'+results.join('\n')+'\nNão verifica contas privadas, permissões da API ou todos os recursos.')],allowedMentions:noMentions});return;
+ }
  if(sub==='ia'){
   if(!i.memberPermissions?.has(P.ManageGuild))throw new RuleError('Somente quem pode gerenciar o servidor pode configurar a IA.');
   const on=i.options.getBoolean('ativar',true);

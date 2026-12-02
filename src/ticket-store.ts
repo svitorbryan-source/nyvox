@@ -20,16 +20,29 @@ export class TicketStore {
  constructor(path:string){
   if(path!==':memory:')mkdirSync(dirname(path),{recursive:true});
   this.db=new DatabaseSync(path);
-  this.db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS nyvox_ticket_config(guild TEXT PRIMARY KEY,role TEXT NOT NULL,category TEXT NOT NULL,panel TEXT NOT NULL,message TEXT NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_tickets(id TEXT PRIMARY KEY,guild TEXT NOT NULL,owner TEXT NOT NULL,role TEXT NOT NULL,category TEXT NOT NULL,topic TEXT NOT NULL,channel TEXT UNIQUE,status TEXT NOT NULL CHECK(status IN ('pending','open','closed')),claimed TEXT,created INTEGER NOT NULL,closed INTEGER,closed_by TEXT); CREATE UNIQUE INDEX IF NOT EXISTS nyvox_ticket_active ON nyvox_tickets(guild,owner) WHERE status IN ('pending','open'); CREATE INDEX IF NOT EXISTS nyvox_ticket_guild ON nyvox_tickets(guild,status,created); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_config(guild TEXT PRIMARY KEY,enabled INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai(guild TEXT NOT NULL,id TEXT NOT NULL,consent INTEGER NOT NULL DEFAULT 0,count INTEGER NOT NULL DEFAULT 0,last_at INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(guild,id)); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_usage(day INTEGER PRIMARY KEY,count INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_guild_usage(guild TEXT NOT NULL,day INTEGER NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(guild,day)); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_messages(id TEXT PRIMARY KEY,day INTEGER NOT NULL);");
+  this.db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS nyvox_ticket_config(guild TEXT PRIMARY KEY,role TEXT NOT NULL,category TEXT NOT NULL,panel TEXT NOT NULL,message TEXT NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_tickets(id TEXT PRIMARY KEY,guild TEXT NOT NULL,owner TEXT NOT NULL,role TEXT NOT NULL,category TEXT NOT NULL,topic TEXT NOT NULL,channel TEXT UNIQUE,status TEXT NOT NULL CHECK(status IN ('pending','open','closed')),claimed TEXT,created INTEGER NOT NULL,closed INTEGER,closed_by TEXT); CREATE UNIQUE INDEX IF NOT EXISTS nyvox_ticket_active ON nyvox_tickets(guild,owner) WHERE status IN ('pending','open'); CREATE INDEX IF NOT EXISTS nyvox_ticket_guild ON nyvox_tickets(guild,status,created); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_config(guild TEXT PRIMARY KEY,enabled INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai(guild TEXT NOT NULL,id TEXT NOT NULL,consent INTEGER NOT NULL DEFAULT 0,count INTEGER NOT NULL DEFAULT 0,last_at INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(guild,id)); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_usage(day INTEGER PRIMARY KEY,count INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_guild_usage(guild TEXT NOT NULL,day INTEGER NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(guild,day)); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_messages(id TEXT PRIMARY KEY,day INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_ticket_knowledge(guild TEXT PRIMARY KEY,body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_ticket_attachments(guild TEXT NOT NULL,id TEXT NOT NULL,enabled INTEGER NOT NULL,PRIMARY KEY(guild,id));");
  }
  close(){this.db.close();}
+ knowledge(g:string){return String(this.db.prepare('SELECT body FROM nyvox_ticket_knowledge WHERE guild=?').get(g)?.body??'');}
+ setKnowledge(g:string,body:string){
+  const b=body.trim();
+  if(b.length>2500)throw new RuleError('A base pode ter até 2500 caracteres.');
+  if(!b){this.db.prepare('DELETE FROM nyvox_ticket_knowledge WHERE guild=?').run(g);return;}
+  this.db.prepare('INSERT INTO nyvox_ticket_knowledge VALUES (?,?) ON CONFLICT(guild) DO UPDATE SET body=excluded.body').run(g,b);
+ }
+ attachmentsAllowed(t:Ticket){return this.aiAllowed(t)&&Boolean(this.db.prepare('SELECT enabled FROM nyvox_ticket_attachments WHERE guild=? AND id=? AND enabled=1').get(t.guild,t.id));}
+ setAttachments(g:string,id:string,user:string,on:boolean){
+  const t=this.get(g,id);if(!t||t.owner!==user||t.status!=='open'||on&&!this.aiAllowed(t))throw new RuleError('Somente o solicitante de um ticket com IA pode autorizar anexos.');
+  this.db.prepare('INSERT INTO nyvox_ticket_attachments VALUES (?,?,?) ON CONFLICT(guild,id) DO UPDATE SET enabled=excluded.enabled').run(g,id,Number(on));
+ }
  aiEnabled(g:string){return Boolean(this.db.prepare('SELECT enabled FROM nyvox_ticket_ai_config WHERE guild=? AND enabled=1').get(g));}
- setAI(g:string,on:boolean){this.db.prepare('INSERT INTO nyvox_ticket_ai_config VALUES (?,?) ON CONFLICT(guild) DO UPDATE SET enabled=excluded.enabled').run(g,Number(on));if(!on)this.db.prepare('UPDATE nyvox_ticket_ai SET consent=0 WHERE guild=?').run(g);}
+ setAI(g:string,on:boolean){this.db.prepare('INSERT INTO nyvox_ticket_ai_config VALUES (?,?) ON CONFLICT(guild) DO UPDATE SET enabled=excluded.enabled').run(g,Number(on));if(!on){this.db.prepare('UPDATE nyvox_ticket_ai SET consent=0 WHERE guild=?').run(g);this.db.prepare('DELETE FROM nyvox_ticket_attachments WHERE guild=?').run(g);}}
  aiAllowed(t:Ticket){return t.status==='open'&&!t.claimed&&t.topic==='suporte'&&this.aiEnabled(t.guild)&&Boolean(this.db.prepare('SELECT consent FROM nyvox_ticket_ai WHERE guild=? AND id=? AND consent=1').get(t.guild,t.id));}
  consent(g:string,id:string,user:string,on:boolean){
   const t=this.get(g,id);
   if(!t||t.owner!==user||t.status!=='open'||t.claimed||t.topic!=='suporte'||on&&!this.aiEnabled(g))throw new RuleError('IA indisponível neste atendimento.');
   this.db.prepare('INSERT INTO nyvox_ticket_ai(guild,id,consent) VALUES (?,?,?) ON CONFLICT(guild,id) DO UPDATE SET consent=excluded.consent').run(g,id,Number(on));
+  if(!on)this.db.prepare('DELETE FROM nyvox_ticket_attachments WHERE guild=? AND id=?').run(g,id);
  }
  aiPermit(g:string,id:string,user:string,message:string,now=Date.now()){
   this.db.exec('BEGIN IMMEDIATE');
@@ -88,6 +101,7 @@ export class TicketStore {
  }
  finish(g:string,id:string,u:string,now=Date.now()){
   if(this.db.prepare("UPDATE nyvox_tickets SET status='closed',closed=?,closed_by=? WHERE guild=? AND id=? AND status IN ('pending','open')").run(now,u,g,id).changes!==1)throw new RuleError('Ticket já encerrado.');
+  this.db.prepare('DELETE FROM nyvox_ticket_attachments WHERE guild=? AND id=?').run(g,id);
   return this.get(g,id)!;
  }
  // Only pending reservations with no confirmed channel may be discarded after reconciliation.
