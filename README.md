@@ -1,8 +1,12 @@
-# Nyvox — V2.3.0
+# Nyvox — V2.3.1
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V2.3.1 — Divulgação BioX
+
+No canal #biox, responda à mensagem original com `.parceriabiox` ou anexe a imagem original ao comando. Somente donos do Nyvox com Gerenciar servidor; se VEXORA_GUILD_ID estiver definido, somente nessa guild. O banner original é copiado do CDN do Discord (até 8 MB), com texto atualizado e botão para BioX. Não modifica a publicação de outro bot. Comando exclusivo de prefixo, fora da ajuda pública. Nenhum banner substituto é gerado.
 
 ## V2.3.0 — Central de criação
 

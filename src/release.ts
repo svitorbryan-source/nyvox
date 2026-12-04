@@ -3,14 +3,10 @@ export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',im
 // Public release notes only: describe actual user-visible changes, not work performed.
 // Do not list unchanged features, preserved files, GitHub, CI, tests or deployment details.
 // One concise line per change, with matching translations.
-export const RELEASE={version:'2.3.0',pt:[
- 'Novo painel de criação de servidores com 11 modelos.',
- 'Criação personalizada de categorias, canais de texto, voz e cargos coloridos.',
- 'Escolha quais itens do modelo deseja criar.'
+export const RELEASE={version:'2.3.1',pt:[
+ 'Novo painel de divulgação Vexora × BioX.'
 ],en:[
- 'New server creation panel with 11 templates.',
- 'Custom categories, text and voice channels, and colored roles.',
- 'Choose which template items to create.'
+ 'New Vexora × BioX promotional panel.'
 ]} as const;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
  return notes.pt.length>0&&notes.pt.length<=5&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)));

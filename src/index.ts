@@ -4,6 +4,7 @@ import {ticketInteraction,refreshTicketPanels} from './tickets.ts';
 import {ChangelogStore,autoChangelogs,changelogInteraction} from './changelog.ts';
 import {VERSION} from './release.ts';
 import {helpInteraction} from './help.ts';
+import {publishBioxPromo} from './biox-promo.ts';
 import {StaffLogStore,StaffLogs} from './staff-logs.ts';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed, definitions } from './commands.ts';
@@ -196,6 +197,7 @@ client.on(Events.MessageCreate,async m=>{
   if(tickets.byChannel(m.guildId,m.channelId))return;
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
+    if(await publishBioxPromo(m))return;
     const parsed=parsePrefix(m.content);
     if(!parsed) return;
     const target=parsed.targetId?m.mentions.users.get(parsed.targetId):undefined;
