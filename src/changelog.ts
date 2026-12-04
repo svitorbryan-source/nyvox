@@ -38,15 +38,15 @@ export class ChangelogStore {
 export function changelogName(name:string){
  return /^(?:changelog(?:s)?|chancelog(?:s)?)$/i.test(name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]/gu,''));
 }
-export function changelogPayload(allowBanner=true,now=Date.now(),role?:string){
- const {container,files}=panelHeader('recado','Nova Atualização / New Update — Bot',undefined,allowBanner);
+export function changelogPayload(allowBanner=true,now=Date.now(),role?:string,author?:{id:string;avatar:string}){
+ const {container,files}=panelHeader('recado','Nova Atualização / New Update — Nyvox',author?.avatar,allowBanner);
  const marker='Nyvox • Release '+VERSION;
  container.addTextDisplayComponents(panelText('> **Versão / Version:** '+VERSION+' • <t:'+Math.floor(now/1000)+':R>'))
  .addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('\x60\x60\x60diff\n'+RELEASE.pt.map(x=>'+ '+x).join('\n\n')+'\n\x60\x60\x60'))
  .addTextDisplayComponents(panelText('English (United States)'))
  .addTextDisplayComponents(panelText('\x60\x60\x60diff\n'+RELEASE.en.map(x=>'+ '+x).join('\n\n')+'\n\x60\x60\x60'))
- .addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# '+marker+' • Publicado automaticamente / Automatically posted • <t:'+Math.floor(now/1000)+':f>'));
+ .addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# '+marker+' • Publicado por / Posted by '+(author?'<@'+author.id+'>':'Nyvox')+' • <t:'+Math.floor(now/1000)+':f>'));
  return {components:role?[panelText('<@&'+role+'>'),container]:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as [],roles:role?[role]:[]}};
 }
 const busy=new Set<string>();
@@ -71,7 +71,7 @@ export async function publishChangelog(g:Guild,store:ChangelogStore){
   const role=latest.role&&g.roles.cache.get(latest.role);
   const ping=role&&role.id!==g.id&&(role.mentionable||ch.permissionsFor(me)?.has(P.MentionEveryone))?role.id:undefined;
   const nonce=createHash('sha256').update('nyvox-changelog:'+g.id+':'+VERSION).digest('hex').slice(0,24);
-  const message=await ch.send({...changelogPayload(ch.permissionsFor(me)?.has(P.AttachFiles)??false,Date.now(),ping),nonce,enforceNonce:true});
+  const message=await ch.send({...changelogPayload(ch.permissionsFor(me)?.has(P.AttachFiles)??false,Date.now(),ping,{id:g.client.user.id,avatar:g.client.user.displayAvatarURL({size:128})}),nonce,enforceNonce:true});
   store.mark(g.id,VERSION,message.id);return true;
  }finally{busy.delete(g.id);}
 }

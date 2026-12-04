@@ -1,8 +1,12 @@
-# Nyvox — V2.1.0
+# Nyvox — V2.1.1
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V2.1.1 — Identidade dos changelogs
+
+Publicações são enviadas pelo próprio Nyvox, com nome no título, foto de perfil real na miniatura e menção ao bot sem notificação. Mantém o banner existente e a deduplicação por versão.
 
 ## V2.1.0 — Atendimento humano e changelogs
 

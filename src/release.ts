@@ -1,15 +1,11 @@
 import {readFileSync} from 'node:fs';
 export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
-export const RELEASE={version:'2.1.0',pt:[
- 'Novo painel de tickets com banner, seções profissionais e menu de atendimento.',
- 'Atendimento exclusivamente pela equipe: opções e comandos de IA removidos.',
- 'Changelogs publicados automaticamente após uma atualização.',
- 'Encerramento definitivo e privacidade dos tickets preservados.'
+export const RELEASE={version:'2.1.1',pt:[
+ 'Changelogs identificam o Nyvox como autor, com sua foto de perfil e menção sem notificação.',
+ 'Painel de tickets humano e publicação automática de versões preservados.'
 ],en:[
- 'New ticket panel with a banner, professional sections and a support menu.',
- 'Human support only: AI options and commands removed.',
- 'Automatic changelogs after each release.',
- 'Permanent ticket closure and private access preserved.'
+ 'Changelogs display Nyvox as the author, with its profile picture and a silent mention.',
+ 'Human ticket support and automatic release posts remain available.'
 ]} as const;
 export function releaseReady(){return RELEASE.version===VERSION;}
 export function versionCompare(a:string,b:string){
