@@ -5,10 +5,12 @@ import type {TicketStore,Ticket,TicketConfig} from './ticket-store.ts';
 import {RuleError} from './economy.ts';
 import {embed} from './views.ts';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
+import type {StaffLogs} from './staff-logs.ts';
 export const ticketDefinition=new SlashCommandBuilder().setName('ticket').setDescription('Central de atendimento Nyvox').setDMPermission(false)
  .addSubcommand(s=>s.setName('painel').setDescription('Configure o cargo de atendimento e publique o painel neste canal').addRoleOption(o=>o.setName('equipe').setDescription('Cargo autorizado a atender tickets').setRequired(true)))
  .addSubcommand(s=>s.setName('ativos').setDescription('Liste os tickets ativos (equipe)'))
- .addSubcommand(s=>s.setName('status').setDescription('Consulte o status do ticket neste canal'));
+ .addSubcommand(s=>s.setName('status').setDescription('Consulte o status do ticket neste canal'))
+ .addSubcommand(s=>s.setName('avaliar').setDescription('Avalie seu último atendimento encerrado nas últimas 24 horas').addIntegerOption(o=>o.setName('nota').setDescription('Nota de 1 a 5').setMinValue(1).setMaxValue(5).setRequired(true)));
 const color=0x8b5cf6;
 const mention=(id:string)=>'<@'+id+'>';
 const channelMention=(id:string)=>'<#'+id+'>';
@@ -94,7 +96,7 @@ async function reconcile(g:Guild,t:Ticket,store:TicketStore){
  if(store.discardPending(g.id,t.id))return undefined;
  throw new RuleError('Seu atendimento está sendo criado. Tente novamente em um minuto.');
 }
-async function openTicket(i:import('discord.js').ModalSubmitInteraction,store:TicketStore,topic:string,panelId:string){
+async function openTicket(i:import('discord.js').ModalSubmitInteraction,store:TicketStore,topic:string,panelId:string,logs?:StaffLogs){
  if(!i.guild||i.user.bot)throw new RuleError('Use o painel em um servidor.');
  const g=i.guild,key='user:'+g.id+':'+i.user.id;
  if(busy.has(key))throw new RuleError('Seu atendimento já está sendo processado.');
@@ -118,8 +120,9 @@ async function openTicket(i:import('discord.js').ModalSubmitInteraction,store:Ti
   // Explicit channel overwrites, independent from category sync. No public fallback.
   const ch=await g.channels.create({name:'ticket-'+t.id.slice(-8),type:ChannelType.GuildText,parent:cat.id,topic:marker(t.id),permissionOverwrites:ticketOverwrites(g.id,me.id,t.role,t.owner),reason:'Nyvox: atendimento solicitado'});
   const live=store.attach(g.id,t.id,ch.id);
+  void logs?.ticket(g,live,'aberto');
   await ch.send({embeds:[ticketView(live),embed('📩 Motivo informado',escapeMarkdown(body)).setColor(color)],components:[controls(live)],allowedMentions:noMentions});
-  await ch.send({content:'Olá! Seu atendimento foi aberto. Nossa equipe responderá assim que possível.',allowedMentions:noMentions});
+  await ch.send({content:'Olá! Seu atendimento foi aberto. Nossa equipe responderá assim que possível. Após encerrar, avalie o atendimento com /ticket avaliar.',allowedMentions:noMentions});
   await i.editReply({content:'✅ Atendimento criado: '+channelMention(ch.id),allowedMentions:noMentions});
  }finally{busy.delete(key);}
 }
@@ -132,10 +135,11 @@ async function scoped(i:ButtonInteraction,store:TicketStore,id:string){
  if(!ch||ch.type!==ChannelType.GuildText||!ch.permissionsFor(m)?.has(P.ViewChannel))throw new RuleError('Sem acesso a este atendimento.');
  return {t,ch,m,isStaff:staff(m,t.role)};
 }
-async function ticketCommand(i:ChatInputCommandInteraction,store:TicketStore){
+async function ticketCommand(i:ChatInputCommandInteraction,store:TicketStore,logs?:StaffLogs){
  if(!i.guild||!i.channelId)throw new RuleError('Use em um servidor.');
  const sub=i.options.getSubcommand();
  if(sub==='painel')return setup(i,store);
+ if(sub==='avaliar'){const n=i.options.getInteger('nota',true);const t=store.rate(i.guild.id,i.user.id,n);void logs?.ticket(i.guild,t,'avaliado',n);await i.reply({content:'Obrigado! Sua avaliação foi registrada.',flags:MessageFlags.Ephemeral});return;}
  await i.deferReply({flags:MessageFlags.Ephemeral});
  const m=await guildMember(i.guild,i.user.id);
  if(sub==='ativos'){
@@ -160,12 +164,12 @@ async function ticketCommand(i:ChatInputCommandInteraction,store:TicketStore){
  }
  throw new RuleError('Comando inválido.');
 }
-export async function ticketInteraction(i:Interaction,store:TicketStore){
+export async function ticketInteraction(i:Interaction,store:TicketStore,logs?:StaffLogs){
  const slash=i.isChatInputCommand()&&i.commandName==='ticket';
  if(!slash&&!(i.isButton()||i.isStringSelectMenu()||i.isModalSubmit()))return false;
  if(!slash&&(!('customId' in i)||!i.customId.startsWith('nyvox:ticket:')))return false;
  try{
-  if(i.isChatInputCommand()){await ticketCommand(i,store);return true;}
+  if(i.isChatInputCommand()){await ticketCommand(i,store,logs);return true;}
   if(i.isStringSelectMenu()&&i.customId==='nyvox:ticket:open'){
    const cfg=i.guildId?store.config(i.guildId):undefined,topic=i.values[0];
    if(!cfg||i.message.id!==cfg.message||i.channelId!==cfg.panel||!ticketPanelTopic(topic)||i.user.bot)throw new RuleError('Painel inválido ou desatualizado.');
@@ -175,7 +179,7 @@ export async function ticketInteraction(i:Interaction,store:TicketStore){
   if(i.isModalSubmit()){
    const parts=i.customId.split(':');
    if(parts.length!==5||parts[2]!=='form')throw new RuleError('Formulário inválido.');
-   await openTicket(i,store,parts[3],parts[4]);return true;
+   await openTicket(i,store,parts[3],parts[4],logs);return true;
   }
   if(!i.isButton())throw new RuleError('Ação inválida.');
   const [, ,action,id,actor,...rest]=i.customId.split(':');
@@ -195,13 +199,15 @@ export async function ticketInteraction(i:Interaction,store:TicketStore){
    if(!current||current.status!=='open')throw new RuleError('Atendimento já encerrado.');
    if(action==='claim'){
     const updated=store.claim(t.guild,t.id,i.user.id);
+    void logs?.ticket(ch.guild,updated,'assumido');
     if(i.message.author.id===i.client.user.id)await i.message.edit({embeds:[ticketView(updated),...i.message.embeds.slice(1)],components:[controls(updated)],allowedMentions:noMentions}).catch(()=>{});
     await ch.send({embeds:[embed('🙋 Atendimento assumido','Responsável: '+mention(i.user.id))],allowedMentions:noMentions}).catch(()=>{});
     await i.editReply('✅ Você assumiu este atendimento.');
    }else{
     if(!ch.deletable)throw new RuleError('O Nyvox precisa da permissão Gerenciar canais neste ticket.');
     await i.editReply('🔒 Encerrando e excluindo o ticket...').catch(()=>{});
-    await deleteTicketChannel(store,t,ch,i.user.id);
+    const closed=await deleteTicketChannel(store,t,ch,i.user.id);
+    void logs?.ticket(ch.guild,closed,'encerrado');
    }
   }finally{busy.delete(key);}
   return true;

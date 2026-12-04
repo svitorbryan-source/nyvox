@@ -1,8 +1,9 @@
-import { Client, Events, REST, Routes, GatewayIntentBits, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
+import { Client, Events, REST, Routes, GatewayIntentBits, Partials, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
 import {TicketStore} from './ticket-store.ts';
 import {ticketInteraction,refreshTicketPanels} from './tickets.ts';
 import {ChangelogStore,autoChangelogs,changelogInteraction} from './changelog.ts';
 import {VERSION} from './release.ts';
+import {StaffLogStore,StaffLogs} from './staff-logs.ts';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed, definitions } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
@@ -27,9 +28,12 @@ const db=new Economy(path);
 const tickets=new TicketStore(path);
 tickets.disableLegacyAI();
 const changelogs=new ChangelogStore(path);
+const staffLogStore=new StaffLogStore(path);
+const staffLogs=new StaffLogs(staffLogStore);
 const giveaways=new Giveaways(path);
 const biox=new BioxLinks(path);
-const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent],allowedMentions:{parse:[]}});
+const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildModeration,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.AutoModerationExecution],partials:[Partials.Message],allowedMentions:{parse:[]}});
+staffLogs.attach(client);
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('/ajuda | Nyvox V'+VERSION, {type:ActivityType.Playing});});
 client.once(Events.ClientReady,async c=>{
   if(process.env.NYVOX_REGISTER_SLASH==='false')return;
@@ -44,7 +48,8 @@ client.once(Events.ClientReady,async c=>{
 });
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
-  if(await ticketInteraction(i,tickets))return;
+  if(await ticketInteraction(i,tickets,staffLogs))return;
+  if(i.isChatInputCommand()&&await staffLogs.interaction(i))return;
   if(i.isChatInputCommand()&&await changelogInteraction(i,changelogs))return;
   if((i.isButton()||i.isStringSelectMenu()||i.isModalSubmit())&&await serverInteraction(i))return;
   if(i.isButton()&&i.customId.startsWith('nyvox:dashboard:')){
@@ -299,5 +304,5 @@ const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
 client.once(Events.ClientReady,()=>{void settleGiveaways();});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();staffLogStore.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();staffLogStore.close();db.close();process.exitCode=1;}

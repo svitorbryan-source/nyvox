@@ -1,8 +1,12 @@
-# Nyvox — V2.1.1
+# Nyvox — V2.2.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V2.2.0 — Logs administrativos
+
+Crie os oito canais privados da categoria Logs; /logs configurar equipe:@Staff associa nomes, aceitando emojis e acentos, sem alterar permissões. Destinos devem estar invisíveis a @everyone e restritos ao cargo indicado, bot e administradores; canais incompatíveis são ignorados. /logs status e desativar. Registros de punições/auditoria requerem Ver registro de auditoria; AutoMod observa regras nativas do Discord. Edições/exclusões registram metadados, sem conteúdo nem anexos, autoria pode faltar em eventos não cacheados e exclusão não atribui autor da ação. Calls registram entradas, saídas e mudanças públicas, sem áudio. Não registra mensagens/calls privadas, não há recuperação retroativa. Tickets registram abertura, assunção, encerramento e avaliação, sem motivo ou transcrição; /ticket avaliar nota:1-5 pelo solicitante até 24h após fechar, uma vez por último ticket. Registros são best effort, limitados a 20 envios concorrentes por servidor; não são trilha de auditoria infalível. Informe membros sobre a política de logs e restrinja retenção/acesso. 100 comandos slash, limite global. 
 
 ## V2.1.1 — Identidade dos changelogs
 

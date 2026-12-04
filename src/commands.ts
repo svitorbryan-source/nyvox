@@ -4,6 +4,7 @@ import type { BioxLinks } from './biox.ts';
 import { notificationChannel } from './notification-channel.ts';
 import {ticketDefinition} from './tickets.ts';
 import {changelogDefinition} from './changelog.ts';
+import {logsDefinition} from './staff-logs.ts';
 import {VERSION} from './release.ts';
 import {v1Definitions,v1Names,runV1} from './v1.ts';
 import { extraDefinitions, extra } from './extra.ts';
@@ -23,6 +24,7 @@ export const definitions = [
   ...v1Definitions,
   ticketDefinition,
   changelogDefinition,
+  logsDefinition,
   command('ajuda','Conheça os comandos do bot').addStringOption(o=>o.setName('categoria').setDescription('Escolha uma categoria').addChoices(...CATEGORIES.map(c=>({name:c.title,value:c.id})))),
   command('sobre','Informações sobre o Nyvox'),
   command('donos','Conheça os donos do Nyvox'),
