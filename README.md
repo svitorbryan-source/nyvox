@@ -1,8 +1,12 @@
-# Nyvox — V2.2.0
+# Nyvox — V2.2.1
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V2.2.1 — Permissões de logs
+
+Use /logs configurar equipe:@Staff equipe2:@Gestão equipe3:@Suporte (até oito cargos). Selecionar todos os cargos não administrativos que podem visualizar os logs; não concede nem modifica permissões. Canais devem negar explicitamente Ver canal a @everyone e permitir ao menos um cargo autorizado e ao Nyvox. O cargo gerenciado do próprio bot é reconhecido automaticamente. Acesso individual ou outros cargos não autorizados bloqueiam o envio, exceto dono/administradores nativos. Diagnóstico informa o motivo de cada canal rejeitado. Reconfigure para cadastrar cargos adicionais. Configuração antiga de cargo único continua legível. Banners enviados anteriormente preservados.
 
 ## V2.2.0 — Logs administrativos
 

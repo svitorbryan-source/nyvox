@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync} from 'node:fs';
 import {dirname} from 'node:path';
-import {AuditLogEvent,ChannelType,Events,MessageFlags,PermissionFlagsBits as P,SlashCommandBuilder,escapeMarkdown} from 'discord.js';
+import {AuditLogEvent,ChannelType,Events,MessageFlags,PermissionFlagsBits as P,OverwriteType,SlashCommandBuilder,escapeMarkdown} from 'discord.js';
 import type {Client,Guild,ChatInputCommandInteraction,TextChannel} from 'discord.js';
 import {embed} from './views.ts';
 import {RuleError} from './economy.ts';
@@ -12,7 +12,11 @@ export type LogType=typeof LOG_TYPES[number];
 const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 export function logType(name:string){return LOG_TYPES.find(k=>normalize(k)===normalize(name));}
 export const logsDefinition=new SlashCommandBuilder().setName('logs').setDescription('Registros administrativos do servidor').setDMPermission(false).setDefaultMemberPermissions(P.ManageGuild)
- .addSubcommand(s=>s.setName('configurar').setDescription('Vincule canais da categoria Logs, sem modificar permissões').addRoleOption(o=>o.setName('equipe').setDescription('Cargo autorizado a visualizar os registros').setRequired(true)))
+ .addSubcommand(s=>{
+  s.setName('configurar').setDescription('Vincule os canais de logs aos cargos autorizados').addRoleOption(o=>o.setName('equipe').setDescription('Cargo principal da equipe').setRequired(true));
+  for(let n=2;n<=8;n++)s.addRoleOption(o=>o.setName('equipe'+n).setDescription('Outro cargo autorizado (opcional)'));
+  return s;
+ })
  .addSubcommand(s=>s.setName('status').setDescription('Veja os canais vinculados'))
  .addSubcommand(s=>s.setName('desativar').setDescription('Desative todos os registros do servidor'));
 type Config={guild:string;kind:LogType;channel:string;role:string};
@@ -22,20 +26,33 @@ export class StaffLogStore{
  close(){this.db.close();}
  list(g:string){return this.db.prepare('SELECT * FROM nyvox_staff_logs WHERE guild=?').all(g) as Config[];}
  get(g:string,k:LogType){return this.db.prepare('SELECT * FROM nyvox_staff_logs WHERE guild=? AND kind=?').get(g,k) as Config|undefined;}
- configure(g:string,role:string,channels:Partial<Record<LogType,string>>){this.db.exec('BEGIN IMMEDIATE');try{this.disable(g);for(const k of LOG_TYPES){const c=channels[k];if(c)this.db.prepare('INSERT INTO nyvox_staff_logs VALUES (?,?,?,?)').run(g,k,c,role);}this.db.exec('COMMIT');}catch(e){this.db.exec('ROLLBACK');throw e;}}
+ configure(g:string,role:string|readonly string[],channels:Partial<Record<LogType,string>>){const encoded=typeof role==='string'?role:[...new Set(role)].sort().join(',');this.db.exec('BEGIN IMMEDIATE');try{this.disable(g);for(const k of LOG_TYPES){const c=channels[k];if(c)this.db.prepare('INSERT INTO nyvox_staff_logs VALUES (?,?,?,?)').run(g,k,c,encoded);}this.db.exec('COMMIT');}catch(e){this.db.exec('ROLLBACK');throw e;}}
  disable(g:string){this.db.prepare('DELETE FROM nyvox_staff_logs WHERE guild=?').run(g);}
 }
-export function privateDestination(ch:TextChannel,role:string){
- const g=ch.guild,me=g.members.me,r=g.roles.cache.get(role);
- if(!me||!r||r.id===g.id||ch.permissionsFor(g.roles.everyone)?.has(P.ViewChannel)||!ch.permissionsFor(r)?.has(P.ViewChannel)||!ch.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.EmbedLinks]))return false;
- // Fail closed on other explicitly allowed audiences. Administrator access is inherent in Discord.
+export function destinationIssue(ch:TextChannel,roles:string|readonly string[]){
+ const g=ch.guild,me=g.members.me;
+ const allowed=new Set(typeof roles==='string'?roles.split(','):roles);
+ const everyone=ch.permissionOverwrites.cache.get(g.id);
+ if(!everyone?.deny.has(P.ViewChannel)||ch.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))return '@everyone precisa ter Ver canal negado';
+ if(!me||!ch.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.EmbedLinks]))return 'Nyvox precisa de Ver canal, Enviar mensagens e Inserir links';
+ if(allowed.has(g.id)||!allowed.size)return 'cargo de equipe inválido';
+ const selected=[...allowed].map(id=>g.roles.cache.get(id)).filter(r=>r!==undefined&&!r.managed);
+ if(!selected.length||!selected.some(r=>ch.permissionsFor(r)?.has(P.ViewChannel)))return 'nenhum cargo selecionado consegue ver o canal';
+ // Explicit role allow-list, plus native administrators and the bot's own managed integration role.
  for(const o of ch.permissionOverwrites.cache.values()){
-  if(!o.allow.has(P.ViewChannel)||o.id===role||o.id===me.id)continue;
-  if(g.roles.cache.get(o.id)?.permissions.has(P.Administrator)||o.id===g.ownerId)continue;
-  return false;
+  if(!o.allow.has(P.ViewChannel))continue;
+  if(o.type===OverwriteType.Member){
+   if(o.id===me.id||o.id===g.ownerId)continue;
+   return 'acesso individual não autorizado (ID '+o.id+')';
+  }
+  const role=g.roles.cache.get(o.id);
+  if(!role)return 'cargo de acesso não identificado (ID '+o.id+')';
+  if(role.id!==g.id&&(role.permissions.has(P.Administrator)||role.managed&&role.tags?.botId===me.id||allowed.has(role.id)&&!role.managed))continue;
+  return 'cargo adicional não selecionado: '+escapeMarkdown(role.name).slice(0,80);
  }
- return true;
+ return null;
 }
+export function privateDestination(ch:TextChannel,roles:string|readonly string[]){return destinationIssue(ch,roles)===null;}
 function publicSource(g:Guild,id:string|null|undefined){
  if(!id)return false;
  const c=g.channels.cache.get(id);
@@ -107,11 +124,14 @@ export class StaffLogs{
    if(!i.guild||!i.memberPermissions?.has(P.ManageGuild))throw new RuleError('Somente quem pode gerenciar o servidor pode configurar logs.');
    const g=i.guild,sub=i.options.getSubcommand();
    if(sub==='desativar'){this.store.disable(g.id);await i.reply({content:'Registros desativados.',flags:MessageFlags.Ephemeral});return true;}
-   if(sub==='status'){const rows=this.store.list(g.id);await i.reply({content:rows.map(x=>x.kind+': '+channel(x.channel)).join('\n')||'Nenhum canal configurado.',flags:MessageFlags.Ephemeral,allowedMentions:noMentions});return true;}
+   if(sub==='status'){const rows=this.store.list(g.id);await i.reply({content:rows.length?rows.map(x=>x.kind+': '+channel(x.channel)).join('\n')+'\nCargos autorizados: '+rows[0].role.split(',').map(id=>'<@&'+id+'>').join(', '):'Nenhum canal configurado.',flags:MessageFlags.Ephemeral,allowedMentions:noMentions});return true;}
    if(sub!=='configurar')throw new RuleError('Comando inválido.');
    await i.deferReply({flags:MessageFlags.Ephemeral});
    const role=i.options.getRole('equipe',true);
-   if(role.id===g.id)throw new RuleError('Selecione um cargo privado de equipe.');
+   const roles=[role,...Array.from({length:7},(_,n)=>i.options.getRole('equipe'+(n+2))).filter(r=>r!==null)];
+   await g.roles.fetch();
+   const ids=[...new Set(roles.map(r=>r.id))];
+   if(ids.some(id=>id===g.id||!g.roles.cache.has(id)||g.roles.cache.get(id)?.managed))throw new RuleError('Selecione apenas cargos de equipe, não @everyone nem cargos de integração.');
    await g.members.fetchMe({force:true});
    const all=await g.channels.fetch();
    const cats=all.filter(c=>c?.type===ChannelType.GuildCategory&&normalize(c.name)==='logs');
@@ -120,12 +140,13 @@ export class StaffLogs{
    const mapped:Partial<Record<LogType,string>>={},issues:string[]=[];
    for(const k of LOG_TYPES){
     const matches=[...all.values()].filter((c):c is TextChannel=>c?.type===ChannelType.GuildText&&c.parentId===category.id&&logType(c.name)===k);
-    if(matches.length!==1||!privateDestination(matches[0],role.id)){issues.push(k);continue;}
+    if(matches.length!==1){issues.push(k+': '+(matches.length?'duplicado':'ausente'));continue;}
+    const issue=destinationIssue(matches[0],ids);if(issue){issues.push(k+': '+issue);continue;}
     mapped[k]=matches[0].id;
    }
-   if(!Object.keys(mapped).length)throw new RuleError('Nenhum canal privado válido. Permita acesso ao cargo escolhido e ao Nyvox, não ao @everyone ou outros cargos comuns.');
-   this.store.configure(g.id,role.id,mapped);
-   await i.editReply({content:'✅ Logs configurados:\n'+Object.entries(mapped).map(([k,c])=>k+': '+channel(c)).join('\n')+(issues.length?'\nNão vinculados (ausentes, duplicados ou permissões incompatíveis): '+issues.join(', '):'')+'\nPara punições e auditoria, conceda Ver registro de auditoria ao Nyvox. AutoMod depende das regras nativas do Discord.',allowedMentions:noMentions});
+   if(!Object.keys(mapped).length)throw new RuleError('Nenhum canal válido:\n'+issues.join('\n').slice(0,1500)+'\nSelecione todos os cargos de equipe que têm acesso.');
+   this.store.configure(g.id,ids,mapped);
+   await i.editReply({content:'✅ Logs configurados:\n'+Object.entries(mapped).map(([k,c])=>k+': '+channel(c)).join('\n')+(issues.length?'\nNão vinculados (ausentes, duplicados ou permissões incompatíveis): '+issues.join('\n').slice(0,900):'')+'\nPara punições e auditoria, conceda Ver registro de auditoria ao Nyvox. AutoMod depende das regras nativas do Discord.',allowedMentions:noMentions});
   }catch(e){const msg=e instanceof RuleError?e.message:'Não foi possível configurar os logs.';if(i.deferred||i.replied)await i.editReply(msg).catch(()=>{});else await i.reply({content:msg,flags:MessageFlags.Ephemeral}).catch(()=>{});}
   return true;
  }
