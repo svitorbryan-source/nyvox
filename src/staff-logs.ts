@@ -37,7 +37,7 @@ export function destinationIssue(ch:TextChannel,roles:string|readonly string[]){
  if(!me||!ch.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.EmbedLinks]))return 'Nyvox precisa de Ver canal, Enviar mensagens e Inserir links';
  if(allowed.has(g.id)||!allowed.size)return 'cargo de equipe inválido';
  const selected=[...allowed].map(id=>g.roles.cache.get(id)).filter(r=>r!==undefined&&!r.managed);
- if(!selected.length||!selected.some(r=>ch.permissionsFor(r)?.has(P.ViewChannel)))return 'nenhum cargo selecionado consegue ver o canal';
+ if(!selected.length||!selected.some(r=>r&&ch.permissionsFor(r)?.has(P.ViewChannel)))return 'nenhum cargo selecionado consegue ver o canal';
  // Explicit role allow-list, plus native administrators and the bot's own managed integration role.
  for(const o of ch.permissionOverwrites.cache.values()){
   if(!o.allow.has(P.ViewChannel))continue;
