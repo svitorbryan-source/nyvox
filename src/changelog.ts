@@ -43,9 +43,9 @@ export function changelogPayload(allowBanner=true,now=Date.now(),role?:string,au
  const marker='Nyvox • Release '+VERSION;
  container.addTextDisplayComponents(panelText('> **Versão / Version:** '+VERSION+' • <t:'+Math.floor(now/1000)+':R>'))
  .addSeparatorComponents(panelSeparator())
- .addTextDisplayComponents(panelText('\x60\x60\x60diff\n'+RELEASE.pt.map(x=>'+ '+x).join('\n\n')+'\n\x60\x60\x60'))
+ .addTextDisplayComponents(panelText('\x60\x60\x60diff\n'+RELEASE.pt.map(x=>'+ '+x).join('\n')+'\n\x60\x60\x60'))
  .addTextDisplayComponents(panelText('English (United States)'))
- .addTextDisplayComponents(panelText('\x60\x60\x60diff\n'+RELEASE.en.map(x=>'+ '+x).join('\n\n')+'\n\x60\x60\x60'))
+ .addTextDisplayComponents(panelText('\x60\x60\x60diff\n'+RELEASE.en.map(x=>'+ '+x).join('\n')+'\n\x60\x60\x60'))
  .addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# '+marker+' • Publicado por / Posted by '+(author?'<@'+author.id+'>':'Nyvox')+' • <t:'+Math.floor(now/1000)+':f>'));
  return {components:role?[panelText('<@&'+role+'>'),container]:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as [],roles:role?[role]:[]}};
 }

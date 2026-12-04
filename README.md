@@ -1,8 +1,12 @@
-# Nyvox — V2.2.1
+# Nyvox — V2.2.2
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V2.2.2 — Changelogs objetivos
+
+Em cada versão, escreva em src/release.ts apenas mudanças reais e perceptíveis para os usuários (novidades, melhorias, correções e remoções). Até cinco linhas de 100 caracteres por idioma, uma mudança por linha e traduções correspondentes. Não inclua recursos que continuam iguais, arquivos preservados, commits, testes, CI ou detalhes de implantação. Notas técnicas pertencem ao PR/commit, não ao Discord. A validação impede notas vazias, duplicadas, longas ou com quebras de linha; a seleção semântica das mudanças é responsabilidade de quem prepara a versão. Banner, autoria e publicação automática continuam disponíveis. Não altera mensagens anteriores.
 
 ## V2.2.1 — Permissões de logs
 

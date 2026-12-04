@@ -1,15 +1,17 @@
 import {readFileSync} from 'node:fs';
 export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
-export const RELEASE={version:'2.2.1',pt:[
- 'Corrigida a validação de acesso aos canais de logs, com até oito cargos autorizados.',
- 'Reconhecimento do cargo gerenciado do Nyvox e diagnóstico individual de permissões.',
- 'Registros continuam privados; banners enviados ao GitHub preservados.'
+// Public release notes only: describe actual user-visible changes, not work performed.
+// Do not list unchanged features, preserved files, GitHub, CI, tests or deployment details.
+// One concise line per change, with matching translations.
+export const RELEASE={version:'2.2.2',pt:[
+ 'Changelogs mais curtos e objetivos.'
 ],en:[
- 'Fixed log channel access validation, supporting up to eight authorized roles.',
- 'Recognizes Nyvox’s managed role and reports individual permission issues.',
- 'Logs remain private; uploaded banners are preserved.'
+ 'Shorter, clearer changelogs.'
 ]} as const;
-export function releaseReady(){return RELEASE.version===VERSION;}
+export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
+ return notes.pt.length>0&&notes.pt.length<=5&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)));
+}
+export function releaseReady(){return RELEASE.version===VERSION&&validReleaseNotes(RELEASE);}
 export function versionCompare(a:string,b:string){
  const pa=a.split('.').map(Number),pb=b.split('.').map(Number);
  if(!/^\d+\.\d+\.\d+$/.test(a)||!/^\d+\.\d+\.\d+$/.test(b))return null;
