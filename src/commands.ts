@@ -8,7 +8,7 @@ import {logsDefinition} from './staff-logs.ts';
 import {VERSION} from './release.ts';
 import {v1Definitions,v1Names,runV1} from './v1.ts';
 import { extraDefinitions, extra } from './extra.ts';
-import { CATEGORIES, normalizeCategory } from './help.ts';
+import { PUBLIC_CATEGORIES, helpView } from './help.ts';
 import { TEAM, ownerFor, authorizeNotice, authorizeGiveaway } from './owners.ts';
 import { embed, giveawayButton, giveawayView, brandedPayload } from './views.ts';
 import { endTime, TIME_HELP } from './schedule.ts';
@@ -25,7 +25,7 @@ export const definitions = [
   ticketDefinition,
   changelogDefinition,
   logsDefinition,
-  command('ajuda','Conheça os comandos do bot').addStringOption(o=>o.setName('categoria').setDescription('Escolha uma categoria').addChoices(...CATEGORIES.map(c=>({name:c.title,value:c.id})))),
+  command('ajuda','Conheça os comandos do bot').addStringOption(o=>o.setName('categoria').setDescription('Escolha uma categoria').addChoices(...PUBLIC_CATEGORIES.map(c=>({name:c.title,value:c.id})))),
   command('sobre','Informações sobre o Nyvox'),
   command('donos','Conheça os donos do Nyvox'),
   command('recado','Publique um recado oficial da equipe').addStringOption(o=>o.setName('mensagem').setDescription('Texto do recado').setRequired(true).setMaxLength(1500)),
@@ -118,14 +118,8 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
   const send = (title:string, description:string) => i.reply(embed(title,description));
   switch(i.commandName) {
     case 'ajuda': {
-      const own=ownerFor(u);
-      const visible=CATEGORIES.filter(c=>c.id!=='equipe'||own);
-      if(i.category){
-        const c=visible.find(x=>x.id===normalizeCategory(i.category!));
-        if(!c)throw new RuleError('Categoria não encontrada. Use /ajuda para ver as opções.');
-        return i.reply(embed(c.title,'Use / para escolher os comandos.').addFields(c.items.map(([name,desc,example])=>({name:`/${name}`,value:`${desc}\nExemplo: \`${example.replace(/^\\./,'/')}\``}))));
-      }
-      return i.reply(embed('🧭 Central de comandos','Seu servidor, novas possibilidades.\nEscolha uma categoria para ver os comandos e exemplos.','geral').addFields(visible.map(c=>({name:`${c.title} · ${c.items.length} comandos`,value:`\`/ajuda ${c.id}\` — ${c.items.map(x=>x[0]).join(', ')}`}))).setFooter({text:'Nyvox • V1.0 • Comandos /'}));
+      const p=helpView(u,i.category);
+      return i.reply(p.embed,[p.row]);
     }
     case 'sobre': return i.reply(embed('Conheça o Nyvox','Economia, perfis, diversão e sorteios em um só lugar.','geral').addFields({name:'Versão',value:VERSION,inline:true},{name:'Comandos',value:String(definitions.length),inline:true},{name:'Equipe',value:'Hz · JK · K4'},{name:'Comece aqui',value:'`.ajuda` ou `/ajuda`'}));
     case 'donos': return i.reply(embed('👑 Equipe Nyvox','Conheça quem desenvolve e administra o projeto.','geral').addFields(TEAM.map(x=>({name:x.role,value:x.name,inline:true}))));

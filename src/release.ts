@@ -3,10 +3,10 @@ export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',im
 // Public release notes only: describe actual user-visible changes, not work performed.
 // Do not list unchanged features, preserved files, GitHub, CI, tests or deployment details.
 // One concise line per change, with matching translations.
-export const RELEASE={version:'2.2.2',pt:[
- 'Changelogs mais curtos e objetivos.'
+export const RELEASE={version:'2.2.3',pt:[
+ 'Novo menu de ajuda interativo, com apenas comandos disponíveis aos membros.'
 ],en:[
- 'Shorter, clearer changelogs.'
+ 'New interactive help menu with member-accessible commands only.'
 ]} as const;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
  return notes.pt.length>0&&notes.pt.length<=5&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)));

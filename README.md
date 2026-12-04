@@ -1,8 +1,12 @@
-# Nyvox — V2.2.2
+# Nyvox — V2.2.3
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V2.2.3 — Ajuda dos membros
+
+.ajuda e /ajuda mostram um catálogo público de 86 comandos, sem ações exclusivas de administradores, donos do bot e equipe de atendimento. Menu de seleção com retorno ao início, navegação exclusiva do solicitante e exemplos com o prefixo correto. /ticket avaliar aparece como comando de membro, sem painel ou fila. Os comandos internos e suas autorizações não foram alterados. Disponibilidade de ações ainda depende dos requisitos de cada comando e das permissões configuradas no Discord.
 
 ## V2.2.2 — Changelogs objetivos
 

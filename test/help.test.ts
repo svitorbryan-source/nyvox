@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {PUBLIC_CATEGORIES,helpView,publicHelpCategory,helpInteraction} from '../src/help.ts';
+import {definitions} from '../src/commands.ts';
+import {VERSION} from '../src/release.ts';
+import type {Interaction} from 'discord.js';
+const restricted=['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','economia','changelog','logs'];
+test('ajuda pública exclui comandos administrativos e categorias vazias',()=>{
+ const items=PUBLIC_CATEGORIES.flatMap(c=>c.items);
+ const names=items.map(x=>x[0]);
+ for(const n of restricted)assert(!names.includes(n),n);
+ assert.equal(names.length,86);
+ assert(!publicHelpCategory('equipe'));assert(!publicHelpCategory('servidor'));
+ for(const d of definitions){const j=d.toJSON();if(j.default_member_permissions)assert(!names.includes(j.name),j.name);}
+ assert.deepEqual(items.find(x=>x[0]==='ticket'),['ticket','Avalie seu atendimento após o encerramento.','/ticket avaliar nota:5']);
+ assert(!items.some(x=>/\/ticket (painel|ativos|status)/.test(x[2])));
+});
+test('menu navega pelas categorias públicas, exemplos respeitam prefixos e versão atual',()=>{
+ const p=helpView('123');const e=p.embed.toJSON();assert(e.footer?.text?.includes(VERSION));assert(e.footer?.text?.includes('86 comandos'));
+ const opts=p.row.toJSON().components[0];assert('options' in opts);assert.equal(opts.options.length,PUBLIC_CATEGORIES.length+1);assert(!opts.options.some(x=>x.value==='equipe'||x.value==='servidor'));
+ assert(helpView('123','economia').embed.toJSON().fields?.some(f=>f.name==='\x60.saldo\x60'));
+ assert(helpView('123','utilidades').embed.toJSON().fields?.some(f=>f.name==='\x60/avatar\x60'));
+ assert.throws(()=>helpView('123','equipe'));assert.throws(()=>helpView('123','servidor'));
+ for(const c of PUBLIC_CATEGORIES){const v=helpView('123',c.id).embed.toJSON();assert.equal(v.fields?.length,c.items.length);assert(v.fields!.length<=25);}
+});
+test('menu só pode ser navegado por quem o abriu e não revela categoria restrita',async()=>{
+ let updated=false,replied=false;
+ const mock={isStringSelectMenu:()=>true,customId:'nyvox:help:123',inGuild:()=>true,user:{id:'999'},values:['economia'],update:async()=>{updated=true;},reply:async()=>{replied=true;}};
+ assert(await helpInteraction(mock as unknown as Interaction));assert(replied);assert(!updated);
+ mock.user.id='123';mock.values=['equipe'];replied=false;
+ assert(await helpInteraction(mock as unknown as Interaction));assert(replied);assert(!updated);
+ mock.values=['economia'];replied=false;assert(await helpInteraction(mock as unknown as Interaction));assert(updated);assert(!replied);
+});

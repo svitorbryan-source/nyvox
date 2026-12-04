@@ -1,4 +1,9 @@
 import {V1_GROUPS} from './v1-catalog.ts';
+import {ActionRowBuilder,StringSelectMenuBuilder,MessageFlags} from 'discord.js';
+import type {Interaction} from 'discord.js';
+import {embed} from './views.ts';
+import {VERSION} from './release.ts';
+import {RuleError} from './economy.ts';
 export const CATEGORIES = [
   {id:'geral',title:'Geral',items:[
     ['ajuda','Conheça os comandos','.ajuda economia'],['ping','Verifique a conexão','.ping'],['sobre','Conheça o Nyvox','.sobre'],['donos','Conheça a equipe','.donos'],['termo','Consulte os termos oficiais do Discord','.termo']]},
@@ -23,3 +28,35 @@ export const CATEGORIES = [
     ['say','Envie texto normal como Nyvox','.say Olá!'],['recado','Publique um recado oficial','.recado Olá, comunidade!'],['encerrar','Encerre um sorteio','.encerrar'],['resortear','Escolha outro vencedor','.resortear'],['painel','Estatísticas e ações','.painel'],['historico','Histórico da equipe','.historico'],['oferta','Publique uma oferta oficial','.oferta LINK descrição']]},
 ] as const;
 export function normalizeCategory(value:string){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();}
+
+// Complete catalogue is retained for command registration tests and developer documentation.
+// Public help is intentionally the same for every member, including administrators.
+const restricted=new Set<string>(['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','economia','changelog','logs']);
+const categoryTitles:Record<string,string>={geral:'Geral',economia:'Economia',perfil:'Perfil e loja',diversao:'Diversão',sorteios:'Sorteios',banco:'Banco e progresso',jogos:'Jogos interativos',promocoes:'Promoções',cidade:'Cidade RP',arsenal:'Inventário RP',utilidades:'Utilidades',aventuras:'Aventuras',atendimento:'Atendimento'};
+const icons:Record<string,string>={geral:'📌',economia:'💰',perfil:'👤',diversao:'🎲',sorteios:'🎁',banco:'🏦',jogos:'🧩',promocoes:'🔔',cidade:'🏙️',arsenal:'🎒',utilidades:'🧰',aventuras:'🎮',atendimento:'🎫'};
+type HelpItem=readonly [string,string,string];
+export const PUBLIC_CATEGORIES=CATEGORIES.map(c=>({
+ id:c.id,title:categoryTitles[c.id]??c.title,
+ items:(c.items as readonly HelpItem[]).filter(([name])=>!restricted.has(name)).map(([name,description,example]):HelpItem=>name==='ticket'?['ticket','Avalie seu atendimento após o encerramento.','/ticket avaliar nota:5']:[name,description,example])
+})).filter(c=>c.items.length>0);
+export function publicHelpCategory(value:string){
+ return PUBLIC_CATEGORIES.find(c=>c.id===normalizeCategory(value));
+}
+export function helpView(userId:string,category?:string){
+ const c=category&&category!=='inicio'?publicHelpCategory(category):undefined;
+ if(category&&category!=='inicio'&&!c)throw new RuleError('Categoria não encontrada. Use .ajuda para ver as opções.');
+ const total=PUBLIC_CATEGORIES.reduce((n,g)=>n+g.items.length,0);
+ const e=c?embed(icons[c.id]+' ┃ '+c.title,'Escolha um comando abaixo. Use a sintaxe indicada.').addFields(c.items.map(([,desc,example])=>({name:'\x60'+example+'\x60',value:desc}))):embed('Central de ajuda — Nyvox','Explore os comandos disponíveis para membros.\nSelecione uma categoria no menu abaixo.').addFields(PUBLIC_CATEGORIES.map(g=>({name:icons[g.id]+' '+g.title,value:g.items.length+' comandos',inline:true})));
+ e.setFooter({text:'Nyvox • V'+VERSION+' • '+(c?c.items.length:total)+' comandos disponíveis'});
+ const select=new StringSelectMenuBuilder().setCustomId('nyvox:help:'+userId).setPlaceholder('Escolha uma categoria').addOptions({label:'Início',value:'inicio',emoji:'🏠',default:!c},...PUBLIC_CATEGORIES.map(g=>({label:g.title,value:g.id,description:g.items.length+' comandos',emoji:icons[g.id],default:c?.id===g.id})));
+ return {embed:e,row:new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)};
+}
+export async function helpInteraction(i:Interaction){
+ if(!i.isStringSelectMenu()||!i.customId.startsWith('nyvox:help:'))return false;
+ try{
+  if(!i.inGuild()||i.customId!=='nyvox:help:'+i.user.id){await i.reply({content:'Use .ajuda para abrir seu próprio menu.',flags:MessageFlags.Ephemeral});return true;}
+  const p=helpView(i.user.id,i.values[0]);
+  await i.update({embeds:[p.embed],components:[p.row],allowedMentions:{parse:[]}});
+ }catch(e){await i.reply({content:e instanceof RuleError?e.message:'Não foi possível abrir a categoria. Use .ajuda novamente.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
+ return true;
+}
