@@ -60,6 +60,7 @@ export async function publishBioxPromo(m:Message){
  promoAuthorized(m.author.id,m.member?.permissions.has(P.ManageGuild)??false,m.channel.name,m.guildId);
  const me=m.guild.members.me??await m.guild.members.fetchMe();
  if(!m.channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.AttachFiles]))throw new RuleError('Conceda ao Nyvox acesso, envio, leitura do histórico e anexar arquivos.');
+ if(!m.channel.permissionsFor(me)?.has(P.ManageMessages)||!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens neste canal para publicar sem mostrar o comando.');
  if(busy.has(m.channelId))throw new RuleError('Já existe uma publicação em andamento.');
  busy.add(m.channelId);
  try{
@@ -73,7 +74,9 @@ export async function publishBioxPromo(m:Message){
   const file=await originalBanner(url);
   await m.channel.send({...bioxPromoPayload(file),nonce:m.id,enforceNonce:true});
   // Never edit or delete the original message, which may belong to another application.
-  if(m.deletable)await m.delete().catch(()=>{});
+  try{await m.delete();}catch(e){console.error('Não foi possível apagar o comando .parceriabiox:',e instanceof Error?e.name:'Erro');
+   await m.author.send({content:'A parceria foi publicada, mas não consegui apagar seu comando. Apague apenas a mensagem .parceriabiox manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});
+  }
   return true;
  }finally{busy.delete(m.channelId);}
 }
