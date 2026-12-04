@@ -196,10 +196,12 @@ client.on(Events.MessageCreate,async m=>{
   // Ticket messages are exclusively for human support, not AI or XP/prefix commands.
   if(tickets.byChannel(m.guildId,m.channelId))return;
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
+  let cleanup=false;
   try {
     if(await publishBioxPromo(m))return;
     const parsed=parsePrefix(m.content);
     if(!parsed) return;
+    cleanup=true;
     const target=parsed.targetId?m.mentions.users.get(parsed.targetId):undefined;
     if(parsed.targetId && !target) throw new RuleError('Mencione um membro válido.');
     const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
@@ -208,30 +210,39 @@ client.on(Events.MessageCreate,async m=>{
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
       channelId:m.channelId,winners:parsed.winners,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,guildCount:client.guilds.cache.size,memberCount:m.guild.memberCount,
       minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
-      reply:(embed,components=[])=>m.reply({...brandedPayload(embed,attach),components,allowedMentions:{parse:[],repliedUser:false}}),
+      reply:async (embed,components=[])=>{
+        if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
+        return m.channel.send({...brandedPayload(embed,attach),components,allowedMentions:{parse:[]}});
+      },
       privateReply:async embed=>{try{await m.author.send({embeds:[embed],allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber a resposta do Nyvox.');}},
       setupNotifications:()=>notificationChannel(m.guild),
       say:async body=>{
         if(!m.deletable)throw new RuleError('Para usar .say, conceda Gerenciar mensagens neste canal. Ou use /say.');
         if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
         await m.channel.send({content:body,allowedMentions:{parse:[]},flags:MessageFlags.SuppressEmbeds});
-        try{await m.delete();}catch{await m.reply({content:'Mensagem publicada, mas não consegui apagar o comando original.',allowedMentions:{parse:[],repliedUser:false}}).catch(()=>{});}
+        cleanup=false;
+        try{await m.delete();}catch{await m.channel.send({content:'Mensagem publicada, mas não consegui apagar o comando original.',allowedMentions:{parse:[]}}).catch(()=>{});}
       },
       notice:async embed=>{
         if(!m.deletable)throw new RuleError('Para publicar sem mostrar seu comando, conceda ao Nyvox a permissão Gerenciar mensagens neste canal. Você também pode usar /recado.');
         if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
         await m.channel.send({...brandedPayload(embed,attach),allowedMentions:{parse:[]}});
+        cleanup=false;
         try{await m.delete();}catch{
-          await m.reply({content:'Recado publicado, mas não consegui apagar seu comando. Apague-o manualmente.',allowedMentions:{parse:[],repliedUser:false}}).catch(()=>{});
+          await m.channel.send({content:'Recado publicado, mas não consegui apagar seu comando. Apague-o manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});
         }
       },
     },db,giveaways);
     if(parsed.name!=='missoes')db.activity(m.guildId,m.author.id);
     if(parsed.name==='participar'&&parsed.code)void refreshGiveaway(m.guildId,parsed.code);
   } catch(e) {
+    cleanup=true; // Parser and special-command errors belong to recognized commands.
     if(!(e instanceof RuleError)) console.error('Falha no comando de prefixo:',e instanceof Error?e.name:'Erro');
-    try {await m.reply({embeds:[embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')],allowedMentions:{parse:[],repliedUser:false}});}
+    try {if(m.channel.isSendable())await m.channel.send({embeds:[embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')],allowedMentions:{parse:[]}});}
     catch {console.error('Não foi possível responder à mensagem.');}
+  } finally {
+    // Only delete recognized commands, after their response or error has been sent.
+    if(cleanup&&m.deletable)await m.delete().catch(()=>{});
   }
 });
 // Serialize display updates per giveaway and calculate the count from SQLite.
