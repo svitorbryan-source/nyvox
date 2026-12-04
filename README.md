@@ -1,10 +1,16 @@
-# Nyvox — V2.0.0
+# Nyvox — V2.1.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
 
-## V2.0.0 — Assistente multimodal
+## V2.1.0 — Atendimento humano e changelogs
+
+IA retirada dos tickets, comandos de IA excluídos, consentimentos antigos desativados na inicialização. Não há chamadas Groq em runtime; a variável antiga pode ser removida do host. Dados históricos SQLite permanecem, sem alteração de tickets ativos. Painel Components V2 com os banners originais Nyvox, thumbnail do servidor ou bot, seções Suporte, Pagamento / VIP e Denúncia. /ticket painel equipe:@Atendimento publica ou atualiza; migração automática de painéis antigos conhecidos quando o bot inicia. Requer Anexar arquivos para banner, Ver canal, Enviar mensagens e Ler histórico. Botões antigos de IA não funcionam; use Assumir e Encerrar. Canal de ticket excluído ao encerrar, como antes.
+
+Crie 📋・changelogs na Vexora (também reconhece chance-logs); se houver exatamente um canal compatível com permissões, Nyvox detecta automaticamente na inicialização e a cada dois minutos. /changelog configurar publica a versão atual se ainda não foi enviada e cadastra o canal por ID, com cargo opcional. /changelog status e desativar disponíveis; Gerenciar servidor obrigatório. Não menciona @everyone. Notas bilíngues e versão vêm de src/release.ts, que precisa ser atualizado com package.json a cada release. Registro SQLite por servidor/versão e verificação de mensagens recentes previnem duplicatas em reinícios; não anuncia downgrade. Não publica versões sem notas correspondentes. Mantém apenas 99 comandos slash globais. Verifique o funcionamento real no Discord após reimplantar.
+
+## V2.0.0 — Assistente multimodal (histórico; removido na V2.1)
 
 Mantém o nome Nyvox e os comandos de atendimento. Memória em RAM de até 24 mensagens (12 pares), duas horas de inatividade, orçamento de contexto de 6500 caracteres; descartada ao assumir/encerrar, sem arquivos ou histórico de buscas. Fila limitada de mensagens, 3 simultâneas globais, cotas existentes. GPT-OSS 20B principal, 120B fallback em falhas transitórias, Qwen 3.8 27B para imagem, sem segunda chave. Pesquisa Groq sob demanda. Nenhum modelo pode executar ações ou código no host. /ticket anexos ativar:true permite, exclusivamente pelo solicitante, um PNG/JPG/WebP até 3 MB ou TXT/MD/CSV/JSON e código UTF-8 até 16 KB (até 10 mil caracteres enviados). Não suporta PDF/DOCX/ZIP/áudio/vídeo. Arquivos não persistem; imagens não têm anonimização garantida, recorte antes de enviar. Revogar desativa e cancela chamadas locais. /ticket conhecimento acao:editar texto:... (Gerenciar servidor) define base pública de até 2400 caracteres, isolada por guild; ver e limpar também disponíveis. /ticket diagnostico consulta apenas configuração e endpoints públicos fixos BioX/Discord, não confirma a saúde completa. Sinais heurísticos de phishing não são análise de reputação. Reconhece fundador/equipe com IDs e permissões sem conceder novos acessos. Atualize o painel e política de privacidade. Groq pode cobrar conforme plano; modelos e pesquisa sujeitos à disponibilidade e cotas. Testes simulados, validar no Discord.
 
