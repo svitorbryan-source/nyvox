@@ -1,8 +1,12 @@
-# Nyvox — V2.2.3
+# Nyvox — V2.3.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V2.3.0 — Central de criação
+
+/criarservidor ou .criarservidor publica painel para quem pode gerenciar o servidor. 11 modelos, com seleção independente de categorias, canais de texto, voz e cargos. Personalizar abre formulário para uma categoria vazia, até 20 canais de texto ou voz por operação, ou até 12 cargos com cores Nome | #hex. Destino deve pertencer ao solicitante e ter o Nyvox instalado; prévia e confirmação obrigatórias. Cargos são decorativos sem permissões; não configura acesso privado, tickets ou AutoMod automaticamente. Não remove itens existentes, ignora duplicados e categorias com permissões personalizadas. Falhas parciais são informadas.
 
 ## V2.2.3 — Ajuda dos membros
 

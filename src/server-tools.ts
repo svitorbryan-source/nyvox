@@ -13,12 +13,22 @@ export const MODELS={
  mercado:{name:'Mercado e loja',emoji:'🛍️',description:'Catálogo, planos e avaliações',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・anúncios']),g('🛍️ MERCADO',['🛒・produtos','💎・planos','📋・pedidos','⭐・avaliações']),g('💬 COMUNIDADE',['💬・chat','🎁・sorteios','🤖・comandos'],['🔊・Geral'])],roles:[r('🛍️ Cliente',0x9b72f2),r('💎 VIP',0x52c7df)]}},
  gaming:{name:'Gaming',emoji:'🎮',description:'Times, partidas e clipes',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・anúncios']),g('🎮 GAMING',['💬・chat','🎯・procurar-time','📸・clipes','🏆・campeonatos'],['🎮・Squad 1','🎮・Squad 2']),g('☕ SOCIAL',['🤖・comandos'],['🔊・Geral'])],roles:[r('🎮 Gamer',0x57f287),r('🏆 Competidor',0xfee75c)]}},
  dev:{name:'Programação',emoji:'💻',description:'Projetos, estudos e colaboração',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・anúncios']),g('💻 DESENVOLVIMENTO',['💬・chat','🛠️・projetos','❓・dúvidas','📚・recursos'],['💻・Coworking']),g('☕ SOCIAL',['🤖・comandos'],['🔊・Geral'])],roles:[r('💻 Developer',0x5865f2),r('📚 Estudante',0x9b72f2)]}},
- rp:{name:'Roleplay',emoji:'🎭',description:'Personagens, histórias e cenas',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・anúncios']),g('🎭 ROLEPLAY',['📝・personagens','📖・história','🎬・cenas'],['🎭・Cena 1','🎭・Cena 2']),g('💬 SOCIAL',['💬・chat','🤖・comandos'],['🔊・Geral'])],roles:[r('🎭 Personagem',0x9b72f2),r('📖 Narrador',0xfee75c)]}}
+ rp:{name:'Roleplay',emoji:'🎭',description:'Personagens, histórias e cenas',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・anúncios']),g('🎭 ROLEPLAY',['📝・personagens','📖・história','🎬・cenas'],['🎭・Cena 1','🎭・Cena 2']),g('💬 SOCIAL',['💬・chat','🤖・comandos'],['🔊・Geral'])],roles:[r('🎭 Personagem',0x9b72f2),r('📖 Narrador',0xfee75c)]}},
+ criadores:{name:'Criadores de conteúdo',emoji:'🎥',description:'Lives, vídeos, novidades e fãs',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・anúncios','👋・boas-vindas']),g('🎥 CONTEÚDO',['🔴・lives','🎬・vídeos','📸・clipes','💡・ideias']),g('💬 COMUNIDADE',['💬・chat','🎨・artes','🎁・sorteios','🤖・comandos'],['🔊・Geral','🎙️・Bate-papo','🎵・Música']),g('🤝 APOIO',['💜・apoiadores','❓・ajuda'])],roles:[r('Criador',0xeb459e),r('Editor',0x5865f2),r('Apoiador',0xf0b232),r('Inscrito',0x57f287)]}},
+ estudos:{name:'Estudos',emoji:'📚',description:'Turmas, materiais e salas de estudo',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・avisos','📅・agenda']),g('📚 ESTUDOS',['📖・materiais','❓・dúvidas','📝・atividades','🎯・metas'],['📚・Estudo 1','📚・Estudo 2','🔇・Concentração']),g('💬 INTERVALO',['💬・chat','🤖・comandos'],['🔊・Geral'])],roles:[r('Estudante',0x5865f2),r('Tutor',0x57f287),r('Monitor',0xfee75c)]}},
+ suporte:{name:'Suporte e atendimento',emoji:'🎫',description:'Ajuda, dúvidas frequentes e feedback',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・avisos','📚・central-de-ajuda']),g('🎫 ATENDIMENTO',['❓・dúvidas','🎫・abrir-ticket','💡・sugestões','⭐・avaliações']),g('💬 COMUNIDADE',['💬・chat','🤖・comandos'],['🔊・Geral'])],roles:[r('Membro',0x9b72f2),r('Suporte',0x57f287),r('Cliente',0x52c7df)]}},
+ esports:{name:'Equipe competitiva',emoji:'🏆',description:'Treinos, campeonatos e escalações',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・anúncios','📅・calendário']),g('🏆 COMPETIÇÕES',['📋・escalações','🎯・treinos','🏆・resultados','📹・replays'],['🎮・Equipe A','🎮・Equipe B','🎙️・Reunião']),g('💬 SOCIAL',['💬・chat','🤖・comandos'],['🔊・Geral'])],roles:[r('Jogador',0x57f287),r('Capitão',0xfee75c),r('Coach',0x5865f2),r('Reserva',0x99aab5)]}},
+ arte:{name:'Arte e design',emoji:'🎨',description:'Portfólios, projetos e colaboração',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・anúncios']),g('🎨 CRIAÇÃO',['🖼️・portfólios','✏️・desenhos','💻・design','💡・feedback','📚・referências'],['🎨・Estúdio','💻・Coworking']),g('💬 COMUNIDADE',['💬・chat','🤖・comandos'],['🔊・Geral'])],roles:[r('Artista',0xeb459e),r('Designer',0x5865f2),r('Criador',0x9b72f2)]}},
+ completo:{name:'Comunidade completa',emoji:'🌐',description:'Comunidade, eventos, mercado e atendimento',structure:{groups:[g('📌 INFORMAÇÕES',['📜・regras','📢・anúncios','👋・boas-vindas','📋・changelogs']),g('💬 COMUNIDADE',['💬・chat','🎨・artes','💡・sugestões','🤖・comandos'],['🔊・Geral','🎵・Música','🎮・Jogos']),g('🛍️ MERCADO',['🛒・produtos','💎・planos','🤝・parcerias']),g('🎫 ATENDIMENTO',['❓・ajuda','🎫・abrir-ticket','⭐・avaliações']),g('🎉 EVENTOS',['🎁・sorteios','📅・eventos'])],roles:[r('Membro',0x9b72f2),r('VIP',0xf0b232),r('Cliente',0x52c7df),r('Equipe',0x57f287),r('Parceiro',0x5865f2)]}}
+
 } satisfies Record<string,{name:string;emoji:string;description:string;structure:Structure}>;
 export function serverPanel(_mode:Mode){
- return {embed:embed('🏗️ ┃ Criar Servidor','\`\`\`\n[+] O que faz:\n\`\`\`\n> Monta categorias, canais e cargos decorativos no seu servidor.\n\n\`\`\`\n[+] Como funciona:\n\`\`\`\n**1.** Crie um servidor no Discord e adicione o Nyvox.\n**2.** Clique em Criar Servidor.\n**3.** Escolha o modelo e o destino.\n**4.** Confira a prévia e confirme.\n\n\`\`\`\n[+] Modelos:\n\`\`\`\n💬 Comunidade · 🛍️ Mercado · 🎮 Gaming · 💻 Programação · 🎭 RP\n\n\`\`\`\n[+] Servidor de destino:\n\`\`\`\n> Precisa ser seu, com o Nyvox instalado. Nenhum canal existente será apagado.').setFooter({text:'Nyvox • Server Tools'}),row:new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:server:open:build').setLabel('Criar Servidor').setEmoji('🏗️').setStyle(ButtonStyle.Secondary),new ButtonBuilder().setLabel('Adicionar Nyvox').setStyle(ButtonStyle.Link).setURL('https://discord.com/oauth2/authorize?client_id=1577423127619829912&scope=bot%20applications.commands&permissions=268487696'))};
+ const e=embed('🏗️ ┃ Central de criação','Monte seu servidor do seu jeito.\nEscolha um modelo completo ou crie apenas os itens que precisa.')
+ .addFields({name:'📁 Estrutura',value:'Categorias e canais de texto.',inline:true},{name:'🔊 Voz',value:'Salas de conversa, jogos e música.',inline:true},{name:'🎨 Cargos',value:'Nomes e cores personalizados, sem privilégios.',inline:true},{name:'📦 Modelos disponíveis',value:Object.values(MODELS).map(m=>m.emoji+' '+m.name).join(' · ')},{name:'Como funciona',value:'1. Escolha o tipo de criação.\n2. Personalize a estrutura.\n3. Selecione um servidor seu com o Nyvox instalado.\n4. Confira a prévia e confirme.'}).setFooter({text:'Nyvox • Server Tools'});
+ return {embed:e,row:new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:server:open:build').setLabel('Criar estrutura').setEmoji('🏗️').setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId('nyvox:server:open:custom').setLabel('Personalizar').setEmoji('🎨').setStyle(ButtonStyle.Secondary),new ButtonBuilder().setLabel('Adicionar Nyvox').setStyle(ButtonStyle.Link).setURL('https://discord.com/oauth2/authorize?client_id=1577423127619829912&scope=bot%20applications.commands&permissions=268487696'))};
 }
 const LIMIT_GROUPS=5,LIMIT_CHANNELS=20,LIMIT_ROLES=5,TTL=600000;
+const MAX_GROUPS=8,MAX_CHANNELS=40,MAX_ROLES=12;
 const safeName=(s:string)=>s.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,80);
 export function sourceStructure(channels:readonly {id:string;parentId:string|null;name:string;type:number;public:boolean;position:number}[]):Structure{
  const ordered=[...channels].sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id));
@@ -43,7 +53,7 @@ export function describe(s:Structure){
  if(s.roles.length)lines.push('**Cargos decorativos**\n'+s.roles.map(r=>escapeMarkdown(r.name)).join(' · '));
  return lines.join('\n\n')||'Nenhum canal público compatível.';
 }
-type Session={id:string;actor:string;origin:string;channel:string;mode:Mode;step:'model'|'source'|'destination'|'confirm';source?:string;dest?:string;structure?:Structure;expires:number};
+type Session={id:string;actor:string;origin:string;channel:string;mode:Mode;step:'model'|'custom'|'customize'|'source'|'destination'|'confirm';source?:string;dest?:string;structure?:Structure;expires:number};
 const sessions=new Map<string,Session>(),busy=new Set<string>(),recent=new Map<string,number>();
 export function assertSession(s:Session|undefined,actor:string,origin:string,channel:string,now=Date.now()):asserts s is Session{
  if(!s||s.expires<=now||s.actor!==actor||s.origin!==origin||s.channel!==channel)throw new RuleError('Sessão expirada ou não pertence a você. Abra o painel novamente.');
@@ -54,6 +64,48 @@ function startSession(actor:string,origin:string,channel:string,mode:Mode):Sessi
  const s:Session={id:randomBytes(12).toString('hex'),actor,origin,channel,mode,step:'model',expires:Date.now()+TTL};sessions.set(s.id,s);return s;
 }
 const select=(s:Session,placeholder:string,options:{label:string;value:string;description?:string;emoji?:string}[])=>new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:server:select:'+s.id).setPlaceholder(placeholder).addOptions(options));
+export type CustomKind='text'|'voice'|'roles'|'category';
+export function customStructure(kind:CustomKind,category:string,raw:string):Structure{
+ const clean=(v:string)=>{const n=v.trim();if(!n||n.length>80||/[\u0000-\u001f\u007f]/.test(n))throw new RuleError('Use nomes de 1 a 80 caracteres, sem caracteres de controle.');return n;};
+ if(kind==='category')return {groups:[g(clean(category),[])],roles:[]};
+ const lines=raw.split('\n').map(x=>x.trim()).filter(Boolean);
+ if(!lines.length||lines.length>(kind==='roles'?MAX_ROLES:20))throw new RuleError('Informe de 1 a '+(kind==='roles'?MAX_ROLES:20)+' itens, um por linha.');
+ if(kind==='roles'){
+  const roles=lines.map(line=>{const [name,hex,...extra]=line.split('|').map(x=>x.trim());if(extra.length||hex&&!/^#?[0-9a-f]{6}$/i.test(hex))throw new RuleError('Use Nome ou Nome | #8b5cf6.');return r(clean(name),hex?parseInt(hex.replace('#',''),16):0x8b5cf6);});
+  if(new Set(roles.map(x=>x.name.toLowerCase())).size!==roles.length)throw new RuleError('Não repita nomes de cargos.');
+  return {groups:[],roles};
+ }
+ const names=lines.map(line=>{const n=clean(line);return kind==='text'?n.toLowerCase().replace(/\s+/g,'-'):n;});
+ if(new Set(names.map(n=>n.toLowerCase())).size!==names.length)throw new RuleError('Não repita nomes de canais.');
+ return {groups:[g(clean(category),kind==='text'?names:[],kind==='voice'?names:[])],roles:[]};
+}
+export function structureCounts(s:Structure){return {categories:s.groups.length,text:s.groups.reduce((n,g)=>n+g.channels.filter(c=>c.kind==='text').length,0),voice:s.groups.reduce((n,g)=>n+g.channels.filter(c=>c.kind==='voice').length,0),roles:s.roles.length};}
+export function validateStructure(s:Structure){
+ const c=structureCounts(s);
+ if(c.categories>MAX_GROUPS||c.text+c.voice>MAX_CHANNELS||c.roles>MAX_ROLES||!c.categories&&!c.roles)throw new RuleError('Estrutura vazia ou acima dos limites de criação.');
+ if(new Set(s.groups.map(g=>g.name.toLowerCase())).size!==s.groups.length||new Set(s.roles.map(r=>r.name.toLowerCase())).size!==s.roles.length)throw new RuleError('Nomes duplicados na estrutura.');
+ for(const g of s.groups){if(!g.name||g.name.length>80||g.channels.length>50||new Set(g.channels.map(c=>c.kind+':'+c.name.toLowerCase())).size!==g.channels.length)throw new RuleError('Categoria inválida ou canais repetidos.');}
+ return c;
+}
+export function filterStructure(s:Structure,selected:readonly string[]):Structure{
+ if(!selected.length||selected.some(v=>!['text','voice','roles','category'].includes(v)))throw new RuleError('Selecione os itens que deseja criar.');
+ const groups=s.groups.map(g=>({name:g.name,channels:g.channels.filter(c=>selected.includes(c.kind))})).filter(g=>selected.includes('category')||g.channels.length>0);
+ const out={groups,roles:selected.includes('roles')?s.roles:[]};validateStructure(out);return out;
+}
+function customization(s:Session){
+ const c=structureCounts(s.structure!);
+ const options=[{label:'Categorias',value:'category',emoji:'📁',description:c.categories+' categorias',default:true},{label:'Canais de texto',value:'text',emoji:'💬',description:c.text+' canais',default:true},{label:'Canais de voz',value:'voice',emoji:'🔊',description:c.voice+' salas',default:true},{label:'Cargos',value:'roles',emoji:'🎨',description:c.roles+' cargos',default:true}];
+ return {embeds:[embed('🎨 Personalize o modelo','Selecione os tipos de itens que deseja criar. Categorias necessárias para os canais são incluídas automaticamente.')],components:[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:server:parts:'+s.id).setPlaceholder('Tipos de itens').setMinValues(1).setMaxValues(4).addOptions(options)),cancel(s)]};
+}
+function customMenu(s:Session){
+ return {embeds:[embed('🎨 Criação personalizada','Crie categorias, canais de texto, salas de voz ou cargos com seus próprios nomes.')],components:[select(s,'O que deseja criar?',[{label:'Categoria vazia',value:'category',emoji:'📁'},{label:'Canais de texto',value:'text',emoji:'💬'},{label:'Canais de voz',value:'voice',emoji:'🔊'},{label:'Cargos coloridos',value:'roles',emoji:'🎨'}]),cancel(s)]};
+}
+function customModal(s:Session,kind:CustomKind){
+ const m=new ModalBuilder().setCustomId('nyvox:server:custom-'+kind+':'+s.id).setTitle('Personalizar estrutura');
+ if(kind!=='roles')m.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('category').setLabel('Nome da categoria').setStyle(TextInputStyle.Short).setMaxLength(80).setRequired(true)));
+ if(kind!=='category')m.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('items').setLabel(kind==='roles'?'Cargos (um por linha, até 12)':'Canais (um por linha, até 20)').setPlaceholder(kind==='roles'?'VIP | #ffd700\nMembro | #8b5cf6':kind==='voice'?'Geral\nMúsica\nJogos':'chat-geral\nanúncios\nsugestões').setStyle(TextInputStyle.Paragraph).setMaxLength(1800).setRequired(true)));
+ return m;
+}
 function cancel(s:Session){return new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:server:cancel:'+s.id).setLabel('Cancelar').setStyle(ButtonStyle.Secondary));}
 function chooseGuild(client:Client,s:Session,source:boolean){
  const guilds=client.guilds.cache.filter(x=>x.available&&x.ownerId===s.actor&&(!source?x.id!==s.source:true)).sort((a,b)=>a.name.localeCompare(b.name)).first(25);
@@ -68,10 +120,11 @@ async function owned(client:Client,id:string,actor:string){
 }
 function confirmation(s:Session,dest:Guild){
  const st=s.structure!;
+ const c=validateStructure(st);
  const preview=describe(st);
- if(preview.length>3500)throw new RuleError('A estrutura excede o tamanho da prévia. Escolha uma referência mais compacta.');
+ if(preview.length>3800)throw new RuleError('A estrutura excede o tamanho da prévia. Escolha uma referência mais compacta.');
  const row=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:server:apply:'+s.id).setLabel('Confirmar criação').setStyle(ButtonStyle.Success).setEmoji('✅'),new ButtonBuilder().setCustomId('nyvox:server:cancel:'+s.id).setLabel('Cancelar').setStyle(ButtonStyle.Secondary));
- return {embeds:[embed('📋 Prévia da estrutura','**Destino:** '+escapeMarkdown(dest.name)+'\n\n'+preview).addFields({name:'Atenção',value:'Somente itens novos serão criados. Cargos novos são decorativos, sem privilégios. Canais seguem as permissões do destino; nomes de referência podem ser reduzidos a 80 caracteres. Categorias com permissões personalizadas não serão reutilizadas.'}).setColor(0x8b5cf6)],components:[row]};
+ return {embeds:[embed('📋 Prévia da estrutura','**Destino:** '+escapeMarkdown(dest.name)+'\n'+c.categories+' categorias · '+c.text+' texto · '+c.voice+' voz · '+c.roles+' cargos\n\n'+preview).addFields({name:'Atenção',value:'Somente itens novos serão criados. Cargos novos são decorativos, sem privilégios. Canais seguem as permissões do destino; nomes de referência podem ser reduzidos a 80 caracteres. Categorias com permissões personalizadas não serão reutilizadas.'}).setColor(0x8b5cf6)],components:[row]};
 }
 async function applyStructure(guild:Guild,s:Structure,actor:string){
  if(busy.has(guild.id)||busy.size>=3||(recent.get(guild.id)??0)>Date.now())throw new RuleError('Há outra operação em andamento ou recente. Aguarde um minuto.');
@@ -80,7 +133,8 @@ async function applyStructure(guild:Guild,s:Structure,actor:string){
  try{
   if(guild.ownerId!==actor)throw new RuleError('Proprietário do servidor mudou.');
   const bot=await guild.members.fetchMe({force:true});
-  if(!bot.permissions.has(PermissionFlagsBits.ManageChannels))throw new RuleError('Conceda ao Nyvox Gerenciar canais no servidor de destino.');
+  validateStructure(s);
+  if(s.groups.length&&!bot.permissions.has(PermissionFlagsBits.ManageChannels))throw new RuleError('Conceda ao Nyvox Gerenciar canais no servidor de destino.');
   if(s.roles.length&&!bot.permissions.has(PermissionFlagsBits.ManageRoles))throw new RuleError('Conceda ao Nyvox Gerenciar cargos para criar os cargos decorativos.');
   const channels=await guild.channels.fetch(),roles=await guild.roles.fetch();
   if(channels.size+s.groups.length+s.groups.reduce((n,g)=>n+g.channels.length,0)>500||roles.size+s.roles.length>250)throw new RuleError('O servidor está próximo do limite de canais ou cargos.');
@@ -112,9 +166,10 @@ export async function serverInteraction(i:ButtonInteraction|StringSelectMenuInte
   if(!i.guildId||!i.channelId)throw new RuleError('Use o painel dentro de um servidor.');
   const [ns,area,action,value,...rest]=i.customId.split(':');
   if(ns!=='nyvox'||area!=='server'||rest.length)throw new RuleError('Painel inválido.');
-  if(i.isButton()&&action==='open'&&value==='build'){
+  if(i.isButton()&&action==='open'&&(value==='build'||value==='custom')){
    await i.deferReply({flags:MessageFlags.Ephemeral});
-   const s=startSession(i.user.id,i.guildId,i.channelId,value);
+   const s=startSession(i.user.id,i.guildId,i.channelId,'build');
+   if(value==='custom'){s.step='custom';await i.editReply(customMenu(s));return true;}
    await i.editReply({embeds:[embed('🏗️ Escolha um modelo','Selecione o estilo que combina com seu servidor.').setColor(0x8b5cf6)],components:[select(s,'Escolha um modelo',Object.entries(MODELS).map(([value,m])=>({value,label:m.name,description:m.description,emoji:m.emoji}))),cancel(s)]});
 
    return true;
@@ -122,16 +177,33 @@ export async function serverInteraction(i:ButtonInteraction|StringSelectMenuInte
   if(action==='open'&&value==='inspire')throw new RuleError('O Inspira Server foi descontinuado. Use /criarservidor.');
   const s=sessions.get(value);assertSession(s,i.user.id,i.guildId,i.channelId);
   if(i.isButton()&&action==='cancel'){sessions.delete(s.id);await i.update({embeds:[embed('Operação cancelada','Nenhuma alteração realizada.')],components:[]});return true;}
+  if(i.isModalSubmit()&&action.startsWith('custom-')&&s.step==='custom'){
+   const kind=action.slice(7) as CustomKind;
+   if(!['text','voice','roles','category'].includes(kind))throw new RuleError('Tipo de criação inválido.');
+   const category=kind==='roles'?'':i.fields.getTextInputValue('category');
+   const raw=kind==='category'?'':i.fields.getTextInputValue('items');
+   const st=customStructure(kind,category,raw);validateStructure(st);
+   await i.deferUpdate();
+   if(sessions.get(s.id)!==s||s.step!=='custom')throw new RuleError('Sessão alterada.');
+   s.structure=st;s.step='destination';
+   await i.editReply(chooseGuild(i.client,s,false));return true;
+  }
+  if(i.isStringSelectMenu()&&action==='parts'&&s.step==='customize'){
+   const st=filterStructure(s.structure!,i.values);
+   await i.deferUpdate();if(sessions.get(s.id)!==s||s.step!=='customize')throw new RuleError('Sessão alterada.');
+   s.structure=st;s.step='destination';await i.editReply(chooseGuild(i.client,s,false));return true;
+  }
   if(i.isStringSelectMenu()&&action==='select'){
    const selected=i.values[0];
    const step=s.step;
-   if(step==='confirm')throw new RuleError('Use o botão de confirmação.');
+   if(step==='custom'){if(!['category','text','voice','roles'].includes(selected))throw new RuleError('Tipo inválido.');await i.showModal(customModal(s,selected as CustomKind));return true;}
+   if(step==='confirm'||step==='customize'||step==='source')throw new RuleError('Use os controles da etapa atual.');
    await i.deferUpdate();
    if(sessions.get(s.id)!==s||s.step!==step)throw new RuleError('Esta etapa já foi concluída.');
    if(step==='model'){
     if(!Object.hasOwn(MODELS,selected))throw new RuleError('Modelo inválido.');
-    s.structure=MODELS[selected as keyof typeof MODELS].structure;s.step='destination';
-    await i.editReply(await chooseGuild(i.client,s,false));
+    s.structure=MODELS[selected as keyof typeof MODELS].structure;s.step='customize';
+    await i.editReply(customization(s));
 
    }else{
     if(selected===s.source)throw new RuleError('Escolha outro servidor de destino.');
