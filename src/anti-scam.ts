@@ -1,12 +1,16 @@
 import {DatabaseSync} from 'node:sqlite';
-import {ChannelType,PermissionFlagsBits as P} from 'discord.js';
+import {ChannelType,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
 import type {Message,GuildMember} from 'discord.js';
 import {RuleError} from './economy.ts';
 import {ownerFor} from './owners.ts';
 
 const snowflake=/^\d{17,20}$/;
 const noMentions={parse:[] as [],repliedUser:false};
-export const ANTI_SCAM_WARNING='**Canal anti-scam — não envie mensagens.**\nQualquer mensagem de um membro comum neste canal resulta em expulsão automática do servidor (kick). Este canal não é destinado a conversas ou denúncias.';
+const LEGACY_WARNING='**Canal anti-scam — não envie mensagens.**\nQualquer mensagem de um membro comum neste canal resulta em expulsão automática do servidor (kick). Este canal não é destinado a conversas ou denúncias.';
+export const ANTI_SCAM_WARNING='# 🛡️ SISTEMA ANTI-SCAM\n**⚠️ ATENÇÃO — NÃO ENVIE MENSAGENS NESTE CANAL.**\n\nEste canal é reservado ao sistema de proteção da comunidade contra mensagens automatizadas e tentativas de golpe.\n\n## Como funciona?\n• Qualquer mensagem, link, imagem ou arquivo enviado por um membro comum resulta em **expulsão automática (kick)**.\n• A regra vale mesmo para mensagens de teste ou enviadas por engano.\n• Bots, donos e moderadores autorizados são isentos.\n\n## Precisa de ajuda?\nUse os canais apropriados de suporte ou entre em contato com a equipe. Não utilize este canal para denúncias ou conversas.\n\n-# Nyvox • Proteção automática do servidor';
+export function kickNotice(id:string,username:string){
+ return '## 🛡️ Expulsão automática\n<@'+id+'> ('+escapeMarkdown(username).slice(0,100)+') foi expulso do servidor.\n**Motivo:** envio de mensagem no canal anti-scam.\n**Ação:** Kick realizado com sucesso.\n-# Nyvox • Sistema anti-scam';
+}
 export class AntiScamStore{
  private db:DatabaseSync;
  constructor(path:string){
@@ -56,7 +60,13 @@ export async function antiScamCommand(m:Message<true>,store:AntiScamStore){
    if(!me.permissions.has(P.KickMembers))throw new RuleError('Conceda ao Nyvox a permissão Expulsar membros.');
    if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('O Nyvox precisa ver o canal, ler histórico e enviar mensagens.');
    const previous=store.get(guild.id);
-   if(previous===channel.id){await m.reply({content:'Anti-scam já está ativo em <#'+channel.id+'>.',allowedMentions:noMentions});return true;}
+   if(previous===channel.id){
+    const recent=await channel.messages.fetch({limit:50}).catch(()=>null);
+    const warning=recent?.find(msg=>msg.author.id===me.id&&(msg.content===LEGACY_WARNING||msg.content===ANTI_SCAM_WARNING));
+    if(warning)await warning.edit({content:ANTI_SCAM_WARNING,allowedMentions:noMentions});
+    else await channel.send({content:ANTI_SCAM_WARNING,allowedMentions:noMentions});
+    await m.reply({content:'Aviso anti-scam atualizado em <#'+channel.id+'>. A proteção continua ativa.',allowedMentions:noMentions});return true;
+   }
    await channel.send({content:ANTI_SCAM_WARNING,allowedMentions:noMentions});
    store.set(guild.id,channel.id);
    if(previous){const old=await guild.channels.fetch(previous).catch(()=>null);if(old?.type===ChannelType.GuildText)await old.send({content:'**Anti-scam desativado neste canal.** A proteção foi movida.',allowedMentions:noMentions}).catch(()=>{});}
@@ -77,6 +87,7 @@ export async function antiScamMessage(m:Message<true>,store:AntiScamStore){
   if(!member.kickable){console.warn('Nyvox anti-scam: membro não expulsável; confira a hierarquia de cargos.');return true;}
   await member.kick('Nyvox anti-scam: mensagem em canal de proteção com aviso de expulsão.');
   if(m.deletable)await m.delete().catch(()=>{});
+  if(m.channel.isSendable())await m.channel.send({content:kickNotice(m.author.id,m.author.username),allowedMentions:noMentions}).catch(()=>{console.warn('Nyvox anti-scam: kick realizado, mas não foi possível publicar o registro.');});
  }catch{console.warn('Nyvox anti-scam: falha ao expulsar membro.');}
  finally{pending.delete(key);}
  return true;
