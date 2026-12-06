@@ -2,6 +2,7 @@ import {MessageFlags,PermissionFlagsBits as P} from 'discord.js';
 import type {Message} from 'discord.js';
 import {authorizeSay} from './owners.ts';
 import {RuleError} from './economy.ts';
+import {removeInvocation} from './command-cleanup.ts';
 
 const pattern=/^\.\s*say(?:\s|$)/i;
 export async function publishSay(m:Message,record:(id:string,guild:string,user:string)=>void){
@@ -17,7 +18,7 @@ export async function publishSay(m:Message,record:(id:string,guild:string,user:s
   if(!permissions?.has([P.ViewChannel,ch.isThread()?P.SendMessagesInThreads:P.SendMessages]))throw new RuleError('Conceda ao Nyvox permissão para enviar mensagens neste canal.');
   if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens neste canal ou use /say.');
   // Delete first: never publish a second visible copy while the invocation remains.
-  try{await m.delete();}catch{throw new RuleError('Não consegui apagar seu comando. A mensagem não foi publicada.');}
+  if(!await removeInvocation(m))throw new RuleError('Não consegui apagar seu comando. A mensagem não foi publicada.');
   try{
    await ch.send({content:body,allowedMentions:{parse:[]},flags:MessageFlags.SuppressEmbeds,nonce:m.id,enforceNonce:true});
   }catch{

@@ -2,6 +2,7 @@ import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ContainerBuilder,MediaGallery
 import type {Message} from 'discord.js';
 import {ownerFor} from './owners.ts';
 import {RuleError} from './economy.ts';
+import {removeInvocation} from './command-cleanup.ts';
 import {BIOX_URL} from './biox.ts';
 import {panelText,panelSeparator,PANEL_COLOR} from './panel-style.ts';
 const MAX_BYTES=8*1024*1024;
@@ -74,7 +75,7 @@ export async function publishBioxPromo(m:Message){
   const file=await originalBanner(url);
   await m.channel.send({...bioxPromoPayload(file),nonce:m.id,enforceNonce:true});
   // Never edit or delete the original message, which may belong to another application.
-  try{await m.delete();}catch(e){console.error('Não foi possível apagar o comando .parceriabiox:',e instanceof Error?e.name:'Erro');
+  if(!await removeInvocation(m)){console.error('Não foi possível apagar o comando .parceriabiox.');
    await m.author.send({content:'A parceria foi publicada, mas não consegui apagar seu comando. Apague apenas a mensagem .parceriabiox manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});
   }
   return true;

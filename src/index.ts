@@ -34,6 +34,7 @@ import { Giveaways } from './giveaways.ts';
 import { parsePrefix } from './prefix.ts';
 import { required } from './config.ts';
 import {AntiScamStore,antiScamCommand,antiScamMessage} from './anti-scam.ts';
+import {cleanupInvocation,commandReply,removeInvocation} from './command-cleanup.ts';
 const token=required('DISCORD_TOKEN');
 const path=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
 const db=new Economy(path);
@@ -221,7 +222,10 @@ client.on(Events.InteractionCreate,async i=>{
 });
 client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
-  try{if(await antiScamMessage(m,antiScam))return;if(await antiScamCommand(m,antiScam))return;}catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
+  try{if(await antiScamMessage(m,antiScam))return;}catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
+  try{
+    if(await antiScamCommand(m,antiScam)){await cleanupInvocation(m);return;}
+  }catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
   // Ticket messages are exclusively for human support, not AI or XP/prefix commands.
   if(tickets.byChannel(m.guildId,m.channelId))return;
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
@@ -235,7 +239,7 @@ client.on(Events.MessageCreate,async m=>{
         if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens neste canal.');
         const result=await manualChangelog(m.guild,changelogs);
         const status=result.status==='posted'?'Atualização publicada.':'A versão atual já foi publicada.';
-        let deleted=true;try{await m.delete();}catch{deleted=false;}
+        const deleted=await removeInvocation(m);
         await m.author.send({content:status+' Canal: <#'+result.channel+'>.'+(deleted?'':' Não consegui apagar sua mensagem.'),allowedMentions:{parse:[]}}).catch(()=>{});
       }catch(e){
         await m.author.send({content:e instanceof RuleError?e.message:'Não foi possível atualizar o changelog.',allowedMentions:{parse:[]}}).catch(()=>{});
@@ -252,7 +256,7 @@ client.on(Events.MessageCreate,async m=>{
         const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
         const kind=panelCommand[1].toLowerCase();
         await m.channel.send(kind==='appbuilder'?appBuilderPanel(attach):kind==='rich'?richPanel(attach):kind==='cloud'?cloudPanel(attach):kind==='automation'?automationPanel(attach):kind==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
-        try{await m.delete();}catch{await m.author.send({content:'Painel publicado. Não consegui apagar o comando; apague apenas sua mensagem manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});}
+        if(!await removeInvocation(m)){await m.author.send({content:'Painel publicado. Não consegui apagar o comando; apague apenas sua mensagem manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});}
       }catch(e){
         if(!(e instanceof RuleError))console.error('Falha ao publicar painel:',e instanceof Error?e.name:'Erro');
         await m.author.send({content:e instanceof RuleError?e.message:'Não foi possível publicar o painel.',allowedMentions:{parse:[]}}).catch(()=>{});
@@ -269,7 +273,7 @@ client.on(Events.MessageCreate,async m=>{
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
       channelId:m.channelId,winners:parsed.winners,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,guildCount:client.guilds.cache.size,memberCount:m.guild.memberCount,
       minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
-      reply:(embed,components=[])=>m.reply({...brandedPayload(embed,attach),components,allowedMentions:{parse:[],repliedUser:false}}),
+      reply:(embed,components=[])=>commandReply(m,{...brandedPayload(embed,attach),components,allowedMentions:{parse:[],repliedUser:false}}),
       privateReply:async embed=>{try{await m.author.send({embeds:[embed],allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber a resposta do Nyvox.');}},
       setupNotifications:()=>notificationChannel(m.guild),
       say:async()=>{throw new RuleError('Use .say diretamente.');},
@@ -277,8 +281,8 @@ client.on(Events.MessageCreate,async m=>{
         if(!m.deletable)throw new RuleError('Para publicar sem mostrar seu comando, conceda ao Nyvox a permissão Gerenciar mensagens neste canal. Você também pode usar /recado.');
         if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
         await m.channel.send({...brandedPayload(embed,attach),allowedMentions:{parse:[]}});
-        try{await m.delete();}catch{
-          await m.reply({content:'Recado publicado, mas não consegui apagar seu comando. Apague-o manualmente.',allowedMentions:{parse:[],repliedUser:false}}).catch(()=>{});
+        if(!await removeInvocation(m)){
+          await commandReply(m,{content:'Recado publicado, mas não consegui apagar seu comando. Apague-o manualmente.',allowedMentions:{parse:[],repliedUser:false}}).catch(()=>{});
         }
       },
     },db,giveaways);
@@ -286,8 +290,10 @@ client.on(Events.MessageCreate,async m=>{
     if(parsed.name==='participar'&&parsed.code)void refreshGiveaway(m.guildId,parsed.code);
   } catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando de prefixo:',e instanceof Error?e.name:'Erro');
-    try {await m.reply({embeds:[embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')],allowedMentions:{parse:[],repliedUser:false}});}
+    try {await commandReply(m,{embeds:[embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')],allowedMentions:{parse:[],repliedUser:false}});}
     catch {console.error('Não foi possível responder à mensagem.');}
+  } finally {
+    await cleanupInvocation(m);
   }
 });
 // Serialize display updates per giveaway and calculate the count from SQLite.
