@@ -18,6 +18,17 @@ export function parseMicroProject(raw:unknown):MicroProject{
  if(typeof p.title!=='string'||typeof p.code!=='string'||typeof p.explanation!=='string'||!p.title.trim()||p.title.length>100||!p.code.trim()||p.code.length>10000||p.explanation.length>900)throw new RuleError('Projeto inválido. Tente outra descrição.');
  return {title:p.title.trim(),code:p.code.trim(),explanation:p.explanation.trim()};
 }
+// Keep the full source in the attachment, even when Discord cannot render it inline.
+export function microProjectResult(project:MicroProject){
+ const summary=project.explanation.replace(/\s+/g,' ').trim();
+ const short=Array.from(summary).length>220?Array.from(summary).slice(0,217).join('').trimEnd()+'…':summary;
+ const title='## '+escapeMarkdown(project.title.replace(/\s+/g,' ').trim());
+ const intro=title+(short?'\n'+escapeMarkdown(short):'');
+ const instructions='-# Cole o código em JavaScript no MakeCode e teste no simulador. Código não compilado.';
+ const preview=intro+'\n\n**Código**\n```typescript\n'+project.code+'\n```\n'+instructions;
+ const content=preview.length<=2000&&!project.code.includes('```')?preview:intro+'\n\n**Código completo:** arquivo anexo.\n'+instructions;
+ return {content,files:[{attachment:Buffer.from(project.code,'utf8'),name:'microbit.ts'}],components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:microbit:create').setLabel('Novo projeto').setStyle(ButtonStyle.Secondary),link())],allowedMentions:{parse:[] as []}};
+}
 const examples='**Coração intermitente**\n```typescript\nbasic.forever(function () {\n    basic.showIcon(IconNames.Heart)\n    basic.pause(500)\n    basic.clearScreen()\n    basic.pause(500)\n})\n```\n**Contador com botão A**\n```typescript\nlet count = 0\ninput.onButtonPressed(Button.A, function () {\n    count += 1\n    basic.showNumber(count)\n})\n```';
 export async function microbitInteraction(i:ButtonInteraction|ModalSubmitInteraction){
  if(!i.customId.startsWith('nyvox:microbit:'))return false;
@@ -33,8 +44,8 @@ export async function microbitInteraction(i:ButtonInteraction|ModalSubmitInterac
   if(i.isModalSubmit()&&i.customId==='nyvox:microbit:submit:'+i.user.id){
    await i.deferReply({flags:MessageFlags.Ephemeral});
    await i.editReply({content:'Gerando seu projeto…',allowedMentions:{parse:[]}});
-   const project=parseMicroProject(await projectJSON(i.user.id,'Você é um tutor de micro:bit. Retorne apenas JSON com title, code, explanation. Use TypeScript/JavaScript do Microsoft MakeCode, APIs padrão micro:bit, sem dependências externas. Explique em português como funciona em até 700 caracteres. Não gere código perigoso, nem código para acessar contas ou sistemas. Não inclua credenciais ou dados pessoais. Não use markdown em code.',i.fields.getTextInputValue('idea')));
-   await i.editReply({content:'## '+escapeMarkdown(project.title)+'\n'+escapeMarkdown(project.explanation)+'\n\n-# Abra o MakeCode, cole o código em JavaScript e teste no simulador. Código gerado, não compilado.',files:[{attachment:Buffer.from(project.code,'utf8'),name:'microbit.ts'}],components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:microbit:create').setLabel('Novo projeto').setStyle(ButtonStyle.Secondary),link())],allowedMentions:{parse:[]}});
+   const project=parseMicroProject(await projectJSON(i.user.id,'Você é um tutor de micro:bit. Retorne apenas JSON com title, code, explanation. Use TypeScript/JavaScript do Microsoft MakeCode, APIs padrão micro:bit, sem dependências externas. Explique em português em uma ou duas frases, até 200 caracteres, sem repetir o código ou detalhar cada linha. Prefira código simples e curto, sem omitir partes necessárias. Não gere código perigoso, nem código para acessar contas ou sistemas. Não inclua credenciais ou dados pessoais. Não use markdown em code.',i.fields.getTextInputValue('idea')));
+   await i.editReply(microProjectResult(project));
    return true;
   }
   throw new RuleError('Ação inválida.');

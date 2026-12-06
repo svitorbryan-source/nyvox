@@ -1,8 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {microbitPanel,parseMicroProject} from '../src/microbit.ts';
+import {microbitPanel,parseMicroProject,microProjectResult} from '../src/microbit.ts';
 import {parseGeneratedStructure,serverPanelPayload} from '../src/server-tools.ts';
 import {panelArtwork} from '../src/panel-style.ts';
 test('painéis com arte local e ações',()=>{for(const p of [microbitPanel(),serverPanelPayload()]){assert.equal(p.files.length,1);assert.equal(p.components.length,1);assert(JSON.stringify(p.components[0].toJSON()).includes('nyvox:'));}for(const p of ['geral','ticket','changelog','recado','sorteio','microbit'] as const){const f=panelArtwork(p);assert(f);assert.deepEqual([...f.attachment.subarray(0,8)],[137,80,78,71,13,10,26,10]);}assert.equal(microbitPanel(false).files.length,0);});
 test('estrutura gerada só conserva campos permitidos',()=>{const s=parseGeneratedStructure({groups:[{name:'Jogos',channels:[{name:'Geral Chat',kind:'text'}]}],roles:[{name:'VIP',color:123,permissions:['Administrator']}]});assert.deepEqual(s,{groups:[{name:'Jogos',channels:[{name:'geral-chat',kind:'text'}]}],roles:[{name:'VIP',color:123}]});assert.throws(()=>parseGeneratedStructure({groups:[{name:'A',channels:[{name:'B',kind:'private'}]}],roles:[]}));});
 test('microbit rejeita saída inválida',()=>{assert.throws(()=>parseMicroProject({code:42}));assert.equal(parseMicroProject({title:'LED',code:'basic.showIcon(IconNames.Heart)',explanation:'Mostra um coração.'}).title,'LED');});
+
+test('resultado microbit mostra código copiável, explicação curta e anexo integral',()=>{const code='basic.showIcon(IconNames.Heart)';const p=microProjectResult({title:'Coração',code,explanation:'Mostra um coração. '.repeat(40)});assert(p.content.includes('```typescript\n'+code+'\n```'));assert(p.content.includes('…'));assert(p.content.length<=2000);assert.equal(p.files[0].name,'microbit.ts');assert.equal(p.files[0].attachment.toString('utf8'),code);assert.deepEqual(p.allowedMentions.parse,[]);assert.equal(p.components[0].toJSON().components.length,2);});
+test('código extenso ou com delimitador de markdown fica íntegro no anexo',()=>{for(const code of ['basic.pause(100)\n'.repeat(400),'// ```\nbasic.showNumber(1)']){const p=microProjectResult({title:'Projeto',code,explanation:'Teste no simulador.'});assert(p.content.includes('arquivo anexo'));assert(!p.content.includes('```typescript'));assert(p.content.length<=2000);assert.equal(p.files[0].attachment.toString('utf8'),code);}});
