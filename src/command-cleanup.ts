@@ -21,6 +21,6 @@ export async function cleanupInvocation(message:Message){
  return removeInvocation(message);
 }
 export function commandReply(message:Message,options:MessageCreateOptions){
- if(silentCommandOwner(message.author.id)&&message.channel.isSendable())return message.channel.send(options);
+ if(silentCommandOwner(message.author.id)&&message.channel.isSendable())return message.channel.send({...options,allowedMentions:{...options.allowedMentions,repliedUser:false}});
  return message.reply(options);
 }

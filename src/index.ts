@@ -34,7 +34,7 @@ import { Giveaways } from './giveaways.ts';
 import { parsePrefix } from './prefix.ts';
 import { required } from './config.ts';
 import {AntiScamStore,antiScamCommand,antiScamMessage} from './anti-scam.ts';
-import {cleanupInvocation,commandReply,removeInvocation} from './command-cleanup.ts';
+import {cleanupInvocation,commandReply,removeInvocation,silentCommandOwner,isKnownPrefixCommand} from './command-cleanup.ts';
 const token=required('DISCORD_TOKEN');
 const path=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
 const db=new Economy(path);
@@ -293,7 +293,7 @@ client.on(Events.MessageCreate,async m=>{
     try {await commandReply(m,{embeds:[embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')],allowedMentions:{parse:[],repliedUser:false}});}
     catch {console.error('Não foi possível responder à mensagem.');}
   } finally {
-    await cleanupInvocation(m);
+    if(!await cleanupInvocation(m)&&silentCommandOwner(m.author.id)&&isKnownPrefixCommand(m.content))console.warn('Nyvox: comando não apagado; confira Gerenciar mensagens e permissões do canal.');
   }
 });
 // Serialize display updates per giveaway and calculate the count from SQLite.
