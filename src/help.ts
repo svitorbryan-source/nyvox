@@ -31,7 +31,7 @@ export function normalizeCategory(value:string){return value.normalize('NFD').re
 
 // Complete catalogue is retained for command registration tests and developer documentation.
 // Public help is intentionally the same for every member, including administrators.
-const restricted=new Set<string>(['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','microbit','automation','economia','changelog','logs']);
+const restricted=new Set<string>(['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','microbit','automation','cloud','rich','changeatualizar','economia','changelog','logs']);
 const categoryTitles:Record<string,string>={geral:'Geral',economia:'Economia',perfil:'Perfil e loja',diversao:'Diversão',sorteios:'Sorteios',banco:'Banco e progresso',jogos:'Jogos interativos',promocoes:'Promoções',cidade:'Cidade RP',arsenal:'Inventário RP',utilidades:'Utilidades',aventuras:'Aventuras',atendimento:'Atendimento'};
 const icons:Record<string,string>={geral:'📌',economia:'💰',perfil:'👤',diversao:'🎲',sorteios:'🎁',banco:'🏦',jogos:'🧩',promocoes:'🔔',cidade:'🏙️',arsenal:'🎒',utilidades:'🧰',aventuras:'🎮',atendimento:'🎫'};
 type HelpItem=readonly [string,string,string];
@@ -46,9 +46,12 @@ export function helpView(userId:string,category?:string){
  const c=category&&category!=='inicio'?publicHelpCategory(category):undefined;
  if(category&&category!=='inicio'&&!c)throw new RuleError('Categoria não encontrada. Use .ajuda para ver as opções.');
  const total=PUBLIC_CATEGORIES.reduce((n,g)=>n+g.items.length,0);
- const e=c?embed(icons[c.id]+' ┃ '+c.title,'Escolha um comando abaixo. Use a sintaxe indicada.').addFields(c.items.map(([,desc,example])=>({name:'\x60'+example+'\x60',value:desc}))):embed('Central de ajuda — Nyvox','Explore os comandos disponíveis para membros.\nSelecione uma categoria no menu abaixo.').addFields(PUBLIC_CATEGORIES.map(g=>({name:icons[g.id]+' '+g.title,value:g.items.length+' comandos',inline:true})));
- e.setFooter({text:'Nyvox • V'+VERSION+' • '+(c?c.items.length:total)+' comandos disponíveis'});
- const select=new StringSelectMenuBuilder().setCustomId('nyvox:help:'+userId).setPlaceholder('Escolha uma categoria').addOptions({label:'Início',value:'inicio',emoji:'🏠',default:!c},...PUBLIC_CATEGORIES.map(g=>({label:g.title,value:g.id,description:g.items.length+' comandos',emoji:icons[g.id],default:c?.id===g.id})));
+ const count=(n:number)=>n===1?'1 comando':n+' comandos';
+ const e=c
+  ?embed(icons[c.id]+' ┃ '+c.title,c.items.map(([,desc,example])=>'\x60'+example+'\x60 — '+desc).join('\n\n'))
+  :embed('Central de ajuda — Nyvox','**'+total+' comandos • '+PUBLIC_CATEGORIES.length+' categorias**\nSelecione uma categoria para explorar os comandos.\n\n'+PUBLIC_CATEGORIES.map(g=>icons[g.id]+' **'+g.title+'** · '+count(g.items.length)).join('\n'));
+ e.setFooter({text:'Nyvox • V'+VERSION+' • '+count(c?c.items.length:total)+(c?.items.length===1?' disponível':' disponíveis')});
+ const select=new StringSelectMenuBuilder().setCustomId('nyvox:help:'+userId).setPlaceholder('Escolha uma categoria').addOptions({label:'Início',value:'inicio',emoji:'🏠',default:!c},...PUBLIC_CATEGORIES.map(g=>({label:g.title,value:g.id,description:count(g.items.length),emoji:icons[g.id],default:c?.id===g.id})));
  return {embed:e,row:new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)};
 }
 export async function helpInteraction(i:Interaction){

@@ -1,7 +1,7 @@
 import { Client, Events, REST, Routes, GatewayIntentBits, Partials, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
 import {TicketStore} from './ticket-store.ts';
 import {ticketInteraction,refreshTicketPanels} from './tickets.ts';
-import {ChangelogStore,autoChangelogs,changelogInteraction} from './changelog.ts';
+import {ChangelogStore,autoChangelogs,changelogInteraction,manualChangelog} from './changelog.ts';
 import {VERSION} from './release.ts';
 import {helpInteraction} from './help.ts';
 import {publishBioxPromo} from './biox-promo.ts';
@@ -216,6 +216,20 @@ client.on(Events.MessageCreate,async m=>{
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
     if(await publishBioxPromo(m))return;
+    if(/^\.\s*changeatualizar(?:\s|$)/i.test(m.content)){
+      try{
+        authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false);
+        if(!/^\.\s*changeatualizar\s*$/i.test(m.content))throw new RuleError('Use .changeatualizar sem argumentos.');
+        if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens neste canal.');
+        const result=await manualChangelog(m.guild,changelogs);
+        const status=result.status==='posted'?'Atualização publicada.':'A versão atual já foi publicada.';
+        let deleted=true;try{await m.delete();}catch{deleted=false;}
+        await m.author.send({content:status+' Canal: <#'+result.channel+'>.'+(deleted?'':' Não consegui apagar sua mensagem.'),allowedMentions:{parse:[]}}).catch(()=>{});
+      }catch(e){
+        await m.author.send({content:e instanceof RuleError?e.message:'Não foi possível atualizar o changelog.',allowedMentions:{parse:[]}}).catch(()=>{});
+      }
+      return;
+    }
     const panelCommand=/^\.\s*(microbit|criarservidor|automation|cloud|rich)(?:\s|$)/i.exec(m.content);
     if(panelCommand){
       try{

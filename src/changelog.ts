@@ -36,7 +36,7 @@ export class ChangelogStore {
  }
 }
 export function changelogName(name:string){
- return /^(?:changelog(?:s)?|chancelog(?:s)?)$/i.test(name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]/gu,''));
+ return /^(?:change|changelog(?:s)?|chancelog(?:s)?)$/i.test(name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]/gu,''));
 }
 export function changelogPayload(allowBanner=true,now=Date.now(),role?:string,author?:{id:string;avatar:string}){
  const {container,files}=panelHeader('changelog','Nova Atualização / New Update — Nyvox',author?.avatar,allowBanner);
@@ -75,18 +75,33 @@ export async function publishChangelog(g:Guild,store:ChangelogStore){
   store.mark(g.id,VERSION,message.id);return true;
  }finally{busy.delete(g.id);}
 }
+// Never guess a destination outside the configured Vexora server.
+async function discoverChangelog(g:Guild,store:ChangelogStore){
+ if(store.get(g.id))return;
+ const configured=process.env.VEXORA_GUILD_ID?.trim();
+ if(configured?configured!==g.id:!/(?:^|[^\p{L}\p{N}])vexora(?:$|[^\p{L}\p{N}])/iu.test(g.name))return;
+ const channels=await g.channels.fetch();
+ const candidates=[...channels.values()].filter((c):c is TextChannel|NewsChannel=>eligible(c)&&changelogName(c.name));
+ if(candidates.length!==1||!await canPublish(g,candidates[0])||store.get(g.id))return;
+ store.configure(g.id,candidates[0].id);
+}
+export async function manualChangelog(g:Guild,store:ChangelogStore){
+ if(!releaseReady())throw new RuleError('As notas desta versão ainda não estão disponíveis.');
+ await discoverChangelog(g,store);
+ const cfg=store.get(g.id);
+ if(!cfg||!cfg.enabled)throw new RuleError('Configure ou reative o canal com /changelog configurar.');
+ if(store.sent(g.id,VERSION))return {status:'already' as const,channel:cfg.channel};
+ if(!store.shouldPublish(cfg))throw new RuleError('Esta versão não pode substituir uma versão mais recente.');
+ const posted=await publishChangelog(g,store);
+ const latest=store.get(g.id);
+ if(posted)return {status:'posted' as const,channel:latest?.channel??cfg.channel};
+ if(store.sent(g.id,VERSION))return {status:'already' as const,channel:latest?.channel??cfg.channel};
+ throw new RuleError('Não foi possível publicar agora. Confira as permissões do canal ou tente novamente.');
+}
 export async function autoChangelogs(client:Client,store:ChangelogStore){
- // Automatic discovery only in the specifically configured Vexora guild, or a guild named Vexora.
  for(const g of client.guilds.cache.values()){
   try{
-   if(!store.get(g.id)){
-    const configured=process.env.VEXORA_GUILD_ID?.trim();
-    if(configured?configured!==g.id:!/(?:^|[^\p{L}\p{N}])vexora(?:$|[^\p{L}\p{N}])/iu.test(g.name))continue;
-    const channels=await g.channels.fetch();
-    const candidates=[...channels.values()].filter((c):c is TextChannel|NewsChannel=>eligible(c)&&changelogName(c.name));
-    if(candidates.length!==1||!await canPublish(g,candidates[0]))continue;
-    store.configure(g.id,candidates[0].id);
-   }
+   await discoverChangelog(g,store);
    await publishChangelog(g,store);
   }catch{console.warn('Nyvox: publicação de changelog indisponível; será tentada novamente.');}
  }

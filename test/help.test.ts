@@ -4,7 +4,7 @@ import {PUBLIC_CATEGORIES,helpView,publicHelpCategory,helpInteraction} from '../
 import {definitions} from '../src/commands.ts';
 import {VERSION} from '../src/release.ts';
 import type {Interaction} from 'discord.js';
-const restricted=['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','microbit','automation','cloud','rich','economia','changelog','logs'];
+const restricted=['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','microbit','automation','cloud','rich','changeatualizar','economia','changelog','logs'];
 test('ajuda pública exclui comandos administrativos e categorias vazias',()=>{
  const items=PUBLIC_CATEGORIES.flatMap(c=>c.items);
  const names=items.map(x=>x[0]);
@@ -18,10 +18,10 @@ test('ajuda pública exclui comandos administrativos e categorias vazias',()=>{
 test('menu navega pelas categorias públicas, exemplos respeitam prefixos e versão atual',()=>{
  const p=helpView('123');const e=p.embed.toJSON();assert(e.footer?.text?.includes(VERSION));assert(e.footer?.text?.includes('86 comandos'));
  const opts=p.row.toJSON().components[0];assert('options' in opts);assert.equal(opts.options.length,PUBLIC_CATEGORIES.length+1);assert(!opts.options.some(x=>x.value==='equipe'||x.value==='servidor'));
- assert(helpView('123','economia').embed.toJSON().fields?.some(f=>f.name==='\x60.saldo\x60'));
- assert(helpView('123','utilidades').embed.toJSON().fields?.some(f=>f.name==='\x60/avatar\x60'));
+ assert(helpView('123','economia').embed.toJSON().description?.includes('\x60.saldo\x60'));
+ assert(helpView('123','utilidades').embed.toJSON().description?.includes('\x60/avatar\x60'));
  assert.throws(()=>helpView('123','equipe'));assert.throws(()=>helpView('123','servidor'));
- for(const c of PUBLIC_CATEGORIES){const v=helpView('123',c.id).embed.toJSON();assert.equal(v.fields?.length,c.items.length);assert(v.fields!.length<=25);}
+ for(const c of PUBLIC_CATEGORIES){const v=helpView('123',c.id).embed.toJSON();assert(!v.fields?.length);assert(v.description&&v.description.length<=4096);for(const [,,example] of c.items)assert(v.description.includes('\x60'+example+'\x60'));} assert(!e.fields?.length);assert(e.description?.includes('86 comandos • 13 categorias'));assert(e.description?.includes('Atendimento** · 1 comando'));
 });
 test('menu só pode ser navegado por quem o abriu e não revela categoria restrita',async()=>{
  let updated=false,replied=false;

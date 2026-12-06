@@ -1,8 +1,11 @@
-# Nyvox — V2.5.0
+# Nyvox — V2.6.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## Atualizações e ajuda
+A central .ajuda apresenta as categorias em uma lista compacta. O comando .changeatualizar é exclusivo dos donos cadastrados com Gerenciar servidor e publica a versão em execução no canal de changelog configurado, sem duplicar anúncios. Exige Gerenciar mensagens no canal de origem para apagar a invocação. Não reativa canais desativados.
 
 ## Nyvox Rich (prévia desktop)
 Use .rich para publicar o painel (mesmas regras dos donos). O membro configura textos, imagens (links HTTPS diretos ou chaves cadastradas, uma por linha) e links de botões e recebe um ZIP privado com cliente local Node.js. Extraia e execute npm install e npm start no computador com Discord desktop. O nome depende do Application ID registrado. Não recebe tokens nem mantém presença remota; Android ainda não está disponível. Banner específico: assets/nyvox-rich.png.
