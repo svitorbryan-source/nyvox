@@ -1,8 +1,11 @@
-# Nyvox — V2.4.0
+# Nyvox — V2.5.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## Nyvox Cloud
+Publique com .cloud (somente donos cadastrados com Gerenciar servidor; bot precisa de Gerenciar mensagens). O painel oferece Bot Hosting, Web Hosting e App Hosting, com seleção privada e importação guiada pelo GitHub nos provedores oficiais. Cada membro usa a própria conta no provedor. O Nyvox não recebe tokens, não executa deploys e não consulta métricas diretamente nesta versão. Limites e disponibilidade dependem dos provedores.
 
 ## Automation Builder
 Publique com .automation (somente donos cadastrados com Gerenciar servidor; bot precisa de Gerenciar mensagens). O comando fica fora da ajuda. Os membros selecionam Discord Bot, Website, Roblox Studio, Automation ou Scripts; modelos preenchem uma descrição editável. A mesma GROQ_API_KEY e limites compartilhados são usados. A entrega privada é um ZIP com código-fonte e README.md, para projetos iniciais pequenos. O bot não executa, hospeda nem garante a compilação dos projetos. Revise antes de executar. O banner original está em assets/automation-builder.png.
