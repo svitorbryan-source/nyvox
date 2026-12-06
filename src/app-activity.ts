@@ -68,8 +68,14 @@ async function body(req:IncomingMessage){
  for await(const part of req){const b=Buffer.from(part);n+=b.length;if(n>4096)throw Error('too large');parts.push(b);}
  return JSON.parse(Buffer.concat(parts).toString()) as Record<string,unknown>;
 }
-export async function exchangeIdentity(code:string,clientId:string,secret:string){
- const response=await fetch('https://discord.com/api/v10/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:clientId,client_secret:secret,grant_type:'authorization_code',code}),signal:AbortSignal.timeout(8000),redirect:'error'});
+const AUTH_SERVICE='https://nyvox-activity-auth.vercel.app/api/exchange';
+const AUTH_CLIENT_ID='1577423127619829912';
+export async function exchangeIdentity(code:string,clientId:string,secret?:string){
+ if(!secret&&clientId!==AUTH_CLIENT_ID)throw new ActivityStartupError('CLIENT_ID_INVALIDO','O serviço de autenticação só aceita o Nyvox.');
+ const response=secret
+  ?await fetch('https://discord.com/api/v10/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:clientId,client_secret:secret,grant_type:'authorization_code',code}),signal:AbortSignal.timeout(8000),redirect:'error'})
+  :await fetch(AUTH_SERVICE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_id:clientId,code}),signal:AbortSignal.timeout(12000),redirect:'error'});
+ if(!secret&&response.status===503)throw new ActivityStartupError('AUTH_SERVICE_503','Configure o segredo OAuth2 no serviço da Vercel.');
  if(!response.ok){console.warn('Nyvox Activity: OAuth HTTP '+response.status);throw new ActivityStartupError('OAUTH_HTTP_'+response.status,'Discord recusou a troca de autorização.');}
  const token=await response.json() as {access_token?:unknown;scope?:unknown};
  if(typeof token.access_token!=='string'||typeof token.scope!=='string'||!token.scope.split(' ').includes('identify'))throw Error('invalid oauth scope');
@@ -82,7 +88,8 @@ export async function startActivityServer(store:AppStore,clientId:string){
  if(process.env.NYVOX_ACTIVITY_ENABLED?.trim().toLowerCase()!=='true'){startupStatus='NYVOX_ACTIVITY_ENABLED não está definido como true';console.log('Nyvox Activity: desativada por configuração.');return;}
  const secret=process.env.NYVOX_ACTIVITY_CLIENT_SECRET?.trim();
  const port=Number(process.env.NYVOX_ACTIVITY_PORT||process.env.PORT||3000);
- if(!secret)throw new ActivityStartupError('CLIENT_SECRET_AUSENTE','NYVOX_ACTIVITY_CLIENT_SECRET não foi configurado.');
+ if(!secret&&clientId!==AUTH_CLIENT_ID)throw new ActivityStartupError('CLIENT_SECRET_AUSENTE','Configure um segredo local para esta aplicação.');
+ if(!secret)console.log('Nyvox Activity: autenticação remota pela Vercel; segredo não necessário na FadeHost.');
  if(!Number.isInteger(port)||port<1||port>65535)throw new ActivityStartupError('PORTA_INVALIDA','NYVOX_ACTIVITY_PORT/PORT deve ser um número de 1 a 65535.');
  if(!/^\d{17,20}$/.test(clientId))throw new ActivityStartupError('CLIENT_ID_INVALIDO','O ID da aplicação é inválido.');
  console.log('Nyvox Activity: configuração presente; preparando interface na porta '+port+'.');
@@ -114,7 +121,7 @@ export async function startActivityServer(store:AppStore,clientId:string){
   }catch(e){const code=e instanceof ActivityStartupError?e.code:'AUTENTICACAO';console.warn('Nyvox Activity: '+code);if(!res.headersSent)json(res,400,{error:'Não foi possível autenticar a prévia ('+code+'). Abra novamente no Discord.'});}
   finally{concurrent--;}
  });
- instanceServer.requestTimeout=20000;instanceServer.headersTimeout=10000;instanceServer.maxRequestsPerSocket=100;
+ instanceServer.requestTimeout=30000;instanceServer.headersTimeout=10000;instanceServer.maxRequestsPerSocket=100;
  await new Promise<void>((resolve,reject)=>{instanceServer.once('error',reject);instanceServer.listen(port,'0.0.0.0',()=>{instanceServer.off('error',reject);resolve();});});
  server=instanceServer;ready=true;startupStatus='pronta';server.on('error',()=>{ready=false;startupStatus='servidor HTTP indisponível';console.error('Nyvox Activity: servidor indisponível.');});console.log('Nyvox Activity: servidor pronto na porta '+port);
 }
