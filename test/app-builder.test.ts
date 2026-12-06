@@ -63,6 +63,6 @@ test('primary preview launches the real phone runtime, not a text simulator',asy
   const dest=p.components.length?(p.components[0].toJSON().components[0] as {url?:string}).url:p.content.match(/\((https:[^)]+)\)/)?.[1];
   assert(dest);assert.equal(new URL(dest).pathname,'/app-preview.html');
   const replies:any[]=[];const mock={customId:'nyvox:app:preview:u:'+d.id+':1',guildId:'g',inGuild:()=>true,user:{id:'u'},isButton:()=>true,isModalSubmit:()=>false,isStringSelectMenu:()=>false,reply:async(x:unknown)=>{replies.push(x);}};
-  await appBuilderInteraction(mock as unknown as ButtonInteraction,store);assert.equal(replies.length,1);assert(!replies[0].embeds);assert(!replies[0].files);assert.equal(replies[0].flags,64);
+  await appBuilderInteraction(mock as unknown as ButtonInteraction,store);assert.equal(replies.length,1);assert(!replies[0].embeds);assert(!replies[0].files);assert.equal(replies[0].flags,64);assert(replies[0].content.includes('Celular virtual indisponível'));
  }finally{store.close();}
 });

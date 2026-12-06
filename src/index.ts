@@ -17,7 +17,7 @@ import {cloudPanel,cloudInteraction} from './cloud.ts';
 import {richPanel,richInteraction} from './rich.ts';
 import {appBuilderPanel,appBuilderInteraction} from './app-builder.ts';
 import {AppStore} from './app-store.ts';
-import {startActivityServer,closeActivityServer,activityStartupDiagnostic} from './app-activity.ts';
+import {startActivityServer,closeActivityServer,activityStartupDiagnostic,recordActivityStartupFailure} from './app-activity.ts';
 import {syncGlobalCommands,commandErrorCode} from './command-sync.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
 import { ButtonBuilder,ButtonStyle } from 'discord.js';
@@ -46,7 +46,7 @@ const giveaways=new Giveaways(path);
 const biox=new BioxLinks(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildModeration,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.AutoModerationExecution],partials:[Partials.Message],allowedMentions:{parse:[]}});
 staffLogs.attach(client);
-client.once(Events.ClientReady,c=>{void startActivityServer(apps,c.user.id).catch(e=>console.error('Nyvox Activity: '+activityStartupDiagnostic(e)+' Usando prévia web.'));});
+client.once(Events.ClientReady,c=>{void startActivityServer(apps,c.user.id).catch(e=>{recordActivityStartupFailure(e);console.error('Nyvox Activity: '+activityStartupDiagnostic(e));});});
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('/ajuda | Nyvox V'+VERSION, {type:ActivityType.Playing});});
 client.once(Events.ClientReady,async c=>{
   if(process.env.NYVOX_REGISTER_SLASH==='false')return;

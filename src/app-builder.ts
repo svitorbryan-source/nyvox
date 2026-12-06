@@ -8,7 +8,7 @@ import type {AppDraft} from './app-render.ts';
 import {AppStore} from './app-store.ts';
 import {simulatorInteraction} from './app-simulator.ts';
 import {appPreviewUrl} from './app-preview.ts';
-import {activityReady,launchDraftActivity} from './app-activity.ts';
+import {activityReady,launchDraftActivity,activityStatus} from './app-activity.ts';
 const prefix='nyvox:app:';
 const button=(id:string,label:string,style=ButtonStyle.Secondary)=>new ButtonBuilder().setCustomId(prefix+id).setLabel(label).setStyle(style);
 export function appBuilderPanel(allowBanner=true){
@@ -26,7 +26,7 @@ function form(actor:string,d?:AppDraft){
 function result(actor:string,d:AppDraft){
  const key=actor+':'+d.id+':'+d.revision;
  const text='## '+escapeMarkdown(d.name)+'\n'+escapeMarkdown(d.spec.summary)+'\n\n**Telas:** '+d.spec.pages.map(p=>escapeMarkdown(p.title)).join(' · ')+'\n**Revisão:** '+d.revision+'\n\nAbra o celular virtual para testar o aplicativo. Depois, solicite alterações ou finalize o projeto.\n-# Rascunho privado por 7 dias.';
- return {content:text,components:[new ActionRowBuilder<ButtonBuilder>().addComponents(button('preview:'+key,'Ver prévia',ButtonStyle.Primary),button('edit:'+key,'Solicitar alterações'),button('export:'+key,'Finalizar e receber ZIP',ButtonStyle.Success)),new ActionRowBuilder<ButtonBuilder>().addComponents(button('remove:'+key,'Excluir projeto',ButtonStyle.Danger),button('list','Meus projetos'),...(activityReady()?[button('previewweb:'+key,'Prévia no navegador')]:[]))],allowedMentions:{parse:[] as []}};
+ return {content:text,components:[new ActionRowBuilder<ButtonBuilder>().addComponents(button('preview:'+key,'Ver prévia',ButtonStyle.Primary),button('edit:'+key,'Solicitar alterações'),button('export:'+key,'Finalizar e receber ZIP',ButtonStyle.Success)),new ActionRowBuilder<ButtonBuilder>().addComponents(button('remove:'+key,'Excluir projeto',ButtonStyle.Danger),button('list','Meus projetos'),button('previewweb:'+key,'Prévia no navegador'))],allowedMentions:{parse:[] as []}};
 }
 export function phonePreview(d:AppDraft){
  const url=appPreviewUrl(d);
@@ -56,10 +56,17 @@ export async function appBuilderInteraction(i:ButtonInteraction|StringSelectMenu
   if(i.isButton()&&actor===u&&d){
    if(action==='edit'){if(!aiAvailable())throw new RuleError('Geração temporariamente indisponível.');await i.showModal(form(u,d));return true;}
    if(action==='preview'){
-    if(activityReady()){
-     try{if(await launchDraftActivity(i,d))return true;}catch{if(i.replied||i.deferred){await i.followUp({...phonePreview(d),flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}}
+    if(!activityReady()){await i.reply({content:'**Celular virtual indisponível**\n'+activityStatus()+'.\n-# Use Prévia no navegador apenas como alternativa.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}
+    try{if(await launchDraftActivity(i,d))return true;throw new RuleError('Não foi possível iniciar a Activity neste canal.');}
+    catch(e){
+     const err=e&&typeof e==='object'?e as {code?:unknown;status?:unknown}:{};
+     const code=typeof err.code==='number'?String(err.code):typeof err.code==='string'&&/^[A-Z0-9_]{1,40}$/.test(err.code)?err.code:'SEM_CODIGO';
+     const status=typeof err.status==='number'?' / HTTP '+err.status:'';
+     console.warn('Nyvox Activity: falha ao abrir ('+code+status+').');
+     const payload={content:'**Não foi possível abrir o celular no Discord.**\nCódigo: '+code+status+'.\n-# Informe esse código à equipe. A prévia web continua disponível separadamente.',flags:MessageFlags.Ephemeral as const,allowedMentions:{parse:[] as []}};
+     if(i.replied||i.deferred)await i.followUp(payload).catch(()=>{});else await i.reply(payload);
+     return true;
     }
-    await i.reply({...phonePreview(d),flags:MessageFlags.Ephemeral});return true;
    }
    if(action==='previewweb'){await i.reply({...phonePreview(d),flags:MessageFlags.Ephemeral});return true;}
    if(action==='export'){await i.reply({content:'**Projeto finalizado — '+escapeMarkdown(d.name)+'**\nExtraia o ZIP, abra www/index.html e consulte README.md para Android. O rascunho continua disponível para alterações.',files:[{name:'nyvox-app.zip',attachment:appArchive(d)}],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}

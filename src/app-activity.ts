@@ -42,6 +42,9 @@ export function activityStartupDiagnostic(error:unknown){
 }
 const selections=new ActivitySelections();
 let server:Server|undefined,ready=false;
+let startupStatus='servidor ainda não inicializado';
+export function activityStatus(){return startupStatus;}
+export function recordActivityStartupFailure(e:unknown){startupStatus=activityStartupDiagnostic(e);}
 export function activityReady(){return ready;}
 export async function launchDraftActivity(i:ButtonInteraction,d:AppDraft){
  if(!ready||!i.guildId)return false;
@@ -55,7 +58,7 @@ export async function buildActivityBundle(){
  const options={entryPoints:[fileURLToPath(new URL('../activity/client.js',import.meta.url))],bundle:true,platform:'browser' as const,format:'iife' as const,target:['es2020'],minify:true,write:false,logLevel:'silent' as const};
  try{const {build}=await import('esbuild');const output=(await build(options)).outputFiles?.[0];if(!output)throw Error('Bundle ausente.');return output.text;}
  catch{console.warn('Nyvox Activity: esbuild nativo indisponível; tentando compilador WebAssembly.');}
- try{const {build,stop}=await import('esbuild-wasm');try{return (await build(options)).outputFiles[0].text;}finally{stop();}}
+ try{const {build,stop}=await import('esbuild-wasm');try{const output=(await build(options)).outputFiles?.[0];if(!output)throw Error('Bundle ausente.');return output.text;}finally{stop();}}
  catch{throw new ActivityStartupError('BUNDLE_FALHOU','Não foi possível compilar a interface. Verifique npm install e as dependências da Activity.');}
 }
 function json(res:ServerResponse,status:number,data:unknown){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
@@ -76,7 +79,7 @@ export async function exchangeIdentity(code:string,clientId:string,secret:string
  return {user:user.id,access_token:token.access_token};
 }
 export async function startActivityServer(store:AppStore,clientId:string){
- if(process.env.NYVOX_ACTIVITY_ENABLED?.trim().toLowerCase()!=='true'){console.log('Nyvox Activity: desativada por configuração.');return;}
+ if(process.env.NYVOX_ACTIVITY_ENABLED?.trim().toLowerCase()!=='true'){startupStatus='NYVOX_ACTIVITY_ENABLED não está definido como true';console.log('Nyvox Activity: desativada por configuração.');return;}
  const secret=process.env.NYVOX_ACTIVITY_CLIENT_SECRET?.trim();
  const port=Number(process.env.NYVOX_ACTIVITY_PORT||process.env.PORT||3000);
  if(!secret)throw new ActivityStartupError('CLIENT_SECRET_AUSENTE','NYVOX_ACTIVITY_CLIENT_SECRET não foi configurado.');
@@ -113,6 +116,6 @@ export async function startActivityServer(store:AppStore,clientId:string){
  });
  instanceServer.requestTimeout=20000;instanceServer.headersTimeout=10000;instanceServer.maxRequestsPerSocket=100;
  await new Promise<void>((resolve,reject)=>{instanceServer.once('error',reject);instanceServer.listen(port,'0.0.0.0',()=>{instanceServer.off('error',reject);resolve();});});
- server=instanceServer;ready=true;server.on('error',()=>{ready=false;console.error('Nyvox Activity: servidor indisponível.');});console.log('Nyvox Activity: servidor pronto na porta '+port);
+ server=instanceServer;ready=true;startupStatus='pronta';server.on('error',()=>{ready=false;startupStatus='servidor HTTP indisponível';console.error('Nyvox Activity: servidor indisponível.');});console.log('Nyvox Activity: servidor pronto na porta '+port);
 }
 export function closeActivityServer(){ready=false;server?.close();server=undefined;}
