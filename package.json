@@ -11,8 +11,9 @@
     "register": "node --env-file-if-exists=.env src/register.ts",
     "test": "node --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm test",
-    "check:live": "node scripts/check-live.ts"
+    "check": "npm run typecheck && npm run check:syntax && npm test",
+    "check:live": "node scripts/check-live.ts",
+    "check:syntax": "node --disable-warning=ExperimentalWarning scripts/check-syntax.mjs"
   },
   "dependencies": {
     "discord.js": "14.28.1",

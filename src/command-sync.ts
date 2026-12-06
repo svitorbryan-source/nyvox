@@ -7,7 +7,7 @@ export function preserveActivityEntry(body:readonly RESTPostAPIApplicationComman
  if(!entry||body.some(c=>c.type===4))return [...body];
  const clean:Record<string,unknown>={type:4,name:entry.name,description:entry.description,handler:entry.handler??2};
  for(const key of ['name_localizations','description_localizations','integration_types','contexts','default_member_permissions','nsfw'] as const){if(entry[key]!==undefined)clean[key]=entry[key];}
- return [...body,clean as RESTPostAPIApplicationCommandsJSONBody];
+ return [...body,clean as unknown as RESTPostAPIApplicationCommandsJSONBody];
 }
 export async function syncGlobalCommands(rest:REST,app:string,body:RESTPostAPIApplicationCommandsJSONBody[]){
  const route=Routes.applicationCommands(app);

@@ -28,7 +28,8 @@ export class ActivitySelections{
  }
 }
 export class ActivityStartupError extends Error{
- constructor(readonly code:string,message:string){super(message);}
+ readonly code:string;
+ constructor(code:string,message:string){super(message);this.code=code;}
 }
 export function activityStartupDiagnostic(error:unknown){
  if(error instanceof ActivityStartupError)return '['+error.code+'] '+error.message;
@@ -52,7 +53,7 @@ export async function launchDraftActivity(i:ButtonInteraction,d:AppDraft){
 }
 export async function buildActivityBundle(){
  const options={entryPoints:[fileURLToPath(new URL('../activity/client.js',import.meta.url))],bundle:true,platform:'browser' as const,format:'iife' as const,target:['es2020'],minify:true,write:false,logLevel:'silent' as const};
- try{const {build}=await import('esbuild');return (await build(options)).outputFiles[0].text;}
+ try{const {build}=await import('esbuild');const output=(await build(options)).outputFiles?.[0];if(!output)throw Error('Bundle ausente.');return output.text;}
  catch{console.warn('Nyvox Activity: esbuild nativo indisponível; tentando compilador WebAssembly.');}
  try{const {build,stop}=await import('esbuild-wasm');try{return (await build(options)).outputFiles[0].text;}finally{stop();}}
  catch{throw new ActivityStartupError('BUNDLE_FALHOU','Não foi possível compilar a interface. Verifique npm install e as dependências da Activity.');}
