@@ -8,7 +8,7 @@ const runner="import {readFileSync} from 'node:fs';\nimport RPC from 'discord-rp
 const button=(id:string,label:string,primary=false)=>new ButtonBuilder().setCustomId('nyvox:rich:'+id).setLabel(label).setStyle(primary?ButtonStyle.Primary:ButtonStyle.Secondary);
 export function richPanel(allowBanner=true){
  const {container,files}=panelHeader('rich','Nyvox Rich',undefined,allowBanner);
- container.addTextDisplayComponents(panelText('Personalize sua atividade no Discord.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Rich Presence** — Textos, imagens, cronômetro e links personalizados.')).addTextDisplayComponents(panelText('-# Integração local para computador. Android em desenvolvimento.')).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(button('configure','Configurar Rich',true),button('guide','Como usar'),button('stop','Encerrar atividade')));
+ container.addTextDisplayComponents(panelText('Personalize sua atividade no Discord.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Rich Presence** — Textos, imagens por link, cronômetro e botões personalizados.')).addTextDisplayComponents(panelText('-# Integração local para computador. Android em desenvolvimento.')).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(button('configure','Configurar Rich',true),button('guide','Como usar'),button('stop','Encerrar atividade')));
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
 function clean(v:string,max:number){
@@ -27,14 +27,20 @@ export function richConfig(applicationId:string,details:string,state:string,imag
  const d=clean(details,128),s=clean(state,128);
  if((d&&d.length<2)||(s&&s.length<2))throw new RuleError('Textos precisam de pelo menos 2 caracteres.');
  const keys=images.trim()?images.trim().split(/\r?\n/):[];
- if(keys.length>2||keys.some(k=>! /^[a-zA-Z0-9_-]{1,128}$/.test(k.trim())))throw new RuleError('Informe até duas chaves de imagens cadastradas na aplicação, uma por linha.');
+ if(keys.length>2)throw new RuleError('Informe até duas imagens, uma por linha.');
+ const assets=keys.map(k=>{
+  const value=k.trim();
+  if(/^[a-zA-Z0-9_-]{1,128}$/.test(value))return value;
+  if(!/^https:\/\//i.test(value))throw new RuleError('Use o link HTTPS direto da imagem ou uma chave cadastrada.');
+  return url(value);
+ });
  const lines=links.trim()?links.trim().split(/\r?\n/):[];
  if(lines.length>2)throw new RuleError('Use até dois botões.');
  const buttons=lines.map(line=>{const idx=line.indexOf('|');if(idx<1)throw new RuleError('Use o formato Nome | https://site.com');const label=clean(line.slice(0,idx),32);if(!label)throw new RuleError('Informe um nome para o botão.');return {label,url:url(line.slice(idx+1))};});
- return {applicationId:applicationId.trim(),timer:true,activity:{details:d,state:s,largeImageKey:keys[0]?.trim()??'',smallImageKey:keys[1]?.trim()??'',buttons}};
+ return {applicationId:applicationId.trim(),timer:true,activity:{details:d,state:s,largeImageKey:assets[0]??'',smallImageKey:assets[1]??'',buttons}};
 }
 export function richArchive(config:ReturnType<typeof richConfig>){
- return projectZip([{path:'presence.json',content:JSON.stringify(config,null,2)},{path:'package.json',content:JSON.stringify({name:'nyvox-rich-local',version:'1.0.0',private:true,type:'module',scripts:{start:'node rich.mjs'},dependencies:{'discord-rpc':'4.0.1'}},null,2)},{path:'rich.mjs',content:runner},{path:'README.md',content:'# Nyvox Rich\nComputador Windows, macOS ou Linux com Node.js e Discord desktop aberto.\n1. Extraia todos os arquivos.\n2. Abra um terminal na pasta, execute npm install e depois npm start.\n3. Confira sua atividade no perfil; Ctrl+C encerra. Edite presence.json para mudar dados e timer (true/false), então reinicie.\nO nome mostrado depende da aplicação registrada pelo Application ID. Imagens são chaves cadastradas nessa aplicação. Não use tokens ou senhas. O cliente usa RPC local, não envia credenciais ao Nyvox. Não funciona como serviço 24/7 remoto nem como APK Android.\n'}]);
+ return projectZip([{path:'presence.json',content:JSON.stringify(config,null,2)},{path:'package.json',content:JSON.stringify({name:'nyvox-rich-local',version:'1.0.0',private:true,type:'module',scripts:{start:'node rich.mjs'},dependencies:{'discord-rpc':'4.0.1'}},null,2)},{path:'rich.mjs',content:runner},{path:'README.md',content:'# Nyvox Rich\nComputador Windows, macOS ou Linux com Node.js e Discord desktop aberto.\n1. Extraia todos os arquivos.\n2. Abra um terminal na pasta, execute npm install e depois npm start.\n3. Confira sua atividade no perfil; Ctrl+C encerra. Edite presence.json para mudar dados e timer (true/false), então reinicie.\nO nome mostrado depende da aplicação registrada pelo Application ID. Imagens aceitam links HTTPS públicos e diretos (PNG, JPG, GIF ou WebP) ou chaves cadastradas nessa aplicação. Links privados ou expirados podem não funcionar. Não use tokens ou senhas. O cliente usa RPC local, não envia credenciais ao Nyvox. Não funciona como serviço 24/7 remoto nem como APK Android.\n'}]);
 }
 function modal(actor:string,appId:string){
  const field=(id:string,label:string,max:number,placeholder:string,paragraph=false)=>new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(paragraph?TextInputStyle.Paragraph:TextInputStyle.Short).setMaxLength(max).setRequired(false).setPlaceholder(placeholder);
@@ -42,7 +48,7 @@ function modal(actor:string,appId:string){
  new ActionRowBuilder<TextInputBuilder>().addComponents(field('app','Application ID público (não é token)',20,'ID da aplicação').setValue(appId)),
  new ActionRowBuilder<TextInputBuilder>().addComponents(field('details','Descrição',128,'Desenvolvendo projetos')),
  new ActionRowBuilder<TextInputBuilder>().addComponents(field('state','Status',128,'Vexora Community')),
- new ActionRowBuilder<TextInputBuilder>().addComponents(field('images','Imagens (chaves, uma por linha)',260,'imagem_principal\nimagem_secundaria',true)),
+ new ActionRowBuilder<TextInputBuilder>().addComponents(field('images','Imagens (links ou chaves, 1 por linha)',1030,'https://site.com/imagem.png\nhttps://site.com/logo.png',true)),
  new ActionRowBuilder<TextInputBuilder>().addComponents(field('links','Botões (Nome | URL, um por linha)',1100,'Meu perfil | https://example.com',true)));
 }
 export async function richInteraction(i:ButtonInteraction|ModalSubmitInteraction){
@@ -54,7 +60,7 @@ export async function richInteraction(i:ButtonInteraction|ModalSubmitInteraction
   if(rest.length)throw new RuleError('Ação inválida.');
   if(i.isButton()&&!actor){
    if(action==='configure'){await i.showModal(modal(i.user.id,i.applicationId));return true;}
-   if(action==='guide'){await reply('**Como usar**\nConfigure o Rich e baixe o ZIP privado. No computador com Node.js e Discord desktop, extraia o ZIP, execute `npm install` e `npm start`. O nome depende da aplicação registrada. Android ainda não disponível. Nenhum token necessário.');return true;}
+   if(action==='guide'){await reply('**Como usar**\nConfigure o Rich e baixe o ZIP privado. No computador com Node.js e Discord desktop, extraia o ZIP, execute `npm install` e `npm start`. Cole links HTTPS públicos das imagens, um por linha (grande e pequena), ou use chaves cadastradas. O nome depende da aplicação registrada. Android ainda não disponível. Nenhum token necessário.');return true;}
    if(action==='stop'){await reply('Para encerrar, pressione Ctrl+C no cliente local do Nyvox Rich. O painel não controla a sessão do seu dispositivo remotamente.');return true;}
   }
   if(i.isModalSubmit()&&action==='submit'&&actor===i.user.id){

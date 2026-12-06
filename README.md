@@ -5,7 +5,7 @@ Seu servidor, novas possibilidades.
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
 
 ## Nyvox Rich (prévia desktop)
-Use .rich para publicar o painel (mesmas regras dos donos). O membro configura textos, imagens e links e recebe um ZIP privado com cliente local Node.js. Extraia e execute npm install e npm start no computador com Discord desktop. O nome depende do Application ID registrado. Não recebe tokens nem mantém presença remota; Android ainda não está disponível. Banner específico: assets/nyvox-rich.png.
+Use .rich para publicar o painel (mesmas regras dos donos). O membro configura textos, imagens (links HTTPS diretos ou chaves cadastradas, uma por linha) e links de botões e recebe um ZIP privado com cliente local Node.js. Extraia e execute npm install e npm start no computador com Discord desktop. O nome depende do Application ID registrado. Não recebe tokens nem mantém presença remota; Android ainda não está disponível. Banner específico: assets/nyvox-rich.png.
 
 ## Nyvox Cloud
 Publique com .cloud (somente donos cadastrados com Gerenciar servidor; bot precisa de Gerenciar mensagens). O painel oferece Bot Hosting, Web Hosting e App Hosting, com seleção privada e importação guiada pelo GitHub nos provedores oficiais. Cada membro usa a própria conta no provedor. O Nyvox não recebe tokens, não executa deploys e não consulta métricas diretamente nesta versão. Limites e disponibilidade dependem dos provedores.
