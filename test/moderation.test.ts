@@ -52,6 +52,7 @@ test('authorized prefix commands delete before execution, send standalone respon
  events.length=0;await moderationCommand(msg('.ban '+targetId,false),s,logger);assert.deepEqual(events,[]);assert(dm.at(-1)?.includes('Gerenciar mensagens'));
  await moderationCommand(msg('.warn '+targetId+' Flood'),s,logger);assert.equal(s.warnings(g,targetId),1);
  events.length=0;await moderationCommand(msg('.up '+targetId+' Membro'),s,logger);assert.deepEqual(events,['delete','role','send']);
+ events.length=0;const beforeDm=dm.length;await moderationCommand(msg('.up '+targetId+' Desconhecido'),s,logger);assert.deepEqual(events,['delete','send']);assert.equal(dm.length,beforeDm);assert.equal(JSON.parse(posts.at(-1)!).content,'Cargo não encontrado ou nome duplicado. Use o ID ou a menção.');
  events.length=0;await moderationCommand(msg('.mute '+targetId+' 10m Spam'),s,logger);assert.deepEqual(events,['delete','timeout:600000','send']);assert(posts.at(-1)?.includes('10m'));
  events.length=0;await moderationCommand(msg('.unmute '+targetId+' Revisado'),s,logger);assert.deepEqual(events,['delete','timeout:null','send']);
  events.length=0;await moderationCommand(msg('.mute '+targetId+' 29d'),s,logger);assert.deepEqual(events,['delete']);assert(dm.at(-1)?.includes('28 dias'));

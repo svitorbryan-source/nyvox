@@ -8,7 +8,7 @@ import {RuleError} from './economy.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import type {Ticket} from './ticket-store.ts';
 import {topicFor} from './ticket-store.ts';
-export const LOG_TYPES=['punicoes','registro-de-tickets','editado','deletados','call','auto-mod','logs','avaliacao'] as const;
+export const LOG_TYPES=['punicoes','registro-de-tickets','call','auto-mod','logs','avaliacao'] as const;
 export type LogType=typeof LOG_TYPES[number];
 const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 export function resolveLogRoles(raw:string,roles:readonly {id:string;name:string}[]){
@@ -27,7 +27,7 @@ export const logsDefinition=new SlashCommandBuilder().setName('logs').setDescrip
 type Config={guild:string;kind:LogType;channel:string;role:string};
 export class StaffLogStore{
  private db:DatabaseSync;
- constructor(path:string){if(path!==':memory:')mkdirSync(dirname(path),{recursive:true});this.db=new DatabaseSync(path);this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_staff_logs(guild TEXT NOT NULL,kind TEXT NOT NULL,channel TEXT NOT NULL,role TEXT NOT NULL,PRIMARY KEY(guild,kind));');}
+ constructor(path:string){if(path!==':memory:')mkdirSync(dirname(path),{recursive:true});this.db=new DatabaseSync(path);this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_staff_logs(guild TEXT NOT NULL,kind TEXT NOT NULL,channel TEXT NOT NULL,role TEXT NOT NULL,PRIMARY KEY(guild,kind));');this.db.exec("DELETE FROM nyvox_staff_logs WHERE kind IN ('editado','deletados');");}
  close(){this.db.close();}
  list(g:string){return this.db.prepare('SELECT * FROM nyvox_staff_logs WHERE guild=?').all(g) as Config[];}
  get(g:string,k:LogType){return this.db.prepare('SELECT * FROM nyvox_staff_logs WHERE guild=? AND kind=?').get(g,k) as Config|undefined;}
@@ -78,18 +78,6 @@ export class StaffLogs{
   return this.emit(g,event==='avaliado'?'avaliacao':'registro-de-tickets','🎫 Ticket '+event,fields);
  }
  attach(client:Client){
-  client.on(Events.MessageUpdate,(before,after)=>{
-   if(!after.guild||!publicSource(after.guild,after.channelId)||after.author?.bot||after.webhookId||!after.editedTimestamp||(!before.partial&&before.content===after.content))return;
-   void this.emit(after.guild,'editado','✏️ Mensagem editada',[{name:'Autor',value:user(after.author?.id)},{name:'Canal',value:channel(after.channelId)},{name:'Mensagem',value:after.id}]);
-  });
-  client.on(Events.MessageDelete,m=>{
-   if(!m.guild||!publicSource(m.guild,m.channelId)||m.author?.bot||m.webhookId)return;
-   void this.emit(m.guild,'deletados','🗑️ Mensagem excluída',[{name:'Autor original',value:user(m.author?.id)},{name:'Canal',value:channel(m.channelId)},{name:'Mensagem',value:m.id}]);
-  });
-  client.on(Events.MessageBulkDelete,(messages,c)=>{
-   if(!('guild' in c)||!publicSource(c.guild,c.id))return;
-   void this.emit(c.guild,'deletados','🗑️ Exclusão em lote',[{name:'Canal',value:channel(c.id)},{name:'Quantidade',value:String(messages.size)}]);
-  });
   client.on(Events.VoiceStateUpdate,(a,b)=>{
    if(a.channelId===b.channelId||b.member?.user.bot)return;
    const from=publicSource(b.guild,a.channelId),to=publicSource(b.guild,b.channelId);

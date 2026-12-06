@@ -31,10 +31,11 @@ export function parseMuteDuration(raw:string){
  if(!Number.isSafeInteger(ms)||ms<1000||ms>28*86400000)throw new RuleError('Duração entre 1 segundo e 28 dias.');
  return {ms,label:String(Number(m[1]))+unit,reason:m[3]?.trim()||'Não informado'};
 }
+const ROLE_NOT_FOUND='Cargo não encontrado ou nome duplicado. Use o ID ou a menção.';
 export function resolveRole(raw:string,roles:readonly Role[]){
  const id=/^<@&(\d{17,20})>$/.exec(raw)?.[1]??(snow.test(raw)?raw:undefined);
  const hits=roles.filter(r=>id?r.id===id:r.name.toLocaleLowerCase('pt-BR')===raw.toLocaleLowerCase('pt-BR'));
- if(hits.length!==1)throw new RuleError('Cargo não encontrado ou nome duplicado. Use o ID ou a menção.');
+ if(hits.length!==1)throw new RuleError(ROLE_NOT_FOUND);
  return hits[0];
 }
 export function authorizeAction(action:Action,actor:GuildMember,target:GuildMember,me:GuildMember,role?:Role){
@@ -103,7 +104,11 @@ export async function moderationCommand(m:Message<true>,store:ModerationStore,lo
   await logs.emit(m.guild,p.action==='up'||p.action==='fakeban'?'logs':'punicoes',names[p.action],fields);
   const e=embed(names[p.action],p.action==='fakeban'?'**Simulação:** <@'+target.id+'> não foi banido.':'Ação concluída com sucesso.').addFields(fields).setTimestamp();
   await channel.send({embeds:[e],allowedMentions:noMentions}).catch(()=>fail('A ação foi registrada, mas não consegui publicar a confirmação. Caso '+caseId+'.'));
- }catch(e){await fail(e instanceof RuleError?e.message:'Não foi possível concluir o comando.');}
+ }catch(e){
+  if(e instanceof RuleError&&e.message===ROLE_NOT_FOUND){
+   if(m.channel.isSendable())await m.channel.send({content:ROLE_NOT_FOUND,allowedMentions:noMentions}).catch(()=>{});
+  }else await fail(e instanceof RuleError?e.message:'Não foi possível concluir o comando.');
+ }
  finally{if(key)busy.delete(key);}
  return true;
 }

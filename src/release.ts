@@ -3,14 +3,12 @@ export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',im
 // Public release notes only: describe actual user-visible changes, not work performed.
 // Do not list unchanged features, preserved files, GitHub, CI, tests or deployment details.
 // One concise line per change, with matching translations.
-export const RELEASE={version:'2.8.1',pt:[
- "Logs: configuração simplificada, sem seleção obrigatória de cargos.",
- "Vínculo individual dos canais de registros e validação das permissões do bot.",
- "Novo banner natalino roxo da Vexora."
+export const RELEASE={version:'2.8.2',pt:[
+ "Removidos os registros de mensagens editadas e excluídas.",
+ "O comando .up informa cargo inválido ou duplicado no próprio canal."
 ],en:[
- "Logs: simplified setup without mandatory role selection.",
- "Individual log channel linking and bot permission validation.",
- "New purple Christmas banner for Vexora."
+ "Removed edited and deleted message logs.",
+ "The .up command reports invalid or duplicate roles in the original channel."
 ]} as const;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
  return notes.pt.length>0&&notes.pt.length<=5&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)));
