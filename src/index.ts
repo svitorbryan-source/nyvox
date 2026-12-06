@@ -12,6 +12,7 @@ import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
 import { serverInteraction,serverPanelPayload } from './server-tools.ts';
 import {microbitPanel,microbitInteraction} from './microbit.ts';
 import {automationPanel,automationInteraction} from './automation.ts';
+import {cloudPanel,cloudInteraction} from './cloud.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
 import { ButtonBuilder,ButtonStyle } from 'discord.js';
 import { BioxLinks } from './biox.ts';
@@ -56,6 +57,7 @@ client.on(Events.InteractionCreate,async i=>{
   if(await ticketInteraction(i,tickets,staffLogs))return;
   if(i.isChatInputCommand()&&await staffLogs.interaction(i))return;
   if(i.isChatInputCommand()&&await changelogInteraction(i,changelogs))return;
+  if((i.isButton()||i.isStringSelectMenu()||i.isModalSubmit())&&await cloudInteraction(i))return;
   if((i.isButton()||i.isStringSelectMenu()||i.isModalSubmit())&&await automationInteraction(i))return;
   if((i.isButton()||i.isModalSubmit())&&await microbitInteraction(i))return;
   if((i.isButton()||i.isStringSelectMenu()||i.isModalSubmit())&&await serverInteraction(i))return;
@@ -212,16 +214,16 @@ client.on(Events.MessageCreate,async m=>{
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
     if(await publishBioxPromo(m))return;
-    const panelCommand=/^\.\s*(microbit|criarservidor|automation)(?:\s|$)/i.exec(m.content);
+    const panelCommand=/^\.\s*(microbit|criarservidor|automation|cloud)(?:\s|$)/i.exec(m.content);
     if(panelCommand){
       try{
         authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false);
-        if(!/^\.\s*(?:microbit|criarservidor|automation)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
+        if(!/^\.\s*(?:microbit|criarservidor|automation|cloud)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
         if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
         if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens para publicar o painel sem exibir o comando.');
         const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
         const kind=panelCommand[1].toLowerCase();
-        await m.channel.send(kind==='automation'?automationPanel(attach):kind==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
+        await m.channel.send(kind==='cloud'?cloudPanel(attach):kind==='automation'?automationPanel(attach):kind==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
         try{await m.delete();}catch{await m.author.send({content:'Painel publicado. Não consegui apagar o comando; apague apenas sua mensagem manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});}
       }catch(e){
         if(!(e instanceof RuleError))console.error('Falha ao publicar painel:',e instanceof Error?e.name:'Erro');
