@@ -21,7 +21,7 @@ export function parseAppSpec(raw:unknown):AppSpec{
  const p=obj(raw);
  if(p.theme!=='dark'&&p.theme!=='light'||typeof p.accent!=='string'||!/^#[0-9a-f]{6}$/i.test(p.accent)||!Array.isArray(p.pages)||p.pages.length<1||p.pages.length>5)throw new RuleError('A IA não retornou um aplicativo compatível. Tente uma descrição mais simples.');
  const pages=p.pages.map(v=>{const page=obj(v);if(!Array.isArray(page.blocks)||page.blocks.length<1||page.blocks.length>5)throw new RuleError('Use até cinco blocos por tela.');
-  return {title:str(page.title,28),blocks:page.blocks.map(b=>{const block=obj(b);const type=block.type;if(type!=='text'&&type!=='list'&&type!=='checklist'&&type!=='notes'&&type!=='counter'&&type!=='tasks')throw new RuleError('Recurso não suportado nesta versão do App Builder.');
+  return {title:str(page.title,28),blocks:page.blocks.map((b):Block=>{const block=obj(b);const type=block.type;if(type!=='text'&&type!=='list'&&type!=='checklist'&&type!=='notes'&&type!=='counter'&&type!=='tasks')throw new RuleError('Recurso não suportado nesta versão do App Builder.');
    const items=block.items??[];if(!Array.isArray(items)||items.length>8)throw new RuleError('Use até oito itens iniciais por bloco.');
    return {type,title:str(block.title,64),text:str(block.text??'',280,false),items:items.map(x=>str(x,100))};
   })};
