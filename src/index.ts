@@ -17,6 +17,7 @@ import {cloudPanel,cloudInteraction} from './cloud.ts';
 import {richPanel,richInteraction} from './rich.ts';
 import {appBuilderPanel,appBuilderInteraction} from './app-builder.ts';
 import {AppStore} from './app-store.ts';
+import {startActivityServer,closeActivityServer} from './app-activity.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
 import { ButtonBuilder,ButtonStyle } from 'discord.js';
 import { BioxLinks } from './biox.ts';
@@ -44,6 +45,7 @@ const giveaways=new Giveaways(path);
 const biox=new BioxLinks(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildModeration,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.AutoModerationExecution],partials:[Partials.Message],allowedMentions:{parse:[]}});
 staffLogs.attach(client);
+client.once(Events.ClientReady,c=>{void startActivityServer(apps,c.user.id).catch(()=>console.error('Nyvox Activity: configuração/servidor indisponível; usando prévia web.'));});
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('/ajuda | Nyvox V'+VERSION, {type:ActivityType.Playing});});
 client.once(Events.ClientReady,async c=>{
   if(process.env.NYVOX_REGISTER_SLASH==='false')return;
@@ -358,5 +360,5 @@ const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
 client.once(Events.ClientReady,()=>{void settleGiveaways();});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();apps.close();staffLogStore.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();apps.close();staffLogStore.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();staffLogStore.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();staffLogStore.close();db.close();process.exitCode=1;}

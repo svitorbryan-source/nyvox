@@ -15,7 +15,9 @@
     "check:live": "node scripts/check-live.ts"
   },
   "dependencies": {
-    "discord.js": "14.28.1"
+    "discord.js": "14.28.1",
+    "@discord/embedded-app-sdk": "2.5.0",
+    "esbuild": "0.25.12"
   },
   "devDependencies": {
     "typescript": "^5.8.3",

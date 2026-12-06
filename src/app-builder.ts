@@ -8,6 +8,7 @@ import type {AppDraft} from './app-render.ts';
 import {AppStore} from './app-store.ts';
 import {simulatorInteraction} from './app-simulator.ts';
 import {appPreviewUrl} from './app-preview.ts';
+import {activityReady,launchDraftActivity} from './app-activity.ts';
 const prefix='nyvox:app:';
 const button=(id:string,label:string,style=ButtonStyle.Secondary)=>new ButtonBuilder().setCustomId(prefix+id).setLabel(label).setStyle(style);
 export function appBuilderPanel(allowBanner=true){
@@ -25,7 +26,7 @@ function form(actor:string,d?:AppDraft){
 function result(actor:string,d:AppDraft){
  const key=actor+':'+d.id+':'+d.revision;
  const text='## '+escapeMarkdown(d.name)+'\n'+escapeMarkdown(d.spec.summary)+'\n\n**Telas:** '+d.spec.pages.map(p=>escapeMarkdown(p.title)).join(' · ')+'\n**Revisão:** '+d.revision+'\n\nAbra o celular virtual para testar o aplicativo. Depois, solicite alterações ou finalize o projeto.\n-# Rascunho privado por 7 dias.';
- return {content:text,components:[new ActionRowBuilder<ButtonBuilder>().addComponents(button('preview:'+key,'Ver prévia',ButtonStyle.Primary),button('edit:'+key,'Solicitar alterações'),button('export:'+key,'Finalizar e receber ZIP',ButtonStyle.Success)),new ActionRowBuilder<ButtonBuilder>().addComponents(button('remove:'+key,'Excluir projeto',ButtonStyle.Danger),button('list','Meus projetos'))],allowedMentions:{parse:[] as []}};
+ return {content:text,components:[new ActionRowBuilder<ButtonBuilder>().addComponents(button('preview:'+key,'Ver prévia',ButtonStyle.Primary),button('edit:'+key,'Solicitar alterações'),button('export:'+key,'Finalizar e receber ZIP',ButtonStyle.Success)),new ActionRowBuilder<ButtonBuilder>().addComponents(button('remove:'+key,'Excluir projeto',ButtonStyle.Danger),button('list','Meus projetos'),...(activityReady()?[button('previewweb:'+key,'Prévia no navegador')]:[]))],allowedMentions:{parse:[] as []}};
 }
 export function phonePreview(d:AppDraft){
  const url=appPreviewUrl(d);
@@ -54,7 +55,13 @@ export async function appBuilderInteraction(i:ButtonInteraction|StringSelectMenu
   if(id&&(!d||String(d.revision)!==version))throw new RuleError('Este rascunho mudou ou expirou. Abra Meus projetos.');
   if(i.isButton()&&actor===u&&d){
    if(action==='edit'){if(!aiAvailable())throw new RuleError('Geração temporariamente indisponível.');await i.showModal(form(u,d));return true;}
-   if(action==='preview'){await i.reply({...phonePreview(d),flags:MessageFlags.Ephemeral});return true;}
+   if(action==='preview'){
+    if(activityReady()){
+     try{if(await launchDraftActivity(i,d))return true;}catch{if(i.replied||i.deferred){await i.followUp({...phonePreview(d),flags:MessageFlags.Ephemeral}).catch(()=>{});return true;}}
+    }
+    await i.reply({...phonePreview(d),flags:MessageFlags.Ephemeral});return true;
+   }
+   if(action==='previewweb'){await i.reply({...phonePreview(d),flags:MessageFlags.Ephemeral});return true;}
    if(action==='export'){await i.reply({content:'**Projeto finalizado — '+escapeMarkdown(d.name)+'**\nExtraia o ZIP, abra www/index.html e consulte README.md para Android. O rascunho continua disponível para alterações.',files:[{name:'nyvox-app.zip',attachment:appArchive(d)}],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}
    if(action==='remove'){await i.reply({content:'Excluir este rascunho permanentemente?',components:[new ActionRowBuilder<ButtonBuilder>().addComponents(button('confirm:'+u+':'+d.id+':'+d.revision,'Confirmar exclusão',ButtonStyle.Danger))],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}
    if(action==='confirm'){if(!store.remove(g,u,d.id,d.revision))throw new RuleError('Projeto já alterado.');await i.update({content:'Projeto excluído.',components:[],allowedMentions:{parse:[]}});return true;}
