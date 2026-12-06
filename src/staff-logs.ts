@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync} from 'node:fs';
 import {dirname} from 'node:path';
-import {AuditLogEvent,ChannelType,Events,MessageFlags,PermissionFlagsBits as P,OverwriteType,SlashCommandBuilder,escapeMarkdown} from 'discord.js';
+import {AuditLogEvent,ChannelType,Events,MessageFlags,PermissionFlagsBits as P,SlashCommandBuilder} from 'discord.js';
 import type {Client,Guild,ChatInputCommandInteraction,TextChannel,Message} from 'discord.js';
 import {embed} from './views.ts';
 import {RuleError} from './economy.ts';
@@ -19,10 +19,9 @@ export function resolveLogRoles(raw:string,roles:readonly {id:string;name:string
 export function logType(name:string){return LOG_TYPES.find(k=>normalize(k)===normalize(name));}
 export const logsDefinition=new SlashCommandBuilder().setName('logs').setDescription('Registros administrativos do servidor').setDMPermission(false).setDefaultMemberPermissions(P.ManageGuild)
  .addSubcommand(s=>{
-  s.setName('configurar').setDescription('Vincule os canais de logs aos cargos autorizados').addRoleOption(o=>o.setName('equipe').setDescription('Cargo principal da equipe').setRequired(true));
-  for(let n=2;n<=8;n++)s.addRoleOption(o=>o.setName('equipe'+n).setDescription('Outro cargo autorizado (opcional)'));
-  return s;
+  return s.setName('configurar').setDescription('Vincule automaticamente os canais privados da categoria Logs');
  })
+ .addSubcommand(s=>s.setName('vincular').setDescription('Vincule um tipo de log a um canal privado').addStringOption(o=>o.setName('tipo').setDescription('Tipo de registro').setRequired(true).addChoices(...LOG_TYPES.map(k=>({name:k,value:k})))).addChannelOption(o=>o.setName('canal').setDescription('Canal de destino').addChannelTypes(ChannelType.GuildText).setRequired(true)))
  .addSubcommand(s=>s.setName('status').setDescription('Veja os canais vinculados'))
  .addSubcommand(s=>s.setName('desativar').setDescription('Desative todos os registros do servidor'));
 type Config={guild:string;kind:LogType;channel:string;role:string};
@@ -33,32 +32,18 @@ export class StaffLogStore{
  list(g:string){return this.db.prepare('SELECT * FROM nyvox_staff_logs WHERE guild=?').all(g) as Config[];}
  get(g:string,k:LogType){return this.db.prepare('SELECT * FROM nyvox_staff_logs WHERE guild=? AND kind=?').get(g,k) as Config|undefined;}
  configure(g:string,role:string|readonly string[],channels:Partial<Record<LogType,string>>){const encoded=typeof role==='string'?role:[...new Set(role)].sort().join(',');this.db.exec('BEGIN IMMEDIATE');try{this.disable(g);for(const k of LOG_TYPES){const c=channels[k];if(c)this.db.prepare('INSERT INTO nyvox_staff_logs VALUES (?,?,?,?)').run(g,k,c,encoded);}this.db.exec('COMMIT');}catch(e){this.db.exec('ROLLBACK');throw e;}}
+ link(g:string,k:LogType,c:string){this.db.prepare("INSERT INTO nyvox_staff_logs VALUES (?,?,?,?) ON CONFLICT(guild,kind) DO UPDATE SET channel=excluded.channel,role=excluded.role").run(g,k,c,'');}
  disable(g:string){this.db.prepare('DELETE FROM nyvox_staff_logs WHERE guild=?').run(g);}
 }
-export function destinationIssue(ch:TextChannel,roles:string|readonly string[]){
+// Discord permissions are authoritative; legacy role lists are deliberately ignored.
+export function destinationIssue(ch:TextChannel,_roles?:string|readonly string[]){
  const g=ch.guild,me=g.members.me;
- const allowed=new Set(typeof roles==='string'?roles.split(','):roles);
- const everyone=ch.permissionOverwrites.cache.get(g.id);
- if(!everyone?.deny.has(P.ViewChannel)||ch.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))return '@everyone precisa ter Ver canal negado';
+ const everyone=ch.permissionsFor(g.roles.everyone);
+ if(!everyone||everyone.has(P.ViewChannel))return '@everyone não pode visualizar o canal de logs';
  if(!me||!ch.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.EmbedLinks]))return 'Nyvox precisa de Ver canal, Enviar mensagens e Inserir links';
- if(allowed.has(g.id)||!allowed.size)return 'cargo de equipe inválido';
- const selected=[...allowed].map(id=>g.roles.cache.get(id)).filter(r=>r!==undefined&&!r.managed);
- if(selected.length!==allowed.size||!selected.some(r=>r&&ch.permissionsFor(r)?.has(P.ViewChannel)))return 'nenhum cargo selecionado consegue ver o canal';
- // Explicit role allow-list, plus native administrators and the bot's own managed integration role.
- for(const o of ch.permissionOverwrites.cache.values()){
-  if(!o.allow.has(P.ViewChannel))continue;
-  if(o.type===OverwriteType.Member){
-   if(o.id===me.id||o.id===g.ownerId)continue;
-   return 'acesso individual não autorizado (ID '+o.id+')';
-  }
-  const role=g.roles.cache.get(o.id);
-  if(!role)return 'cargo de acesso não identificado (ID '+o.id+')';
-  if(role.id!==g.id&&(role.permissions.has(P.Administrator)||role.managed&&role.tags?.botId===me.id||allowed.has(role.id)&&!role.managed))continue;
-  return 'cargo adicional não selecionado: '+escapeMarkdown(role.name).slice(0,80);
- }
  return null;
 }
-export function privateDestination(ch:TextChannel,roles:string|readonly string[]){return destinationIssue(ch,roles)===null;}
+export function privateDestination(ch:TextChannel,roles?:string|readonly string[]){return destinationIssue(ch,roles)===null;}
 function publicSource(g:Guild,id:string|null|undefined){
  if(!id)return false;
  const c=g.channels.cache.get(id);
@@ -81,7 +66,7 @@ export class StaffLogs{
   try{
    const c=await g.channels.fetch(cfg.channel,{force:true});
    const current=this.store.get(g.id,k);
-   if(!current||current.channel!==cfg.channel||current.role!==cfg.role||c?.type!==ChannelType.GuildText||!privateDestination(c,cfg.role))return;
+   if(!current||current.channel!==cfg.channel||c?.type!==ChannelType.GuildText||!privateDestination(c))return;
    await c.send({embeds:[logView(title,fields)],allowedMentions:noMentions});
   }catch{console.warn('Nyvox: falha ao publicar registro '+k);}
   finally{const n=(pending.get(g.id)??1)-1;if(n)pending.set(g.id,n);else pending.delete(g.id);}
@@ -125,10 +110,8 @@ export class StaffLogs{
    const action=admin.get(e.action);if(action&&!(ownCase&&e.action===AuditLogEvent.MemberRoleUpdate))void this.emit(g,'logs','📋 '+action,[{name:'Responsável',value:user(e.executorId)},{name:'Registro Discord',value:e.id}]);
   });
  }
- async configureGuild(g:Guild,roleIds:readonly string[]){
+ async configureGuild(g:Guild){
    await g.roles.fetch();
-   const ids=[...new Set(roleIds)];
-   if(!ids.length||ids.length>8||ids.some(id=>id===g.id||!g.roles.cache.has(id)||g.roles.cache.get(id)?.managed))throw new RuleError('Selecione apenas cargos de equipe, não @everyone nem cargos de integração.');
    await g.members.fetchMe({force:true});
    const all=await g.channels.fetch();
    const cats=all.filter(c=>c?.type===ChannelType.GuildCategory&&normalize(c.name)==='logs');
@@ -138,14 +121,23 @@ export class StaffLogs{
    for(const k of LOG_TYPES){
     const matches=[...all.values()].filter((c):c is TextChannel=>c?.type===ChannelType.GuildText&&c.parentId===category.id&&logType(c.name)===k);
     if(matches.length!==1){issues.push(k+': '+(matches.length?'duplicado':'ausente'));continue;}
-    const issue=destinationIssue(matches[0],ids);if(issue){issues.push(k+': '+issue);continue;}
+    const issue=destinationIssue(matches[0]);if(issue){issues.push(k+': '+issue);continue;}
     mapped[k]=matches[0].id;
    }
-   if(!Object.keys(mapped).length)throw new RuleError('Nenhum canal válido:\n'+issues.join('\n').slice(0,1500)+'\nSelecione todos os cargos de equipe que têm acesso.');
-   this.store.configure(g.id,ids,mapped);
+   if(!Object.keys(mapped).length)throw new RuleError('Nenhum canal válido:\n'+issues.join('\n').slice(0,1500)+'\nConfira as permissões do Nyvox e de @everyone.');
+   this.store.configure(g.id,[],mapped);
    return '✅ Logs configurados:\n'+Object.entries(mapped).map(([k,c])=>k+': '+channel(c)).join('\n')+(issues.length?'\nNão vinculados (ausentes, duplicados ou permissões incompatíveis): '+issues.join('\n').slice(0,900):'')+'\nPara punições e auditoria, conceda Ver registro de auditoria ao Nyvox. AutoMod depende das regras nativas do Discord.';
  }
- status(g:string){const rows=this.store.list(g);return rows.length?rows.map(x=>x.kind+': '+channel(x.channel)).join('\n')+'\nCargos autorizados: '+rows[0].role.split(',').map(id=>'<@&'+id+'>').join(', '):'Nenhum canal configurado.';}
+ async linkGuild(g:Guild,raw:string,id:string){
+   const k=logType(raw);if(!k)throw new RuleError('Tipo de registro inválido.');
+   await g.roles.fetch();await g.members.fetchMe({force:true});
+   const c=await g.channels.fetch(id,{force:true});
+   if(c?.type!==ChannelType.GuildText||c.guild.id!==g.id)throw new RuleError('Escolha um canal de texto deste servidor.');
+   const issue=destinationIssue(c);if(issue)throw new RuleError(issue);
+   this.store.link(g.id,k,c.id);
+   return '✅ '+k+': '+channel(c.id);
+ }
+ status(g:string){const rows=this.store.list(g);return rows.length?rows.map(x=>x.kind+': '+channel(x.channel)).join('\n')+'\nAcesso controlado pelas permissões dos canais no Discord.':'Nenhum canal configurado.';}
  async prefix(m:Message<true>){
   const match=/^\.\s*logs?(?:\s+([\s\S]*))?$/i.exec(m.content.trim());if(!match)return false;
   const send=async(content:string)=>{await m.author.send({content,allowedMentions:noMentions}).catch(()=>{});};
@@ -156,10 +148,10 @@ export class StaffLogs{
    const raw=(match[1]??'status').trim(),g=m.guild;
    if(/^status$/i.test(raw)){await send(this.status(g.id));return true;}
    if(/^desativar$/i.test(raw)){this.store.disable(g.id);await send('Registros desativados.');return true;}
-   const cfg=/^configurar\s+([\s\S]+)$/i.exec(raw);
-   if(!cfg)throw new RuleError('Use .logs configurar @Staff, @Suporte (ou IDs/nomes separados por vírgula), .logs status ou .logs desativar.');
-   await g.roles.fetch();const ids=resolveLogRoles(cfg[1],[...g.roles.cache.values()]);
-   await send(await this.configureGuild(g,ids));
+   const link=/^vincular\s+(\S+)\s+(?:<#(\d{17,20})>|(\d{17,20}))$/i.exec(raw);
+   if(link){await send(await this.linkGuild(g,link[1],link[2]??link[3]));return true;}
+   if(!/^configurar(?:\s+[\s\S]+)?$/i.test(raw))throw new RuleError('Use .logs configurar, .logs vincular tipo #canal, .logs status ou .logs desativar.');
+   await send(await this.configureGuild(g));
   }catch(e){await send(e instanceof RuleError?e.message:'Não foi possível configurar os logs.');}
   return true;
  }
@@ -170,11 +162,10 @@ export class StaffLogs{
    const g=i.guild,sub=i.options.getSubcommand();
    if(sub==='desativar'){this.store.disable(g.id);await i.reply({content:'Registros desativados.',flags:MessageFlags.Ephemeral});return true;}
    if(sub==='status'){await i.reply({content:this.status(g.id),flags:MessageFlags.Ephemeral,allowedMentions:noMentions});return true;}
-   if(sub!=='configurar')throw new RuleError('Comando inválido.');
+   if(sub!=='configurar'&&sub!=='vincular')throw new RuleError('Comando inválido.');
    await i.deferReply({flags:MessageFlags.Ephemeral});
-   const role=i.options.getRole('equipe',true);
-   const roles=[role,...Array.from({length:7},(_,n)=>i.options.getRole('equipe'+(n+2))).filter(r=>r!==null)];
-   await i.editReply({content:await this.configureGuild(g,roles.map(r=>r.id)),allowedMentions:noMentions});
+   const result=sub==='vincular'?await this.linkGuild(g,i.options.getString('tipo',true),i.options.getChannel('canal',true).id):await this.configureGuild(g);
+   await i.editReply({content:result,allowedMentions:noMentions});
   }catch(e){const msg=e instanceof RuleError?e.message:'Não foi possível configurar os logs.';if(i.deferred||i.replied)await i.editReply(msg).catch(()=>{});else await i.reply({content:msg,flags:MessageFlags.Ephemeral}).catch(()=>{});}
   return true;
  }
