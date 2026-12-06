@@ -4,7 +4,7 @@ import {StaffLogStore,LOG_TYPES,logType,logsDefinition,logView,destinationIssue,
 import {PermissionFlagsBits as P,PermissionsBitField,OverwriteType,Collection} from 'discord.js';
 import type {TextChannel} from 'discord.js';
 import {TicketStore} from '../src/ticket-store.ts';
-test('oito canais reconhecidos por nome, configuração isolada',()=>{const d=new StaffLogStore(':memory:');try{for(const k of LOG_TYPES)assert.equal(logType('🗂️┃'+k),k);assert.equal(logType('📁┃punições'),'punicoes');assert.equal(logType('📁┃avaliação'),'avaliacao');assert.equal(logType('changelogs'),undefined);d.configure('g','staff',{call:'c',logs:'l'});assert.equal(d.get('g','call')?.channel,'c');assert.equal(d.get('other','call'),undefined);d.configure('g','staff',{logs:'new'});assert.equal(d.get('g','call'),undefined);d.disable('g');assert.equal(d.list('g').length,0);assert.equal(logsDefinition.toJSON().options?.length,3);}finally{d.close();}});
+test('oito canais reconhecidos por nome, configuração isolada',()=>{const d=new StaffLogStore(':memory:');try{for(const k of LOG_TYPES)assert.equal(logType('🗂️┃'+k),k);assert.equal(logType('📁┃punições'),'punicoes');assert.equal(logType('📁┃avaliação'),'avaliacao');assert.equal(logType('changelogs'),undefined);d.configure('g','staff',{call:'c',logs:'l'});assert.equal(d.get('g','call')?.channel,'c');assert.equal(d.get('other','call'),undefined);d.configure('g','staff',{logs:'new'});assert.equal(d.get('g','call'),undefined);d.disable('g');assert.equal(d.list('g').length,0);assert.equal(logsDefinition.toJSON().options?.length,4);}finally{d.close();}});
 test('avaliação só do último ticket do próprio membro e uma vez',()=>{const d=new TicketStore(':memory:');try{const c={guild:'g',role:'r',category:'c',panel:'p',message:'m'};d.reserve(c,'u','suporte','1',1000);d.attach('g','1','x');assert.throws(()=>d.rate('g','u',5,2000));d.finish('g','1','staff',2000);assert.throws(()=>d.rate('g','x',5,3000));assert.throws(()=>d.rate('g','u',6,3000));assert.throws(()=>d.rate('other','u',5,3000));assert.equal(d.rate('g','u',5,3000).id,'1');assert.throws(()=>d.rate('g','u',4,3000));}finally{d.close();}});
 test('registro contém somente campos fornecidos, horário e identidade Nyvox',()=>{const e=logView('Mensagem excluída',[{name:'Mensagem',value:'id'}],1000).toJSON();assert.equal(e.footer?.text,'Nyvox • Logs');assert.equal(e.fields?.length,1);assert.equal(e.timestamp,'1970-01-01T00:00:01.000Z');});
 
@@ -15,21 +15,20 @@ function channelMock(){
  const me={id:'bot'};
  const overwrite=(id:string,allow:bigint,deny=0n,type=OverwriteType.Role)=>({id,type,allow:new PermissionsBitField(allow),deny:new PermissionsBitField(deny)});
  const overwrites=new Collection([['g',overwrite('g',0n,P.ViewChannel)],['s',overwrite('s',P.ViewChannel)],['t',overwrite('t',P.ViewChannel)],['b',overwrite('b',P.ViewChannel)]]);
- const ch={guild:{id:'g',ownerId:'owner',members:{me},roles:{everyone,cache:roles}},permissionOverwrites:{cache:overwrites},permissionsFor:(x:{id:string})=>new PermissionsBitField(x.id==='bot'?[P.ViewChannel,P.SendMessages,P.EmbedLinks]:x.id==='g'?[]:[P.ViewChannel])} as unknown as TextChannel;
- return {ch,overwrites,overwrite};
+ let publicChannel=false,botCanSend=true;
+ const ch={guild:{id:'g',ownerId:'owner',members:{me},roles:{everyone,cache:roles}},permissionOverwrites:{cache:overwrites},permissionsFor:(x:{id:string})=>new PermissionsBitField(x.id==='bot'?(botCanSend?[P.ViewChannel,P.SendMessages,P.EmbedLinks]:[P.ViewChannel]):x.id==='g'?(publicChannel?[P.ViewChannel]:[]):[P.ViewChannel])} as unknown as TextChannel;
+ return {ch,overwrites,overwrite,setPublic:(v:boolean)=>{publicChannel=v;},setBotCanSend:(v:boolean)=>{botCanSend=v;}};
 }
-test('logs aceitam vários cargos escolhidos e o cargo gerenciado do próprio bot, sem liberar VIP',()=>{
- const {ch,overwrites,overwrite}=channelMock();
- assert.match(destinationIssue(ch,['s'])!,/Suporte/);
- assert(privateDestination(ch,['s','t']));
+test('logs respeitam permissões existentes sem exigir cargos selecionados',()=>{
+ const {ch,overwrites,overwrite,setPublic,setBotCanSend}=channelMock();
+ assert(privateDestination(ch));
+ assert(privateDestination(ch,['s']));
  assert(privateDestination(ch,'s,t'));
  overwrites.set('u',overwrite('u',P.ViewChannel));
- assert.match(destinationIssue(ch,['s','t'])!,/VIP/);
- overwrites.delete('u');
+ assert(privateDestination(ch,['s']));
  overwrites.set('person',overwrite('person',P.ViewChannel,0n,OverwriteType.Member));
- assert(!privateDestination(ch,['s','t']));
- overwrites.delete('person');
- overwrites.delete('g');
- assert(!privateDestination(ch,['s','t']));
+ assert(privateDestination(ch));
+ setPublic(true);assert.match(destinationIssue(ch)!,/@everyone/);
+ setPublic(false);setBotCanSend(false);assert.match(destinationIssue(ch)!,/Nyvox/);
 });
-test('configuração múltipla persiste sem migração e comandos têm oito opções',()=>{const d=new StaffLogStore(':memory:');try{d.configure('g',['t','s','s'],{logs:'a'});assert.equal(d.get('g','logs')?.role,'s,t');assert.equal(d.get('other','logs'),undefined);d.configure('g','s',{logs:'b'});assert.equal(d.get('g','logs')?.role,'s');const config=logsDefinition.toJSON().options?.find(x=>x.name==='configurar');assert(config&&'options' in config);assert.equal(config.options?.length,8);}finally{d.close();}});
+test('configuração legada permanece legível, vínculo individual preserva demais canais',()=>{const d=new StaffLogStore(':memory:');try{d.configure('g',['t','s','s'],{logs:'a'});assert.equal(d.get('g','logs')?.role,'s,t');assert.equal(d.get('other','logs'),undefined);d.configure('g','s',{logs:'b'});assert.equal(d.get('g','logs')?.role,'s');const config=logsDefinition.toJSON().options?.find(x=>x.name==='configurar');assert(config&&'options' in config);assert.equal(config.options?.length??0,0);d.link('g','call','c');assert.equal(d.get('g','logs')?.channel,'b');assert.equal(d.get('g','call')?.channel,'c');d.link('g','call','d');assert.equal(d.get('g','call')?.channel,'d');}finally{d.close();}});
