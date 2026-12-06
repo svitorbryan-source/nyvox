@@ -17,7 +17,7 @@ export function parseModeration(content:string){
  const m=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)(?:\s+([\s\S]*))?$/i.exec(content.trim());if(!m)return null;
  const action=m[1].toLowerCase() as Action;
  const args=/^(?:<@!?(\d{17,20})>|(\d{17,20}))(?:\s+([\s\S]*))?$/.exec((m[2]??'').trim());
- if(!args)throw new RuleError('Use .'+action+' @membro '+(action==='up'?'@cargo, ID ou nome do cargo':'[motivo]')+'.');
+ if(!args)throw new RuleError('Use .'+action+' @membro '+(action==='up'?'@cargo, ID ou nome do cargo':action==='mute'?'10m [motivo]':'[motivo]')+'.');
  const rest=(args[3]??'').trim();
  if(action==='up'&&!rest)throw new RuleError('Informe o cargo por menção, ID ou nome exato.');
  if(rest.length>400||/[\x00-\x1f\x7f]/.test(rest))throw new RuleError('Use um texto de até 400 caracteres, em uma linha.');
@@ -68,7 +68,7 @@ export class ModerationStore{
 const busy=new Set<string>(),noMentions={parse:[] as []};
 export async function moderationCommand(m:Message<true>,store:ModerationStore,logs:StaffLogs){
  if(!/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)(?:\s|$)/i.test(m.content))return false;
- const fail=(text:string)=>m.author.send({content:text,allowedMentions:noMentions}).catch(()=>{});
+ const fail=async(text:string)=>{if(m.channel.isSendable())await m.channel.send({content:text,allowedMentions:noMentions}).catch(()=>{});};
  let key:string|undefined,caseId:string|undefined;
  try{
   const action=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)/i.exec(m.content)![1].toLowerCase() as Action;
@@ -104,11 +104,7 @@ export async function moderationCommand(m:Message<true>,store:ModerationStore,lo
   await logs.emit(m.guild,p.action==='up'||p.action==='fakeban'?'logs':'punicoes',names[p.action],fields);
   const e=embed(names[p.action],p.action==='fakeban'?'**Simulação:** <@'+target.id+'> não foi banido.':'Ação concluída com sucesso.').addFields(fields).setTimestamp();
   await channel.send({embeds:[e],allowedMentions:noMentions}).catch(()=>fail('A ação foi registrada, mas não consegui publicar a confirmação. Caso '+caseId+'.'));
- }catch(e){
-  if(e instanceof RuleError&&e.message===ROLE_NOT_FOUND){
-   if(m.channel.isSendable())await m.channel.send({content:ROLE_NOT_FOUND,allowedMentions:noMentions}).catch(()=>{});
-  }else await fail(e instanceof RuleError?e.message:'Não foi possível concluir o comando.');
- }
+ }catch(e){await fail(e instanceof RuleError?e.message:'Não foi possível concluir o comando.');}
  finally{if(key)busy.delete(key);}
  return true;
 }

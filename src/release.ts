@@ -5,10 +5,12 @@ export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',im
 // One concise line per change, with matching translations.
 export const RELEASE={version:'2.8.2',pt:[
  "Removidos os registros de mensagens editadas e excluídas.",
- "O comando .up informa cargo inválido ou duplicado no próprio canal."
+ "Erros de moderação são exibidos no canal do comando, sem DM.",
+ "Orientação de uso do mute inclui a duração."
 ],en:[
  "Removed edited and deleted message logs.",
- "The .up command reports invalid or duplicate roles in the original channel."
+ "Moderation errors appear in the original channel, without DMs.",
+ "Mute usage instructions include the duration."
 ]} as const;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
  return notes.pt.length>0&&notes.pt.length<=5&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)));

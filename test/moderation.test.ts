@@ -49,13 +49,16 @@ test('authorized prefix commands delete before execution, send standalone respon
  function msg(content:string,deletable=true){return {content,guild,guildId:g,author:{id:actorId,send:async(x:{content:string})=>{dm.push(x.content);}},deletable,delete:async()=>{events.push('delete');},channel:{isSendable:()=>true,send:async(x:unknown)=>{events.push('send');posts.push(JSON.stringify(x));}}} as unknown as Message<true>;}
  await moderationCommand(msg('.fakeban '+targetId),s,logger);assert.deepEqual(events,['delete','send']);assert(posts[0].includes('Simulação'));assert(logs[0].startsWith('logs:'));
  events.length=0;await moderationCommand(msg('.kick '+targetId+' Spam'),s,logger);assert.deepEqual(events,['delete','kick','send']);assert(logs[1].startsWith('punicoes:'));
- events.length=0;await moderationCommand(msg('.ban '+targetId,false),s,logger);assert.deepEqual(events,[]);assert(dm.at(-1)?.includes('Gerenciar mensagens'));
+ events.length=0;await moderationCommand(msg('.ban '+targetId,false),s,logger);assert.deepEqual(events,['send']);assert(JSON.parse(posts.at(-1)!).content.includes('Gerenciar mensagens'));assert.equal(dm.length,0);
  await moderationCommand(msg('.warn '+targetId+' Flood'),s,logger);assert.equal(s.warnings(g,targetId),1);
  events.length=0;await moderationCommand(msg('.up '+targetId+' Membro'),s,logger);assert.deepEqual(events,['delete','role','send']);
  events.length=0;const beforeDm=dm.length;await moderationCommand(msg('.up '+targetId+' Desconhecido'),s,logger);assert.deepEqual(events,['delete','send']);assert.equal(dm.length,beforeDm);assert.equal(JSON.parse(posts.at(-1)!).content,'Cargo não encontrado ou nome duplicado. Use o ID ou a menção.');
  events.length=0;await moderationCommand(msg('.mute '+targetId+' 10m Spam'),s,logger);assert.deepEqual(events,['delete','timeout:600000','send']);assert(posts.at(-1)?.includes('10m'));
  events.length=0;await moderationCommand(msg('.unmute '+targetId+' Revisado'),s,logger);assert.deepEqual(events,['delete','timeout:null','send']);
- events.length=0;await moderationCommand(msg('.mute '+targetId+' 29d'),s,logger);assert.deepEqual(events,['delete']);assert(dm.at(-1)?.includes('28 dias'));
+ events.length=0;await moderationCommand(msg('.mute '+targetId+' 29d'),s,logger);assert.deepEqual(events,['delete','send']);assert(JSON.parse(posts.at(-1)!).content.includes('28 dias'));assert.equal(dm.length,0);
+ for(const command of ['up','ban','kick','warn','fakeban','mute','unmute']){events.length=0;await moderationCommand(msg('.'+command),s,logger);assert.deepEqual(events,['delete','send']);assert(JSON.parse(posts.at(-1)!).content.startsWith('Use .'+command+' @membro '));assert.equal(dm.length,0);}
+ assert.throws(()=>parseModeration('.mute'),/10m/);
+ events.length=0;const denied=msg('.ban '+targetId);(denied.guild.members as unknown as {fetch:()=>Promise<GuildMember>}).fetch=async()=>member(actorId,10,0n);await moderationCommand(denied,s,logger);assert.deepEqual(events,['send']);assert(JSON.parse(posts.at(-1)!).content.includes('permissão'));assert.equal(dm.length,0);
  }finally{s.close();}
 });
 test('prefix log status and disable share the slash configuration and delete invocations',async()=>{
