@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {PUBLIC_CATEGORIES,helpView,publicHelpCategory,helpInteraction} from '../src/help.ts';
+import {PUBLIC_CATEGORIES,HELP_SECTIONS,helpView,publicHelpCategory,helpInteraction} from '../src/help.ts';
 import {definitions} from '../src/commands.ts';
 import {VERSION} from '../src/release.ts';
 import type {Interaction} from 'discord.js';
@@ -21,7 +21,7 @@ test('menu navega pelas categorias públicas, exemplos respeitam prefixos e vers
  assert(helpView('123','economia').embed.toJSON().description?.includes('\x60.saldo\x60'));
  assert(helpView('123','utilidades').embed.toJSON().description?.includes('\x60/avatar\x60'));
  assert.throws(()=>helpView('123','equipe'));assert.throws(()=>helpView('123','servidor'));
- for(const c of PUBLIC_CATEGORIES){const v=helpView('123',c.id).embed.toJSON();assert(!v.fields?.length);assert(v.description&&v.description.length<=4096);for(const [,,example] of c.items)assert(v.description.includes('\x60'+example+'\x60'));} assert(!e.fields?.length);assert(e.description?.includes('86 comandos • 13 categorias'));assert(e.description?.includes('Atendimento** · 1 comando'));
+ for(const c of PUBLIC_CATEGORIES){const v=helpView('123',c.id).embed.toJSON();assert(!v.fields?.length);assert(v.description&&v.description.length<=4096);for(const [,,example] of c.items)assert(v.description.includes('\x60'+example+'\x60'));} assert.equal(e.fields?.length,4);assert(e.footer?.text?.includes('13 categorias'));assert(e.fields?.some(f=>f.value.includes('Atendimento')));
 });
 test('menu só pode ser navegado por quem o abriu e não revela categoria restrita',async()=>{
  let updated=false,replied=false;
@@ -30,4 +30,18 @@ test('menu só pode ser navegado por quem o abriu e não revela categoria restri
  mock.user.id='123';mock.values=['equipe'];replied=false;
  assert(await helpInteraction(mock as unknown as Interaction));assert(replied);assert(!updated);
  mock.values=['economia'];replied=false;assert(await helpInteraction(mock as unknown as Interaction));assert(updated);assert(!replied);
+});
+
+test('a central agrupa todas as categorias uma única vez e mostra descrições no menu',()=>{
+ const ids=HELP_SECTIONS.flatMap(s=>[...s.ids]);
+ assert.equal(new Set(ids).size,ids.length);
+ assert.deepEqual([...ids].sort(),PUBLIC_CATEGORIES.map(c=>c.id).sort());
+ const home=helpView('123');const menu=home.row.toJSON().components[0];
+ assert('options' in menu);
+ assert.equal(menu.placeholder,'Selecione uma categoria');
+ assert(menu.options.every(o=>!o.default&&Boolean(o.description)));
+ const page=helpView('123','atendimento');const e=page.embed.toJSON();
+ assert(e.footer?.text?.endsWith('1 comando'));
+ const selected=page.row.toJSON().components[0];assert('options' in selected);
+ assert.deepEqual(selected.options.filter(o=>o.default).map(o=>o.value),['atendimento']);
 });
