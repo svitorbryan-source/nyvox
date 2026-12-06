@@ -170,6 +170,17 @@ export class Economy {
       this.db.prepare('UPDATE progression SET mission_claimed=1 WHERE guild_id=? AND user_id=?').run(g,u);
     });
   }
+  communityReward(g:string,u:string,event:string,amount:number){
+    if(!/^[a-f0-9]{16}$/.test(event)||!Number.isSafeInteger(amount)||amount<1||amount>100)throw new RuleError('Recompensa inválida.');
+    return this.transaction(()=>{
+      const op='community:'+g+':'+event+':'+u;
+      if(this.db.prepare('SELECT 1 FROM operations WHERE id=?').get(op))return false;
+      this.ensure(g,u);
+      if(this.profile(g,u).balance>MAX_BALANCE-amount)throw new RuleError('Limite de saldo atingido.');
+      this.once(op);this.db.prepare('UPDATE accounts SET balance=balance+? WHERE guild_id=? AND user_id=?').run(amount,g,u);
+      return true;
+    });
+  }
   audit(id:string,g:string,u:string,action:string){
     this.db.prepare('INSERT OR IGNORE INTO notice_audit VALUES (?,?,?,?,?)').run(id,g,u,action,Date.now());
   }
