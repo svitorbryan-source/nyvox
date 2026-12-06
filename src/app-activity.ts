@@ -27,6 +27,18 @@ export class ActivitySelections{
   return {...draft,icon:''};
  }
 }
+export class ActivityStartupError extends Error{
+ constructor(readonly code:string,message:string){super(message);}
+}
+export function activityStartupDiagnostic(error:unknown){
+ if(error instanceof ActivityStartupError)return '['+error.code+'] '+error.message;
+ const code=error&&typeof error==='object'&&'code' in error?String(error.code):'';
+ if(code==='EADDRINUSE')return '[EADDRINUSE] A porta já está ocupada.';
+ if(code==='EACCES')return '[EACCES] A hospedagem recusou a abertura da porta.';
+ if(code==='ENOENT')return '[ENOENT] Arquivo da Activity ou executável não encontrado.';
+ if(code==='ERR_MODULE_NOT_FOUND'||code==='MODULE_NOT_FOUND')return '[DEPENDENCIA_AUSENTE] Execute npm install novamente.';
+ return '[INICIALIZACAO] Falha inesperada ao iniciar o servidor.';
+}
 const selections=new ActivitySelections();
 let server:Server|undefined,ready=false;
 export function activityReady(){return ready;}
@@ -39,9 +51,11 @@ export async function launchDraftActivity(i:ButtonInteraction,d:AppDraft){
  return true;
 }
 export async function buildActivityBundle(){
- const {build}=await import('esbuild');
- const result=await build({entryPoints:[fileURLToPath(new URL('../activity/client.js',import.meta.url))],bundle:true,platform:'browser',format:'iife',target:['es2020'],minify:true,write:false,logLevel:'silent'});
- return result.outputFiles[0].text;
+ const options={entryPoints:[fileURLToPath(new URL('../activity/client.js',import.meta.url))],bundle:true,platform:'browser' as const,format:'iife' as const,target:['es2020'],minify:true,write:false,logLevel:'silent' as const};
+ try{const {build}=await import('esbuild');return (await build(options)).outputFiles[0].text;}
+ catch{console.warn('Nyvox Activity: esbuild nativo indisponível; tentando compilador WebAssembly.');}
+ try{const {build,stop}=await import('esbuild-wasm');try{return (await build(options)).outputFiles[0].text;}finally{stop();}}
+ catch{throw new ActivityStartupError('BUNDLE_FALHOU','Não foi possível compilar a interface. Verifique npm install e as dependências da Activity.');}
 }
 function json(res:ServerResponse,status:number,data:unknown){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 async function body(req:IncomingMessage){
@@ -61,13 +75,17 @@ export async function exchangeIdentity(code:string,clientId:string,secret:string
  return {user:user.id,access_token:token.access_token};
 }
 export async function startActivityServer(store:AppStore,clientId:string){
- if(process.env.NYVOX_ACTIVITY_ENABLED!=='true')return;
+ if(process.env.NYVOX_ACTIVITY_ENABLED?.trim().toLowerCase()!=='true'){console.log('Nyvox Activity: desativada por configuração.');return;}
  const secret=process.env.NYVOX_ACTIVITY_CLIENT_SECRET?.trim();
  const port=Number(process.env.NYVOX_ACTIVITY_PORT||process.env.PORT||3000);
- if(!secret||!Number.isInteger(port)||port<1||port>65535||!/^\d{17,20}$/.test(clientId))throw Error('Configure NYVOX_ACTIVITY_CLIENT_SECRET e a porta.');
- const asset=(name:string)=>readFileSync(new URL('../site/'+name,import.meta.url),'utf8');
+ if(!secret)throw new ActivityStartupError('CLIENT_SECRET_AUSENTE','NYVOX_ACTIVITY_CLIENT_SECRET não foi configurado.');
+ if(!Number.isInteger(port)||port<1||port>65535)throw new ActivityStartupError('PORTA_INVALIDA','NYVOX_ACTIVITY_PORT/PORT deve ser um número de 1 a 65535.');
+ if(!/^\d{17,20}$/.test(clientId))throw new ActivityStartupError('CLIENT_ID_INVALIDO','O ID da aplicação é inválido.');
+ console.log('Nyvox Activity: configuração presente; preparando interface na porta '+port+'.');
+ const asset=(name:string)=>{try{return readFileSync(new URL('../site/'+name,import.meta.url),'utf8');}catch{throw new ActivityStartupError('ASSET_AUSENTE','Arquivo necessário da Activity ausente: '+name);}};
  const html=asset('app-preview.html').replace('<script defer src="/app-runtime.js"></script><script defer src="/app-preview.js"></script>','<meta name="discord-client-id" content="'+clientId+'"><script defer src="/app-runtime.js"></script><script defer src="/activity.js"></script>').replace('Carregando seu projeto…','Conectando ao Discord…');
  const files=new Map([['/',['text/html; charset=utf-8',html]],['/app-runtime.css',['text/css; charset=utf-8',asset('app-runtime.css')]],['/app-preview.css',['text/css; charset=utf-8',asset('app-preview.css')]],['/app-runtime.js',['text/javascript; charset=utf-8',asset('app-runtime.js')]],['/activity.js',['text/javascript; charset=utf-8',await buildActivityBundle()]]]);
+ console.log('Nyvox Activity: interface compilada; iniciando servidor HTTP.');
  let concurrent=0,attempts:number[]=[];
  const instanceServer=createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=()');

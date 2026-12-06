@@ -17,7 +17,8 @@ import {cloudPanel,cloudInteraction} from './cloud.ts';
 import {richPanel,richInteraction} from './rich.ts';
 import {appBuilderPanel,appBuilderInteraction} from './app-builder.ts';
 import {AppStore} from './app-store.ts';
-import {startActivityServer,closeActivityServer} from './app-activity.ts';
+import {startActivityServer,closeActivityServer,activityStartupDiagnostic} from './app-activity.ts';
+import {syncGlobalCommands,commandErrorCode} from './command-sync.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
 import { ButtonBuilder,ButtonStyle } from 'discord.js';
 import { BioxLinks } from './biox.ts';
@@ -45,18 +46,18 @@ const giveaways=new Giveaways(path);
 const biox=new BioxLinks(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildModeration,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.AutoModerationExecution],partials:[Partials.Message],allowedMentions:{parse:[]}});
 staffLogs.attach(client);
-client.once(Events.ClientReady,c=>{void startActivityServer(apps,c.user.id).catch(()=>console.error('Nyvox Activity: configuração/servidor indisponível; usando prévia web.'));});
+client.once(Events.ClientReady,c=>{void startActivityServer(apps,c.user.id).catch(e=>console.error('Nyvox Activity: '+activityStartupDiagnostic(e)+' Usando prévia web.'));});
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('/ajuda | Nyvox V'+VERSION, {type:ActivityType.Playing});});
 client.once(Events.ClientReady,async c=>{
   if(process.env.NYVOX_REGISTER_SLASH==='false')return;
   try{
     const rest=new REST({version:'10'}).setToken(token);
     const body=definitions.map(d=>d.toJSON());
-    await rest.put(Routes.applicationCommands(c.user.id),{body});
+    await syncGlobalCommands(rest,c.user.id,body);
     const guild=process.env.DISCORD_GUILD_ID?.trim();
     if(guild&&/^\d{17,20}$/.test(guild)&&c.guilds.cache.has(guild))await rest.put(Routes.applicationGuildCommands(c.user.id,guild),{body});
     console.log('Slash commands sincronizados: '+body.length);
-  }catch{console.error('Falha ao sincronizar slash commands. Use npm run register.');}
+  }catch(e){console.error('Falha ao sincronizar slash commands: '+commandErrorCode(e)+'. Use npm run register.');}
 });
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
