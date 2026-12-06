@@ -4,7 +4,7 @@ import {PUBLIC_CATEGORIES,helpView,publicHelpCategory,helpInteraction} from '../
 import {definitions} from '../src/commands.ts';
 import {VERSION} from '../src/release.ts';
 import type {Interaction} from 'discord.js';
-const restricted=['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','microbit','automation','cloud','economia','changelog','logs'];
+const restricted=['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','microbit','automation','cloud','rich','economia','changelog','logs'];
 test('ajuda pública exclui comandos administrativos e categorias vazias',()=>{
  const items=PUBLIC_CATEGORIES.flatMap(c=>c.items);
  const names=items.map(x=>x[0]);
