@@ -79,6 +79,11 @@ function refreshPublic(client:Client,store:EventRequests,g:string,id:string,bloc
  const task=(edits.get(id)??Promise.resolve()).catch(()=>{}).then(async()=>{const r=store.get(g,id);if(!r?.public_channel||!r.public_message)return;const c=await channel(client,g,r.public_channel,blocked);if(!c)return;const m=await c.messages.fetch(r.public_message);if(m.author.id===client.user?.id){const latest=store.get(g,id)!;await m.edit(publicEvent(latest,store.count(id)));}}).catch(()=>{console.warn('Nyvox: painel de evento não atualizado.');});edits.set(id,task);void task.finally(()=>{if(edits.get(id)===task)edits.delete(id);});return task;
 }
 export async function eventRequestInteraction(i:ButtonInteraction|ModalSubmitInteraction,store:EventRequests,community:CommunityStore,db:Economy,blocked:Blocked){
+ if(i.isButton()&&i.customId==='nyvox:community:active'){
+  const g=i.guildId,p=g?community.panel(g,'eventos'):undefined;if(!g||!p||p.channel!==i.channelId||p.message!==i.message.id||i.message.author.id!==i.client.user.id||blocked(g,p.channel))return false;
+  const entries=[...community.active(g).filter(r=>r.channel===p.channel).map(r=>({title:r.title,channel:r.channel,message:r.message})),...store.active(g).filter(r=>r.public_channel===p.channel).map(r=>({title:r.title,channel:r.public_channel,message:r.public_message}))];
+  await i.reply({content:entries.length?entries.map(r=>'**'+esc(r.title)+'** — https://discord.com/channels/'+g+'/'+r.channel+'/'+r.message).join('\n'):'Nenhum evento ativo no momento.',flags:MessageFlags.Ephemeral,allowedMentions:noMentions}).catch(()=>{});return true;
+ }
  if(!i.customId.startsWith(prefix))return false;
  const reply=async(content:string)=>{if(i.deferred||i.replied)await i.editReply({content,components:[],allowedMentions:noMentions});else await i.reply({content,flags:MessageFlags.Ephemeral,allowedMentions:noMentions});};
  try{
@@ -100,7 +105,7 @@ export async function eventRequestInteraction(i:ButtonInteraction|ModalSubmitInt
    authorizePanelPublication(u,i.memberPermissions?.has(P.ManageGuild)??false);
    if(cid!==r.review_channel||i.message.id!==r.review_message||store.review(g)!==cid||!await channel(i.client,g,cid,blocked,true))throw new RuleError('Use o registro original no canal privado de análise.');
    await i.deferReply({flags:MessageFlags.Ephemeral});
-   const pub=community.panel(g,'eventos');if(action==='approve'&&(!pub||!await channel(i.client,g,pub.channel,blocked)))throw new RuleError('Canal de eventos indisponível.');
+   const pub=community.panel(g,'eventos');if(action==='approve'){const destination=pub?await channel(i.client,g,pub.channel,blocked):null;if(!destination||!destination.permissionsFor(destination.guild.roles.everyone)?.has(P.ViewChannel))throw new RuleError('O canal de eventos precisa estar disponível aos membros.');}
    const result=store.decide(g,id,u,action==='approve'?'approved':'rejected',action==='approve'?pub!.channel:null);
    db.audit(i.id,g,u,'Solicitação de evento '+result.status+' '+id);
    await i.message.edit(reviewCard(result)).catch(()=>{});

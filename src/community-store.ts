@@ -101,6 +101,7 @@ export class CommunityStore{
   this.db.prepare('INSERT OR IGNORE INTO nyvox_community_votes VALUES (?,?,?)').run(id,u,value);
   return {correct:value===p.answer,reward:p.reward,repeat:Boolean(old)};
  }
+ recent(g:string,k:'showcase'|'sugestoes',c:string){return this.db.prepare("SELECT * FROM nyvox_community_posts WHERE guild=? AND kind=? AND channel=? AND message IS NOT NULL AND status<>'removed' ORDER BY created DESC LIMIT 8").all(g,k,c) as Post[];}
  active(g:string,now=Date.now()){return this.db.prepare("SELECT * FROM nyvox_community_posts WHERE guild=? AND kind='eventos' AND status='open' AND message IS NOT NULL AND expires>? ORDER BY created DESC LIMIT 5").all(g,now) as Post[];}
  expired(now=Date.now()){return this.db.prepare("SELECT * FROM nyvox_community_posts WHERE kind='eventos' AND status='open' AND expires<=? LIMIT 50").all(now) as Post[];}
  closeEvent(g:string,id:string){this.db.prepare("UPDATE nyvox_community_posts SET status='closed' WHERE guild=? AND id=? AND kind='eventos'").run(g,id);}

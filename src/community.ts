@@ -5,6 +5,7 @@ import {authorizePanelPublication} from './owners.ts';
 import {RuleError} from './economy.ts';
 import type {Economy} from './economy.ts';
 import {removeInvocation} from './command-cleanup.ts';
+import {eventRequestButtons} from './event-requests.ts';
 import {CommunityStore,cleanText,projectCategory,projectURL,SHOWCASE_CATEGORIES,parseSchedule,dueSlot,scheduleLabel} from './community-store.ts';
 import type {Kind,Post,Cadence} from './community-store.ts';
 
@@ -14,17 +15,17 @@ const button=(id:string,label:string,style=ButtonStyle.Secondary)=>new ButtonBui
 const row=(...buttons:ButtonBuilder[])=>new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
 const titles={showcase:'Nyvox Showcase',sugestoes:'Nyvox Sugestões',eventos:'Nyvox Eventos'};
 const descriptions={
- showcase:'Compartilhe seus projetos com a comunidade. Aplicativos, bots, sites, jogos e designs são bem-vindos.',
- sugestoes:'Ajude a comunidade a evoluir. Envie uma ideia e acompanhe a votação dos membros.',
- eventos:'Participe dos quizzes e desafios da comunidade. Os anúncios são publicados automaticamente quando a equipe configura a agenda.'
+ showcase:'**Seu trabalho merece ser visto.**\nUm espaço para criadores, desenvolvedores e designers da Vexora.',
+ sugestoes:'**O futuro da Vexora também depende de você.**\nCompartilhe ideias e ajude a definir nossas próximas melhorias.',
+ eventos:'**Crie experiências. Reúna a comunidade.**\nParticipe de desafios ou proponha seu próprio evento.'
 };
 export function communityPanel(kind:Kind,allowBanner=true){
  const {container,files}=panelHeader(kind,titles[kind],undefined,allowBanner);
  container.addTextDisplayComponents(panelText(descriptions[kind])).addSeparatorComponents(panelSeparator());
- if(kind==='showcase')container.addTextDisplayComponents(panelText('**Como participar**\n1. Envie um projeto original ou autorizado.\n2. Informe nome, categoria, descrição e, se desejar, link e imagem.\n3. Conheça outros projetos e deixe sua curtida.\n\n**Regras**\nSem spam, golpes, links maliciosos, conteúdo impróprio ou divulgação sem autorização.\nA equipe pode remover publicações. Links são enviados pelos membros; verifique antes de acessar.')).addActionRowComponents(row(button('open:showcase','Divulgar projeto',ButtonStyle.Primary)));
- if(kind==='sugestoes')container.addTextDisplayComponents(panelText('**Como funciona**\nEnvie uma sugestão clara e construtiva. Cada membro tem um voto, que pode alterar ou remover. A decisão final é da equipe.\n\n**Regras**\nSem ofensas, flood, dados pessoais ou sugestões repetidas. Respeite opiniões diferentes.')).addActionRowComponents(row(button('open:sugestoes','Enviar sugestão',ButtonStyle.Primary)));
- if(kind==='eventos')container.addTextDisplayComponents(panelText('**Quiz diário e desafio semanal**\nConsulte os horários, abra um evento ativo e responda à pergunta. Cada membro tem uma tentativa; respostas corretas recebem moedas virtuais do Nyvox.\n\n**Regras**\nSem automação, contas alternativas para obter recompensas, spam ou abuso. Eventos encerrados não aceitam novas respostas.')).addActionRowComponents(row(button('agenda','Consultar agenda',ButtonStyle.Primary),button('active','Eventos ativos')));
- container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Vexora • Nyvox'));
+ if(kind==='showcase')container.addTextDisplayComponents(panelText('### ✦ Explore e compartilhe\n**01 ·** Divulgue seu projeto original ou autorizado.\n**02 ·** Escolha uma categoria e adicione descrição, link e imagem.\n**03 ·** Descubra criações e apoie outros membros.')).addActionRowComponents(row(button('open:showcase','Divulgar projeto',ButtonStyle.Primary),button('browse:showcase','Ver publicações'))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Sem spam, golpes ou conteúdo impróprio. Links são enviados pelos membros; verifique antes de acessar.'));
+ if(kind==='sugestoes')container.addTextDisplayComponents(panelText('### ✦ Da ideia à decisão\n**01 ·** Envie uma sugestão objetiva.\n**02 ·** A comunidade vota a favor ou contra.\n**03 ·** Os donos analisam a proposta e registram a decisão.')).addActionRowComponents(row(button('open:sugestoes','Enviar sugestão',ButtonStyle.Primary),button('browse:sugestoes','Ver sugestões'))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Um voto por membro. Sem ofensas, flood, dados pessoais ou propostas repetidas.'));
+ if(kind==='eventos')container.addTextDisplayComponents(panelText('### ✦ Eventos da comunidade\n**Solicite** um evento ou sorteio, descreva sua ideia e o prêmio.\n**Acompanhe** a análise dos donos e receba a decisão por DM.\n**Participe** dos eventos aprovados e dos quizzes automáticos.')).addActionRowComponents(eventRequestButtons()).addActionRowComponents(row(button('active','Eventos ativos',ButtonStyle.Secondary),button('agenda','Consultar agenda'))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Participação gratuita. Sem spam, automação ou abuso de recompensas.'));
+ container.addTextDisplayComponents(panelText('-# VEXORA / NYVOX'));
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 function field(id:string,label:string,max:number,required=true,long=false,placeholder?:string){
@@ -41,7 +42,7 @@ export function communityPost(p:Post,count:{up:number;down:number;total:number},
  const c=new ContainerBuilder().setAccentColor(PANEL_COLOR);
  const text=escapeMarkdown(p.title),body=escapeMarkdown(p.body);
  const open=p.status==='open'&&(p.kind!=='eventos'||p.expires>now);
- c.addTextDisplayComponents(panelText('## '+text));
+ c.addTextDisplayComponents(panelText('-# VEXORA / '+(p.kind==='showcase'?'SHOWCASE':p.kind==='sugestoes'?'SUGESTÕES':'EVENTOS')+'\n## '+text));
  if(p.kind==='eventos'){
   const answers=JSON.parse(p.options) as string[];
   c.addTextDisplayComponents(panelText(body+'\n\n'+answers.map((v,n)=>String.fromCharCode(65+n)+'. '+escapeMarkdown(v)).join('\n')+'\n\n**Recompensa:** '+p.reward+' moedas virtuais\n**Participantes:** '+count.total+'\n**Encerra:** <t:'+Math.floor(p.expires/1000)+':R>'));
@@ -50,10 +51,10 @@ export function communityPost(p:Post,count:{up:number;down:number;total:number},
  }else if(p.status==='removed'){
   c.addTextDisplayComponents(panelText('Publicação removida pela equipe.'));
  }else{
-  c.addTextDisplayComponents(panelText(body+'\n\n**Autor:** <@'+p.actor+'>'+(p.kind==='showcase'?'\n**Categoria:** '+escapeMarkdown(p.category):'')+'\n**Publicado:** <t:'+Math.floor(p.created/1000)+':R>'));
+  c.addTextDisplayComponents(panelText(body)).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Autor** <@'+p.actor+'>'+(p.kind==='showcase'?'  •  **'+escapeMarkdown(p.category)+'**':'')+'\n-# Publicado <t:'+Math.floor(p.created/1000)+':R>'));
   if(p.kind==='showcase'){
    if(p.image)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(p.image).setDescription('Imagem do projeto')));
-   c.addTextDisplayComponents(panelText('**Curtidas:** '+count.up));
+   c.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Apoio da comunidade** · '+count.up+' curtida'+(count.up===1?'':'s')));
    if(open){
     const buttons=[button('up:'+p.id,'Curtir · '+count.up,ButtonStyle.Primary)];
     if(p.url)buttons.push(new ButtonBuilder().setLabel('Visitar projeto').setStyle(ButtonStyle.Link).setURL(p.url));
@@ -62,7 +63,7 @@ export function communityPost(p:Post,count:{up:number;down:number;total:number},
    }
   }else{
    const total=count.up+count.down,pct=total?Math.round(count.up/total*100):0;
-   c.addTextDisplayComponents(panelText('**Votação**\nA favor: '+count.up+' · Contra: '+count.down+'\n'+(total?'Apoio: '+pct+'%':'Nenhum voto ainda')+'\n**Status:** '+(p.status==='approved'?'Aprovada':p.status==='rejected'?'Rejeitada':'Em votação')));
+   const blocks=total?Math.round(pct/10):0;const bar='█'.repeat(blocks)+'░'.repeat(10-blocks);c.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**'+(p.status==='approved'?'✓ Aprovada':p.status==='rejected'?'✕ Rejeitada':'◷ Em votação')+'**\n'+bar+'  '+(total?pct+'% de apoio':'Sem votos')+'\n**A favor:** '+count.up+'  •  **Contra:** '+count.down+'\n-# '+total+' voto'+(total===1?'':'s')));
    if(open)c.addActionRowComponents(row(button('up:'+p.id,'A favor · '+count.up,ButtonStyle.Success),button('down:'+p.id,'Contra · '+count.down,ButtonStyle.Danger))).addActionRowComponents(row(button('approve:'+p.id,'Aprovar',ButtonStyle.Secondary),button('reject:'+p.id,'Rejeitar',ButtonStyle.Secondary)));
   }
  }
@@ -131,6 +132,7 @@ export async function communityInteraction(i:ButtonInteraction|ModalSubmitIntera
   if(i.isButton()&&i.message.author.id!==i.client.user.id)throw new RuleError('Painel inválido.');
   function panel(kind:Kind,id:string){const p=store.panel(g,kind);if(!p||p.channel!==i.channelId||p.message!==id)throw new RuleError('Abra o painel atual.');return p;}
   if(i.isButton()&&action==='open'&&(a==='showcase'||a==='sugestoes')&&!b&&!c){panel(a,i.message.id);await i.showModal(communityModal(a,u,i.message.id));return true;}
+  if(i.isButton()&&action==='browse'&&(a==='showcase'||a==='sugestoes')&&!b&&!c){panel(a,i.message.id);const recent=store.recent(g,a,channelId);await reply(recent.length?recent.map(p=>'**'+escapeMarkdown(p.title)+'** — [Abrir publicação](https://discord.com/channels/'+g+'/'+p.channel+'/'+p.message+')').join('\n'):'Nenhuma publicação disponível.');return true;}
   if(i.isButton()&&(action==='agenda'||action==='active')&&!a){panel('eventos',i.message.id);
    if(action==='agenda'){const s=store.schedules(g);await reply(s.length?s.map(scheduleLabel).join('\n'):'Nenhum horário configurado pela equipe.');}
    else{const active=store.active(g);await reply(active.length?active.map(p=>p.title+' — https://discord.com/channels/'+g+'/'+p.channel+'/'+p.message).join('\n'):'Nenhum evento ativo no momento.');}return true;
