@@ -31,7 +31,7 @@ export function requestDM(r:EventRequest,stage:'sent'|'decision'){
  const text=stage==='sent'?'## Solicitação enviada\nSua proposta **'+esc(r.title)+'** foi enviada para a equipe da Vexora e está sendo analisada. Você receberá uma nova mensagem com a decisão.':r.status==='rejected'?'## Solicitação recusada\nSua proposta **'+esc(r.title)+'** foi recusada pelos donos da Vexora. Você poderá enviar outra proposta com mais detalhes.':'## Solicitação aprovada\nSua proposta **'+esc(r.title)+'** foi aprovada pelos donos da Vexora. '+(r.public_message&&r.public_channel?'[Ver evento](https://discord.com/channels/'+r.guild+'/'+r.public_channel+'/'+r.public_message+')':'A publicação será feita no canal de eventos.');
  return {content:text+'\n-# Vexora • Nyvox • '+r.id,allowedMentions:noMentions};
 }
-export function privateReview(c:TextChannel){return !c.permissionsFor(c.guild.roles.everyone)?.has(P.ViewChannel);}
+export function privateReview(c:TextChannel){return c.permissionsFor(c.guild.roles.everyone)?.has(P.ViewChannel)===false;}
 type Blocked=(g:string,c:string)=>boolean;
 async function channel(client:Client,g:string,id:string,blocked:Blocked,priv=false){const c=await client.channels.fetch(id).catch(()=>null);if(c?.type!==ChannelType.GuildText||c.guildId!==g||blocked(g,id)||priv&&!privateReview(c))return null;const me=c.guild.members.me??await c.guild.members.fetchMe().catch(()=>null);return me&&c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory])?c:null;}
 const jobs=new Map<string,Promise<void>>();
@@ -43,13 +43,13 @@ function deliver(client:Client,store:EventRequests,g:string,id:string,blocked:Bl
    const c=await channel(client,g,r.review_channel,blocked,true);if(!c)return;
    const m=await c.send({...reviewCard(r),nonce:r.id,enforceNonce:true});store.reviewPosted(g,id,m.id);r=store.get(g,id)!;
   }
-  if(r.status==='pending'&&r.review_message&&r.sent_dm===0){
-   let ok=false;try{const u=await client.users.fetch(r.actor);await u.send(requestDM(r,'sent'));ok=true;}catch{}store.dm(g,id,'sent',ok);
+  if(r.review_message&&r.sent_dm===0){
+   let ok=false;try{const u=await client.users.fetch(r.actor);await u.send(requestDM(r,'sent'));ok=true;}catch{}store.dm(g,id,'sent',ok);r=store.get(g,id)!;
   }
   if(r.status==='approved'&&!r.public_message&&r.public_channel){
    const c=await channel(client,g,r.public_channel,blocked);
    if(c&&c.permissionsFor(c.guild.roles.everyone)?.has(P.ViewChannel)){
-    const m=await c.send({...publicEvent(r,store.count(id)),nonce:r.id+'-pub',enforceNonce:true});store.publicPosted(g,id,m.id);r=store.get(g,id)!;
+    try{const m=await c.send({...publicEvent(r,store.count(id)),nonce:r.id+'-pub',enforceNonce:true});store.publicPosted(g,id,m.id);r=store.get(g,id)!;}catch{console.warn('Nyvox: publicação de evento aprovada pendente.');}
    }
   }
   if(r.status!=='pending'&&r.decision_dm===0){
