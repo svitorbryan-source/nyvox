@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Script} from 'node:vm';
+import {startSimulator,simulatorInteraction} from '../src/app-simulator.ts';
+import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {appPreviewUrl} from '../src/app-preview.ts';
 import {readFileSync} from 'node:fs';
@@ -35,3 +37,20 @@ test('preview link is self-contained, compressed and opens the shared runtime',(
  const js=readFileSync(new URL('../site/app-runtime.js',import.meta.url),'utf8');assert(appHTML(d).includes(js));
  assert.doesNotThrow(()=>new Script(js));assert(url.href.length<=1800);
 });
+
+test('simulator opens an actual interactive Discord panel, respects member ownership and navigates',async()=>{
+ const store=new AppStore(':memory:');
+ try{
+  const d=store.create('g','u','Vexox','',parseAppSpec({...raw,pages:[...raw.pages,{title:'Outros',blocks:[{type:'counter',title:'Pontos'}]}]}));
+  const p=startSimulator('g','u',d);const select=p.components[0].toJSON().components[0];assert('custom_id' in select);
+  const updates:any[]=[],replies:any[]=[];
+  const mock={guildId:'g',user:{id:'other'},customId:select.custom_id,values:['1'],isButton:()=>false,isStringSelectMenu:()=>true,isModalSubmit:()=>false,reply:async(x:unknown)=>{replies.push(x);},update:async(x:unknown)=>{updates.push(x);}};
+  await simulatorInteraction(mock as unknown as import('discord.js').StringSelectMenuInteraction,store);assert.equal(replies.length,1);assert.equal(updates.length,0);
+  mock.user.id='u';await simulatorInteraction(mock as unknown as import('discord.js').StringSelectMenuInteraction,store);assert.equal(updates.length,1);assert(updates[0].embeds[0].toJSON().description.includes('Outros'));
+  const counter=updates[0].components[2].toJSON().components[1];assert.equal(counter.label,'+');
+  await simulatorInteraction({...mock,customId:counter.custom_id,isButton:()=>true,isStringSelectMenu:()=>false} as unknown as ButtonInteraction,store);
+  assert(updates[1].embeds[0].toJSON().description.includes('**1**'));
+  assert.equal(store.get('g','u',d.id)?.revision,1);
+ }finally{store.close();}
+});
+test('app builder uses corrected banner',()=>{const p=appBuilderPanel();assert.equal(createHash('sha1').update('blob '+p.files[0].attachment.length+'\0').update(p.files[0].attachment).digest('hex'),'a28be48d73427ab21e8bc59e2649c766b55b58c4');});
