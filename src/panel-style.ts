@@ -9,7 +9,7 @@ const art:Record<Artwork,string[]>={
  ticket:['file_000000005f28820e84dcfaa2abaf759c.png','geral-nyvox.png','geral-nyvox.jpg'],
  changelog:['file_00000000b160820e842df05c47f4e210.png','recado-nyvox.png','recado-nyvox.jpg'],
  microbit:['file_000000005d74820eb831562c53ca5a10.png','Nyvox-banner.png'],
- server:['server-builder.png','Nyvox-banner.png','geral-nyvox.png','geral-nyvox.jpg']
+ server:['server-builder.png','file_0000000000a4820e921d1be9f4ecea65.png','Nyvox-banner.png','geral-nyvox.png','geral-nyvox.jpg']
 };
 export function panelArtwork(kind:Artwork){
  for(const source of art[kind]){

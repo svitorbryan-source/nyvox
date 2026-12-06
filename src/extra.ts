@@ -1,4 +1,4 @@
-import {SlashCommandBuilder,escapeMarkdown} from 'discord.js';
+import {SlashCommandBuilder,escapeMarkdown,PermissionFlagsBits} from 'discord.js';
 import {serverPanel} from './server-tools.ts';
 import {dashboardPanel} from './dashboard.ts';
 import {BIOX_URL} from './biox.ts';
@@ -9,7 +9,7 @@ import {RuleError} from './economy.ts';
 import type {Economy} from './economy.ts';
 import type {Giveaways} from './giveaways.ts';
 import type {CommandContext} from './commands.ts';
-import {ownerFor,authorizeGiveaway,authorizeSay} from './owners.ts';
+import {ownerFor,authorizeGiveaway,authorizeSay,authorizePanelPublication} from './owners.ts';
 import {managementMenu} from './management.ts';
 import {quiz,answer,challenge,move,memory,pair} from './games.ts';
 import {SOURCES,parseOffer} from './promotions.ts';
@@ -18,7 +18,7 @@ const amount=(n:string,d:string,max=1000000000000)=>cmd(n,d).addIntegerOption(o=
 const code=(n:string,d:string)=>cmd(n,d).addStringOption(o=>o.setName('codigo').setDescription('Código opcional; sem código abre o menu').setMaxLength(20));
 const target=(n:string,d:string)=>cmd(n,d).addUserOption(o=>o.setName('usuario').setDescription('Outro membro').setRequired(true));
 export const extraDefinitions=[
- cmd('criarservidor','Publique o painel Criar servidor'),
+ cmd('criarservidor','Publique o painel Criar servidor (donos)').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
  cmd('dashboard','Abra seu painel web Nyvox'),
  cmd('biox','Veja a BioX vinculada a um membro').addUserOption(o=>o.setName('usuario').setDescription('Membro do servidor')),
  cmd('vincular','Vincule sua BioX com um código temporário').addStringOption(o=>o.setName('username').setDescription('Username BioX; omita para confirmar').setMinLength(3).setMaxLength(24)),
@@ -42,7 +42,7 @@ export async function extra(i:CommandContext,db:Economy,gw:Giveaways){
  const owner=()=>{if(!ownerFor(u))throw new RuleError('Comando exclusivo dos donos do Nyvox.');};
  switch(i.commandName){
  case 'criarservidor':{
-  if(!i.canManageGuild)throw new RuleError('Somente quem pode gerenciar este servidor pode publicar os painéis.');
+  authorizePanelPublication(u,i.canManageGuild??false);
   const p=serverPanel('build');return i.reply(p.embed,[p.row]);
  }
  case 'dashboard':{const p=dashboardPanel(u);return i.reply(p.embed,[p.row]);}

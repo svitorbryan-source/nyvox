@@ -17,7 +17,7 @@ import { BioxLinks } from './biox.ts';
 import { bioxAction,bioxModal,bioxCodePayload,bioxSuccess,bioxCopyCode } from './biox-ui.ts';
 import { notificationChannel } from './notification-channel.ts';
 import { confirmManagement } from './management.ts';
-import { authorizeGiveaway } from './owners.ts';
+import { authorizeGiveaway,authorizePanelPublication } from './owners.ts';
 import { endTime } from './schedule.ts';
 import { pollXbox } from './alerts.ts';
 import { pollOffers } from './offer-sources.ts';
@@ -186,14 +186,18 @@ client.on(Events.InteractionCreate,async i=>{
   if(!i.isChatInputCommand()) return;
   try {
     if(i.commandName==='criarservidor'){
-      if(!i.inGuild()||!i.memberPermissions?.has(PermissionFlagsBits.ManageGuild))throw new RuleError('Gerenciar servidor é necessário.');
-      await i.reply(serverPanelPayload(i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false));return;
+      if(!i.inGuild())throw new RuleError('Use este comando em um servidor.');
+      authorizePanelPublication(i.user.id,i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)??false);
+      if(!i.channel?.isSendable())throw new RuleError('Canal incompatível.');
+      await i.deferReply({flags:MessageFlags.Ephemeral});
+      await i.channel.send(serverPanelPayload(i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false));
+      await i.deleteReply().catch(()=>{});return;
     }
     await execute(i,db,giveaways,biox);
   } catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando:',i.commandName,e instanceof Error?e.name:'Erro');
     try {const content=e instanceof RuleError?e.message:'Não foi possível concluir o comando. Tente novamente.';
-      if(i.deferred&&!i.replied&&['biox','vincular','desvincular'].includes(i.commandName))await i.editReply({embeds:[embed('Não foi possível concluir',content)]});
+      if(i.deferred&&!i.replied&&['biox','vincular','desvincular','criarservidor'].includes(i.commandName))await i.editReply({embeds:[embed('Não foi possível concluir',content)]});
       else if(i.replied || i.deferred) await i.followUp({embeds:[embed('Não foi possível concluir',content)],flags:MessageFlags.Ephemeral});
       else await i.reply({embeds:[embed('Não foi possível concluir',content)],flags:MessageFlags.Ephemeral});
     } catch {console.error('Não foi possível responder à interação.');}
@@ -206,12 +210,21 @@ client.on(Events.MessageCreate,async m=>{
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
     if(await publishBioxPromo(m))return;
-    if(/^\.(?:microbit|criarservidor)\s*$/i.test(m.content)){
-      if(!m.member?.permissions.has(PermissionFlagsBits.ManageGuild))throw new RuleError('Gerenciar servidor é necessário para publicar este painel.');
-      if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
-      const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
-      await m.channel.send(/^\.microbit/i.test(m.content)?microbitPanel(attach):serverPanelPayload(attach));
-      if(m.deletable)await m.delete().catch(()=>{});return;
+    const panelCommand=/^\.\s*(microbit|criarservidor)(?:\s|$)/i.exec(m.content);
+    if(panelCommand){
+      try{
+        authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false);
+        if(!/^\.\s*(?:microbit|criarservidor)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
+        if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
+        if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens para publicar o painel sem exibir o comando.');
+        const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
+        await m.channel.send(panelCommand[1].toLowerCase()==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
+        try{await m.delete();}catch{await m.author.send({content:'Painel publicado. Não consegui apagar o comando; apague apenas sua mensagem manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});}
+      }catch(e){
+        if(!(e instanceof RuleError))console.error('Falha ao publicar painel:',e instanceof Error?e.name:'Erro');
+        await m.author.send({content:e instanceof RuleError?e.message:'Não foi possível publicar o painel.',allowedMentions:{parse:[]}}).catch(()=>{});
+      }
+      return;
     }
     const parsed=parsePrefix(m.content);
     if(!parsed) return;
