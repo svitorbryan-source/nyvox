@@ -31,7 +31,7 @@ export function normalizeCategory(value:string){return value.normalize('NFD').re
 
 // Complete catalogue is retained for command registration tests and developer documentation.
 // Public help is intentionally the same for every member, including administrators.
-const restricted=new Set<string>(['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','microbit','economia','changelog','logs']);
+const restricted=new Set<string>(['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','microbit','automation','economia','changelog','logs']);
 const categoryTitles:Record<string,string>={geral:'Geral',economia:'Economia',perfil:'Perfil e loja',diversao:'Diversão',sorteios:'Sorteios',banco:'Banco e progresso',jogos:'Jogos interativos',promocoes:'Promoções',cidade:'Cidade RP',arsenal:'Inventário RP',utilidades:'Utilidades',aventuras:'Aventuras',atendimento:'Atendimento'};
 const icons:Record<string,string>={geral:'📌',economia:'💰',perfil:'👤',diversao:'🎲',sorteios:'🎁',banco:'🏦',jogos:'🧩',promocoes:'🔔',cidade:'🏙️',arsenal:'🎒',utilidades:'🧰',aventuras:'🎮',atendimento:'🎫'};
 type HelpItem=readonly [string,string,string];
