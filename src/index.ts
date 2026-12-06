@@ -5,6 +5,7 @@ import {ChangelogStore,autoChangelogs,changelogInteraction,manualChangelog} from
 import {VERSION} from './release.ts';
 import {helpInteraction} from './help.ts';
 import {publishBioxPromo} from './biox-promo.ts';
+import {publishSay} from './say.ts';
 import {StaffLogStore,StaffLogs} from './staff-logs.ts';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed, definitions } from './commands.ts';
@@ -215,6 +216,7 @@ client.on(Events.MessageCreate,async m=>{
   if(tickets.byChannel(m.guildId,m.channelId))return;
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
+    if(await publishSay(m,(id,g,u)=>{db.audit(id,g,u,'Mensagem .say publicada');db.activity(g,u);}))return;
     if(await publishBioxPromo(m))return;
     if(/^\.\s*changeatualizar(?:\s|$)/i.test(m.content)){
       try{
@@ -260,12 +262,7 @@ client.on(Events.MessageCreate,async m=>{
       reply:(embed,components=[])=>m.reply({...brandedPayload(embed,attach),components,allowedMentions:{parse:[],repliedUser:false}}),
       privateReply:async embed=>{try{await m.author.send({embeds:[embed],allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber a resposta do Nyvox.');}},
       setupNotifications:()=>notificationChannel(m.guild),
-      say:async body=>{
-        if(!m.deletable)throw new RuleError('Para usar .say, conceda Gerenciar mensagens neste canal. Ou use /say.');
-        if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
-        await m.channel.send({content:body,allowedMentions:{parse:[]},flags:MessageFlags.SuppressEmbeds});
-        try{await m.delete();}catch{await m.reply({content:'Mensagem publicada, mas não consegui apagar o comando original.',allowedMentions:{parse:[],repliedUser:false}}).catch(()=>{});}
-      },
+      say:async()=>{throw new RuleError('Use .say diretamente.');},
       notice:async embed=>{
         if(!m.deletable)throw new RuleError('Para publicar sem mostrar seu comando, conceda ao Nyvox a permissão Gerenciar mensagens neste canal. Você também pode usar /recado.');
         if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
