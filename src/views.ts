@@ -1,9 +1,9 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
-import { readFileSync } from 'node:fs';
+import {panelArtwork,PANEL_COLOR} from './panel-style.ts';
 import type { Giveaway } from './giveaways.ts';
 type Banner = 'geral'|'recado'|'sorteio';
 const banners = new WeakMap<EmbedBuilder,Banner>();
-const COLOR=0x8B5CF6;
+const COLOR=PANEL_COLOR;
 export function embed(title:string,description:string,banner?:Banner){
   const e=new EmbedBuilder().setColor(COLOR).setTitle(title).setDescription(description).setFooter({text:'Nyvox'});
   if(banner)banners.set(e,banner);
@@ -14,11 +14,8 @@ export function brandedPayload(e:EmbedBuilder,allowAttachments=true){
   const kind=banners.get(e);
   if(kind&&allowAttachments){
     try{
-      let name=kind+'-nyvox.png';
-      let attachment:Buffer;
-      try{attachment=readFileSync(new URL('../assets/'+name,import.meta.url));}
-      catch{ name=kind+'-nyvox.jpg';attachment=readFileSync(new URL('../assets/'+name,import.meta.url));}
-      return {embeds:[new EmbedBuilder().setColor(COLOR).setImage('attachment://'+name),e],files:[{attachment,name}]};
+      const file=panelArtwork(kind);
+      if(file)return {embeds:[new EmbedBuilder().setColor(COLOR).setImage('attachment://'+file.name),e],files:[file]};
     }catch{console.error('Banner indisponível:',kind);}
   }
   return {embeds:[e],files:[]};

@@ -39,7 +39,7 @@ export function changelogName(name:string){
  return /^(?:changelog(?:s)?|chancelog(?:s)?)$/i.test(name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]/gu,''));
 }
 export function changelogPayload(allowBanner=true,now=Date.now(),role?:string,author?:{id:string;avatar:string}){
- const {container,files}=panelHeader('recado','Nova Atualização / New Update — Nyvox',author?.avatar,allowBanner);
+ const {container,files}=panelHeader('changelog','Nova Atualização / New Update — Nyvox',author?.avatar,allowBanner);
  const marker='Nyvox • Release '+VERSION;
  container.addTextDisplayComponents(panelText('> **Versão / Version:** '+VERSION+' • <t:'+Math.floor(now/1000)+':R>'))
  .addSeparatorComponents(panelSeparator())

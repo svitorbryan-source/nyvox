@@ -9,7 +9,8 @@ import {StaffLogStore,StaffLogs} from './staff-logs.ts';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed, definitions } from './commands.ts';
 import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
-import { serverInteraction } from './server-tools.ts';
+import { serverInteraction,serverPanelPayload } from './server-tools.ts';
+import {microbitPanel,microbitInteraction} from './microbit.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
 import { ButtonBuilder,ButtonStyle } from 'discord.js';
 import { BioxLinks } from './biox.ts';
@@ -54,6 +55,7 @@ client.on(Events.InteractionCreate,async i=>{
   if(await ticketInteraction(i,tickets,staffLogs))return;
   if(i.isChatInputCommand()&&await staffLogs.interaction(i))return;
   if(i.isChatInputCommand()&&await changelogInteraction(i,changelogs))return;
+  if((i.isButton()||i.isModalSubmit())&&await microbitInteraction(i))return;
   if((i.isButton()||i.isStringSelectMenu()||i.isModalSubmit())&&await serverInteraction(i))return;
   if(i.isButton()&&i.customId.startsWith('nyvox:dashboard:')){
     try{
@@ -182,7 +184,13 @@ client.on(Events.InteractionCreate,async i=>{
     return;
   }
   if(!i.isChatInputCommand()) return;
-  try {await execute(i,db,giveaways,biox);} catch(e) {
+  try {
+    if(i.commandName==='criarservidor'){
+      if(!i.inGuild()||!i.memberPermissions?.has(PermissionFlagsBits.ManageGuild))throw new RuleError('Gerenciar servidor é necessário.');
+      await i.reply(serverPanelPayload(i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false));return;
+    }
+    await execute(i,db,giveaways,biox);
+  } catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando:',i.commandName,e instanceof Error?e.name:'Erro');
     try {const content=e instanceof RuleError?e.message:'Não foi possível concluir o comando. Tente novamente.';
       if(i.deferred&&!i.replied&&['biox','vincular','desvincular'].includes(i.commandName))await i.editReply({embeds:[embed('Não foi possível concluir',content)]});
@@ -198,6 +206,13 @@ client.on(Events.MessageCreate,async m=>{
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
     if(await publishBioxPromo(m))return;
+    if(/^\.(?:microbit|criarservidor)\s*$/i.test(m.content)){
+      if(!m.member?.permissions.has(PermissionFlagsBits.ManageGuild))throw new RuleError('Gerenciar servidor é necessário para publicar este painel.');
+      if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
+      const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
+      await m.channel.send(/^\.microbit/i.test(m.content)?microbitPanel(attach):serverPanelPayload(attach));
+      if(m.deletable)await m.delete().catch(()=>{});return;
+    }
     const parsed=parsePrefix(m.content);
     if(!parsed) return;
     const target=parsed.targetId?m.mentions.users.get(parsed.targetId):undefined;

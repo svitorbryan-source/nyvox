@@ -1,14 +1,23 @@
 import {ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,TextDisplayBuilder,SectionBuilder,ThumbnailBuilder,SeparatorBuilder,SeparatorSpacingSize,escapeMarkdown} from 'discord.js';
 import {readFileSync} from 'node:fs';
-export const PANEL_COLOR=0x8b5cf6;
-export function panelArtwork(kind:'geral'|'recado'){
- for(const ext of ['png','jpg']){
-  const name=kind+'-nyvox.'+ext;
-  try{return {name,attachment:readFileSync(new URL('../assets/'+name,import.meta.url))};}catch{}
+export const PANEL_COLOR=0xc4c4c4;
+export type Artwork='geral'|'recado'|'sorteio'|'ticket'|'changelog'|'microbit'|'server';
+const art:Record<Artwork,string[]>={
+ geral:['Nyvox-banner.png','geral-nyvox.png','geral-nyvox.jpg'],
+ recado:['file_00000000688c820eb50df7d0d39a7435.png','recado-nyvox.png','recado-nyvox.jpg'],
+ sorteio:['file_000000002c54820ea5d8b3402c5b1303.png','sorteio-nyvox.png','sorteio-nyvox.jpg'],
+ ticket:['file_000000005f28820e84dcfaa2abaf759c.png','geral-nyvox.png','geral-nyvox.jpg'],
+ changelog:['file_00000000b160820e842df05c47f4e210.png','recado-nyvox.png','recado-nyvox.jpg'],
+ microbit:['file_000000005d74820eb831562c53ca5a10.png','Nyvox-banner.png'],
+ server:['server-builder.png','Nyvox-banner.png','geral-nyvox.png','geral-nyvox.jpg']
+};
+export function panelArtwork(kind:Artwork){
+ for(const source of art[kind]){
+  try{return {name:kind+'-nyvox.'+(source.endsWith('.jpg')?'jpg':'png'),attachment:readFileSync(new URL('../assets/'+source,import.meta.url))};}catch{}
  }
  return undefined;
 }
-export function panelHeader(kind:'geral'|'recado',title:string,thumbnail?:string,allowBanner=true){
+export function panelHeader(kind:Artwork,title:string,thumbnail?:string,allowBanner=true){
  const container=new ContainerBuilder().setAccentColor(PANEL_COLOR);
  const file=allowBanner?panelArtwork(kind):undefined;
  if(file)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription(title)));

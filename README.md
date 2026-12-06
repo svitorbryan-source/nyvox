@@ -1,8 +1,11 @@
-# Nyvox — V2.3.1
+# Nyvox — V2.4.0
 
 Seu servidor, novas possibilidades.
 
 Bot multifuncional para Discord, em português e sem moderação. Economia virtual sem valor monetário, perfis, badges e minigames sem apostas.
+
+## V2.4.0 — Painéis e projetos
+Use /criarservidor ou .criarservidor e .microbit para publicar painéis (Gerenciar servidor). Micro Bit usa prefixo para manter o limite de comandos slash. Os botões de geração enviam somente a descrição digitada para a Groq, mediante aviso no formulário; não envie dados pessoais. Configure GROQ_API_KEY no ambiente do host, opcional GROQ_PROJECT_MODEL. Sem chave, modelos manuais e exemplos permanecem disponíveis. Limites em memória: 1 geração/minuto por usuário, 30/hora globais, 3 simultâneas. Código micro:bit em TypeScript para copiar no MakeCode e testar; não é compilado nem executado pelo bot. Estruturas geradas só criam itens após prévia e confirmação pelo dono, cargos sem permissões. Tickets continuam exclusivamente humanos. Banner server-builder.png é opcional; usa o banner Nyvox como fallback. Use a permissão Anexar arquivos e Gerenciar mensagens para publicar sem deixar o comando.
 
 ## V2.3.1 — Divulgação BioX
 

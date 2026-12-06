@@ -3,10 +3,14 @@ export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',im
 // Public release notes only: describe actual user-visible changes, not work performed.
 // Do not list unchanged features, preserved files, GitHub, CI, tests or deployment details.
 // One concise line per change, with matching translations.
-export const RELEASE={version:'2.3.1',pt:[
- 'Novo painel de divulgação Vexora × BioX.'
+export const RELEASE={version:'2.4.0',pt:[
+ 'Nova identidade monocromática nos painéis.',
+ 'Server Builder com criação assistida por IA.',
+ 'Novo painel Micro Bit com exemplos e geração de projetos.'
 ],en:[
- 'New Vexora × BioX promotional panel.'
+ 'New monochrome panel identity.',
+ 'Server Builder with AI-assisted creation.',
+ 'New Micro Bit panel with examples and project generation.'
 ]} as const;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
  return notes.pt.length>0&&notes.pt.length<=5&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)));

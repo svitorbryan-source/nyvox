@@ -20,7 +20,7 @@ const noMentions={parse:[] as []};
 const marker=(id:string)=>'nyvox-ticket:'+id;
 const busy=new Set<string>();
 export function ticketPanel(name='Vexora',thumbnail?:string,allowBanner=true){
- const {container,files}=panelHeader('geral',name+' | Tickets',thumbnail,allowBanner);
+ const {container,files}=panelHeader('ticket',name+' | Tickets',thumbnail,allowBanner);
  container.addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('Para direcionarmos seu atendimento de forma mais eficiente, selecione uma das opções abaixo. Nossa equipe estará à disposição para ajudar.'))
  .addTextDisplayComponents(panelText('### Suporte\n• Destinado a esclarecer dúvidas, reportar erros e solicitar auxílio técnico nos projetos e serviços.'))
