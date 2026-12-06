@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Script} from 'node:vm';
+import {gunzipSync} from 'node:zlib';
+import {appPreviewUrl} from '../src/app-preview.ts';
+import {readFileSync} from 'node:fs';
 import {parseAppSpec,appHTML,appArchive,appIcon,appName} from '../src/app-render.ts';
 import {AppStore} from '../src/app-store.ts';
 import {appBuilderPanel,appBuilderInteraction} from '../src/app-builder.ts';
@@ -23,4 +26,12 @@ test('drafts are private to guild and actor, persistent revisions reject stale c
 test('panel has artwork and interaction rejects another member',async()=>{
  const p=appBuilderPanel();assert.equal(p.files.length,1);assert(JSON.stringify(p.components.map(c=>c.toJSON())).includes('nyvox:app:create'));
  const s=new AppStore(':memory:');const replies:any[]=[];try{const d=s.create('g','u','App','',parseAppSpec(raw));const mock={customId:'nyvox:app:export:u:'+d.id+':1',guildId:'g',inGuild:()=>true,user:{id:'other'},isButton:()=>true,isModalSubmit:()=>false,isStringSelectMenu:()=>false,reply:async(x:unknown)=>{replies.push(x);}};assert(await appBuilderInteraction(mock as unknown as ButtonInteraction,s));assert.equal(replies[0].flags,64);assert(!replies[0].files);mock.user.id='u';await appBuilderInteraction(mock as unknown as ButtonInteraction,s);assert.equal(replies[1].files[0].name,'nyvox-app.zip');}finally{s.close();}
+});
+
+test('preview link is self-contained, compressed and opens the shared runtime',()=>{
+ const d={id:'123-abc',name:'Vexox',icon:'',revision:1,spec:parseAppSpec(raw)};
+ const url=new URL(appPreviewUrl(d,1000));assert.equal(url.pathname,'/app-preview.html');assert.equal(url.search,'');
+ const payload=JSON.parse(gunzipSync(Buffer.from(url.hash.slice(4),'base64url')).toString());assert.equal(payload.d.name,'Vexox');assert.deepEqual(payload.d.spec.pages,d.spec.pages);assert.equal(payload.t,1000);
+ const js=readFileSync(new URL('../site/app-runtime.js',import.meta.url),'utf8');assert(appHTML(d).includes(js));
+ assert.doesNotThrow(()=>new Script(js));assert(url.href.length<=1800);
 });

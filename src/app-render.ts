@@ -1,5 +1,6 @@
 import {RuleError} from './economy.ts';
 import {projectZip} from './project-zip.ts';
+import {readFileSync} from 'node:fs';
 
 export type Block={type:'text'|'list'|'checklist'|'notes'|'counter'|'tasks';title:string;text:string;items:string[]};
 export type AppSpec={theme:'dark'|'light';accent:string;summary:string;pages:{title:string;blocks:Block[]}[]};
@@ -28,39 +29,8 @@ export function parseAppSpec(raw:unknown):AppSpec{
  });
  return {theme:p.theme,accent:p.accent,summary:str(p.summary,220),pages};
 }
-const CSS='*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--fg)}.wrap{max-width:620px;margin:auto;padding:24px 16px 100px}header{display:flex;align-items:center;gap:12px;margin:8px 0 26px}header img{width:48px;height:48px;border-radius:15px;object-fit:cover}h1{font-size:24px;margin:0;overflow-wrap:anywhere}h2{font-size:20px;margin:0 0 18px}h3{font-size:16px;margin:0 0 10px}p{line-height:1.5;overflow-wrap:anywhere}section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:0 0 14px}button,input,textarea{font:inherit;color:inherit}button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;cursor:pointer}button[aria-current=true]{border-color:var(--accent);box-shadow:inset 0 -3px var(--accent)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent)}textarea,input[type=text]{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;width:100%;min-width:0}textarea{min-height:120px;resize:vertical}.row{display:flex;gap:8px;align-items:center;margin:8px 0}.row span{flex:1;overflow-wrap:anywhere}.row input[type=checkbox]{accent-color:var(--accent);width:20px;height:20px}.counter{font-size:32px;font-weight:700;text-align:center;flex:1}nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:10px 10px max(12px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);justify-content:center;overflow-x:auto}nav button{flex:0 1 114px;min-width:65px;font-size:12px;padding:10px 6px;overflow-wrap:anywhere}ul{padding-left:20px;line-height:1.6}li{overflow-wrap:anywhere}.muted{opacity:.7;font-size:13px}';
-const SCRIPT=`
-const data=JSON.parse(document.getElementById('app-data').textContent);
-const root=document.getElementById('root'),nav=document.getElementById('nav');
-const storageKey='nyvox-app-'+data.id+'-'+data.revision;
-let saved={},page=0;
-try{const stored=JSON.parse(localStorage.getItem(storageKey)||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))saved=stored;}catch{}
-function save(key,value){saved[key]=value;try{localStorage.setItem(storageKey,JSON.stringify(saved));}catch{}}
-function el(tag,text,parent){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(parent)parent.append(e);return e;}
-function btn(text,parent,action){const b=el('button',text,parent);b.type='button';b.addEventListener('click',action);return b;}
-const theme=data.spec.theme==='dark'?['#101114','#1b1d23','#f5f5f7','#383a41']:['#f5f6f8','#ffffff','#171922','#dfe1e6'];
-['bg','card','fg','line'].forEach((key,i)=>document.documentElement.style.setProperty('--'+key,theme[i]));
-document.documentElement.style.setProperty('--accent',data.spec.accent);
-document.title=data.name;el('h1',data.name,document.getElementById('title'));
-if(data.icon){const img=el('img',undefined,document.getElementById('header'));img.alt='';img.referrerPolicy='no-referrer';img.src=data.icon;img.addEventListener('error',()=>img.remove());document.getElementById('header').prepend(img);}
-function draw(){
- root.replaceChildren();nav.replaceChildren();
- const current=data.spec.pages[page];el('h2',current.title,root);
- current.blocks.forEach((b,i)=>{
-  const key=page+':'+i,card=el('section',undefined,root);el('h3',b.title,card);if(b.text)el('p',b.text,card);
-  if(b.type==='list'){const list=el('ul',undefined,card);b.items.forEach(x=>el('li',x,list));}
-  if(b.type==='checklist'){b.items.forEach((x,j)=>{const row=el('label',undefined,card);row.className='row';const c=el('input',undefined,row);c.type='checkbox';c.checked=saved[key+':'+j]===true;c.onchange=()=>save(key+':'+j,c.checked);el('span',x,row);});}
-  if(b.type==='notes'){const area=el('textarea',undefined,card);area.setAttribute('aria-label',b.title);area.placeholder='Escreva aqui';area.maxLength=4000;area.value=typeof saved[key]==='string'?saved[key]:'';area.oninput=()=>save(key,area.value);}
-  if(b.type==='counter'){const row=el('div',undefined,card);row.className='row';let n=Number.isSafeInteger(saved[key])?saved[key]:0;btn('−',row,()=>{n=Math.max(-999999,n-1);save(key,n);value.textContent=String(n);});const value=el('span',String(n),row);value.className='counter';btn('+',row,()=>{n=Math.min(999999,n+1);save(key,n);value.textContent=String(n);});}
-  if(b.type==='tasks'){let tasks=Array.isArray(saved[key])?saved[key].filter(t=>t&&typeof t.text==='string').slice(0,100):b.items.map(text=>({text,done:false}));const list=el('div',undefined,card);
-   function tasksDraw(){list.replaceChildren();tasks.forEach((t,j)=>{const row=el('div',undefined,list);row.className='row';const c=el('input',undefined,row);c.type='checkbox';c.checked=!!t.done;c.setAttribute('aria-label',t.text);c.onchange=()=>{t.done=c.checked;save(key,tasks);};el('span',t.text,row);btn('Remover',row,()=>{tasks.splice(j,1);save(key,tasks);tasksDraw();});});}
-   const form=el('form',undefined,card);form.className='row';const input=el('input',undefined,form);input.type='text';input.placeholder='Novo item';input.maxLength=100;input.setAttribute('aria-label','Novo item');const add=el('button','Adicionar',form);add.type='submit';form.onsubmit=e=>{e.preventDefault();const text=input.value.trim();if(!text||tasks.length>=100)return;tasks.push({text,done:false});save(key,tasks);input.value='';tasksDraw();};tasksDraw();
-  }
- });
- data.spec.pages.forEach((p,i)=>{const b=btn(p.title,nav,()=>{page=i;draw();window.scrollTo(0,0);});b.setAttribute('aria-current',String(i===page));});
-}
-draw();
-`;
+const CSS=readFileSync(new URL('../site/app-runtime.css',import.meta.url),'utf8');
+const SCRIPT=readFileSync(new URL('../site/app-runtime.js',import.meta.url),'utf8')+"\nstartApp(JSON.parse(document.getElementById('app-data').textContent));";
 export function appHTML(d:AppDraft){
  // AI output is data, never markup or executable script. Escape HTML script boundaries.
  const data=JSON.stringify(d).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
