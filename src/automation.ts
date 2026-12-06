@@ -50,7 +50,10 @@ export function parseAutomationProject(raw:unknown):AutomationProject{
 export function automationResult(p:AutomationProject){
  const archive=projectZip(p.files);
  const list=p.files.map(x=>'• `'+x.path+'`').join('\n');
- const content='## '+escapeMarkdown(p.title)+'\n'+escapeMarkdown(p.summary)+'\n\n**Arquivos**\n'+list+'\n\n-# Extraia o ZIP e consulte README.md. Código gerado, não executado nem validado em ambiente real.';
+ const intro='## '+escapeMarkdown(p.title)+'\n'+escapeMarkdown(p.summary);
+ const note='\n\n-# Extraia o ZIP e consulte README.md. Código gerado, não executado nem validado em ambiente real.';
+ const preview=intro+'\n\n**Arquivos**\n'+list+note;
+ const content=preview.length<=2000?preview:intro+'\n\n**Arquivos:** '+p.files.length+' no ZIP.'+note;
  return {content,files:[{attachment:archive,name:'nyvox-project.zip'}],components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:automation:create').setLabel('Novo projeto').setStyle(ButtonStyle.Secondary))],allowedMentions:{parse:[] as []}};
 }
 export async function automationInteraction(i:ButtonInteraction|StringSelectMenuInteraction|ModalSubmitInteraction){
