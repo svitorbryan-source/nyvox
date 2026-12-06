@@ -30,7 +30,7 @@ function startApp(data){
  function meter(parent,n,max){
   const p=el('progress',undefined,parent,'ny-progress');p.max=Math.max(1,max);p.value=limit(n,0,p.max);return p;
  }
- function go(i){if(!Number.isInteger(i)||i<0||i>=data.spec.pages.length)return;page=i;draw();wrap?.scrollTo(0,0);if(surface===document.body)window.scrollTo(0,0);}
+ function go(i){if(!Number.isInteger(i)||i<0||i>=data.spec.pages.length)return;page=i;draw();if(wrap)wrap.scrollTop=0;if(surface===document.body)window.scrollTo?.(0,0);nav.querySelector('[aria-current="true"]')?.scrollIntoView?.({block:'nearest',inline:'nearest'});}
  function empty(parent,message='Nenhum item.'){return el('p',message,parent,'muted');}
  function listBlock(b,key,card,searchable){
   const list=el('ul',undefined,card,'ny-list');let q='';
@@ -39,14 +39,16 @@ function startApp(data){
   render();
  }
  function checkBlock(b,key,card,daily){
-  const day=daily?localDay():'',prefix=key+(daily?':day:'+day:'');
+  const day=daily?localDay():'',prefix=key+(daily?':daily':'');
   if(daily)el('p','Hábitos de '+day,card,'muted');
   const info=status(card),p=meter(card,0,b.items.length||1),list=el('div',undefined,card);
-  let values=Array.isArray(saved[prefix])?saved[prefix].slice(0,b.items.length).map(x=>x===true):b.items.map((_,j)=>!daily&&saved[key+':'+j]===true);
+  const previous=daily?(saved[prefix]?.day===day?saved[prefix].values:undefined):saved[prefix];
+  let values=Array.isArray(previous)?previous.slice(0,b.items.length).map(x=>x===true):b.items.map((_,j)=>!daily&&saved[key+':'+j]===true);
+  function persist(){save(prefix,daily?{day,values}:values);}
   values=b.items.map((_,j)=>values[j]===true);
   function update(){const n=values.filter(Boolean).length;info.textContent=n+' de '+b.items.length+' concluídos';p.value=n;}
-  for(const [j,x] of b.items.entries()){const label=el('label',undefined,list,'row ny-check');const c=input(label,x,'checkbox');c.checked=values[j];const s=el('span',x,label);s.classList.toggle('done',c.checked);c.onchange=()=>{values[j]=c.checked;s.classList.toggle('done',c.checked);save(prefix,values);update();};}
-  if(!b.items.length)empty(list);btn('Desmarcar todos',card,()=>{values=b.items.map(()=>false);save(prefix,values);if(!daily)for(let j=0;j<b.items.length;j++)delete saved[key+':'+j];draw();},'ny-quiet');update();
+  for(const [j,x] of b.items.entries()){const label=el('label',undefined,list,'row ny-check');const c=input(label,x,'checkbox');c.checked=values[j];const s=el('span',x,label);s.classList.toggle('done',c.checked);c.onchange=()=>{values[j]=c.checked;s.classList.toggle('done',c.checked);persist();update();};}
+  if(!b.items.length)empty(list);btn('Desmarcar todos',card,()=>{values=b.items.map(()=>false);persist();if(!daily)for(let j=0;j<b.items.length;j++)delete saved[key+':'+j];draw();},'ny-quiet');update();
  }
  function taskBlock(b,key,card){
   let tasks=Array.isArray(saved[key])?saved[key].filter(t=>t&&typeof t.text==='string').slice(0,100).map(t=>({text:t.text.slice(0,100),done:!!t.done})):b.items.map(text=>({text,done:false}));
@@ -55,7 +57,7 @@ function startApp(data){
   const filterButtons=[['all','Todas'],['open','Pendentes'],['done','Concluídas']].map(([id,label])=>[id,btn(label,filters,()=>{filter=id;render();},'ny-chip')]);
   const clear=btn('Limpar concluídas',card,()=>{tasks=tasks.filter(t=>!t.done);save(key,tasks);render();},'ny-quiet');
   function render(){const n=tasks.filter(t=>t.done).length;info.textContent=n+' de '+tasks.length+' concluídas';p.max=Math.max(1,tasks.length);p.value=n;clear.disabled=n===0;list.replaceChildren();for(const [id,button] of filterButtons)button.setAttribute('aria-pressed',String(filter===id));let shown=0;
-   tasks.forEach((t,j)=>{if(filter==='open'&&t.done||filter==='done'&&!t.done||!t.text.toLowerCase().includes(query))return;shown++;const r=row(list),c=input(r,t.text,'checkbox');c.checked=t.done;const name=el('span',t.text,r,t.done?'done':'');c.onchange=()=>{t.done=c.checked;save(key,tasks);render();};const remove=btn('×',r,()=>{tasks.splice(j,1);save(key,tasks);render();},'ny-icon');remove.setAttribute('aria-label','Remover '+t.text);});
+   tasks.forEach((t,j)=>{if(filter==='open'&&t.done||filter==='done'&&!t.done||!t.text.toLowerCase().includes(query))return;shown++;const r=row(list),c=input(r,t.text,'checkbox');c.checked=t.done;el('span',t.text,r,t.done?'done':'');c.onchange=()=>{t.done=c.checked;save(key,tasks);render();};const remove=btn('×',r,()=>{tasks.splice(j,1);save(key,tasks);render();},'ny-icon');remove.setAttribute('aria-label','Remover '+t.text);});
    if(!shown)empty(list,tasks.length?'Nenhuma tarefa neste filtro.':'Adicione sua primeira tarefa.');
   }
   search.oninput=()=>{query=search.value.trim().toLowerCase();render();};form.onsubmit=e=>{e.preventDefault();const text=field.value.trim();if(!text||tasks.length>=100)return;tasks.push({text,done:false});save(key,tasks);field.value='';render();field.focus();};render();
@@ -142,7 +144,7 @@ function startApp(data){
     case 'navigation':{const links=b.items.map(label=>data.spec.pages.findIndex(p=>p.title===label)).filter(i=>i>=0);for(const i of links)btn(data.spec.pages[i].title+' →',card,()=>go(i),'ny-link');if(!links.length)empty(card,'Nenhuma tela vinculada.');break;}
    }
   }
-  data.spec.pages.forEach((p,i)=>{const b=btn(undefined,nav,()=>go(i));if(p.icon&&icons[p.icon]){const icon=el('span',icons[p.icon],b,'ny-nav-icon');icon.setAttribute('aria-hidden','true');}el('span',p.title,b);b.setAttribute('aria-current',String(i===page));});
+  data.spec.pages.forEach((p,i)=>{const b=btn(undefined,nav,()=>go(i));if(p.icon&&Object.hasOwn(icons,p.icon)){const icon=el('span',icons[p.icon],b,'ny-nav-icon');icon.setAttribute('aria-hidden','true');}el('span',p.title,b);b.setAttribute('aria-current',String(i===page));});
  }
  draw();
 }
