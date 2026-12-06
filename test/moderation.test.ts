@@ -2,16 +2,16 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PermissionFlagsBits as P,PermissionsBitField} from 'discord.js';
 import type {GuildMember,Message,Role} from 'discord.js';
-import {ModerationStore,parseModeration,resolveRole,authorizeAction,moderationCommand} from '../src/moderation.ts';
+import {ModerationStore,parseModeration,parseMuteDuration,resolveRole,authorizeAction,moderationCommand} from '../src/moderation.ts';
 import {StaffLogs,StaffLogStore,resolveLogRoles} from '../src/staff-logs.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 const g='111111111111111111',owner='222222222222222222',actorId='333333333333333333',targetId='444444444444444444',bot='555555555555555555',roleId='666666666666666666',other='777777777777777777';
 function role(id:string,name:string,position:number,bits:bigint=0n){return {id,name,position,managed:false,editable:true,permissions:new PermissionsBitField(bits),comparePositionTo:(r:{position:number})=>position-r.position};}
-function member(id:string,position:number,bits:bigint,opts:{kick?:()=>Promise<unknown>;ban?:()=>Promise<unknown>;add?:()=>Promise<unknown>}={}){
- return {id,guild:{id:g,ownerId:owner},user:{bot:false},permissions:new PermissionsBitField(bits),roles:{highest:role(id,'highest',position),cache:new Map(),add:opts.add??(async()=>{})},manageable:true,bannable:true,kickable:true,kick:opts.kick??(async()=>{}),ban:opts.ban??(async()=>{})} as unknown as GuildMember;
+function member(id:string,position:number,bits:bigint,opts:{kick?:()=>Promise<unknown>;ban?:()=>Promise<unknown>;add?:()=>Promise<unknown>;timeout?:(ms:number|null)=>Promise<unknown>}={}){
+ return {id,guild:{id:g,ownerId:owner},user:{bot:false},permissions:new PermissionsBitField(bits),roles:{highest:role(id,'highest',position),cache:new Map(),add:opts.add??(async()=>{})},manageable:true,bannable:true,kickable:true,moderatable:true,communicationDisabledUntilTimestamp:Date.now()+600000,timeout:opts.timeout??(async()=>{}),kick:opts.kick??(async()=>{}),ban:opts.ban??(async()=>{})} as unknown as GuildMember;
 }
 test('moderation recognizes commands, target mentions and IDs, exact role names and log role lists',()=>{
- for(const k of ['up','ban','kick','warn','fakeban','logs','log'])assert(isKnownPrefixCommand('.'+k));
+ for(const k of ['up','ban','kick','warn','fakeban','mute','unmute','logs','log'])assert(isKnownPrefixCommand('.'+k));
  assert.deepEqual(parseModeration('.up <@!'+targetId+'> Equipe de Suporte'),{action:'up',target:targetId,rest:'Equipe de Suporte'});
  assert.deepEqual(parseModeration('.ban '+targetId+' Spam'),{action:'ban',target:targetId,rest:'Spam'});assert.equal(parseModeration('.ping'),null);assert.throws(()=>parseModeration('.up @everyone'));assert.throws(()=>parseModeration('.up '+targetId));
  const roles=[role(roleId,'Equipe de Suporte',1),role(other,'Staff',2)] as unknown as Role[];
@@ -43,7 +43,7 @@ test('authorized prefix commands delete before execution, send standalone respon
  const s=new ModerationStore(':memory:');try{
  const events:string[]=[],posts:string[]=[],dm:string[]=[],logs:string[]=[];
  const all=P.ManageRoles|P.BanMembers|P.KickMembers|P.ModerateMembers;
- const a=member(actorId,10,all),me=member(bot,20,all),t=member(targetId,2,0n,{kick:async()=>{events.push('kick');},ban:async()=>{events.push('ban');},add:async()=>{events.push('role');}});
+ const a=member(actorId,10,all),me=member(bot,20,all),t=member(targetId,2,0n,{kick:async()=>{events.push('kick');},ban:async()=>{events.push('ban');},add:async()=>{events.push('role');},timeout:async(ms)=>{events.push('timeout:'+ms);}});
  const guild={id:g,ownerId:owner,members:{fetch:async({user}:{user:string})=>user===actorId?a:t,fetchMe:async()=>me},roles:{fetch:async()=>new Map([[roleId,role(roleId,'Membro',3)]])}};
  const logger={emit:async(_g:unknown,k:string,title:string)=>{logs.push(k+':'+title);}} as unknown as StaffLogs;
  function msg(content:string,deletable=true){return {content,guild,guildId:g,author:{id:actorId,send:async(x:{content:string})=>{dm.push(x.content);}},deletable,delete:async()=>{events.push('delete');},channel:{isSendable:()=>true,send:async(x:unknown)=>{events.push('send');posts.push(JSON.stringify(x));}}} as unknown as Message<true>;}
@@ -52,6 +52,9 @@ test('authorized prefix commands delete before execution, send standalone respon
  events.length=0;await moderationCommand(msg('.ban '+targetId,false),s,logger);assert.deepEqual(events,[]);assert(dm.at(-1)?.includes('Gerenciar mensagens'));
  await moderationCommand(msg('.warn '+targetId+' Flood'),s,logger);assert.equal(s.warnings(g,targetId),1);
  events.length=0;await moderationCommand(msg('.up '+targetId+' Membro'),s,logger);assert.deepEqual(events,['delete','role','send']);
+ events.length=0;await moderationCommand(msg('.mute '+targetId+' 10m Spam'),s,logger);assert.deepEqual(events,['delete','timeout:600000','send']);assert(posts.at(-1)?.includes('10m'));
+ events.length=0;await moderationCommand(msg('.unmute '+targetId+' Revisado'),s,logger);assert.deepEqual(events,['delete','timeout:null','send']);
+ events.length=0;await moderationCommand(msg('.mute '+targetId+' 29d'),s,logger);assert.deepEqual(events,['delete']);assert(dm.at(-1)?.includes('28 dias'));
  }finally{s.close();}
 });
 test('prefix log status and disable share the slash configuration and delete invocations',async()=>{
@@ -62,4 +65,15 @@ test('prefix log status and disable share the slash configuration and delete inv
  await logger.prefix(msg('.logs desativar',false));assert(s.get(g,'punicoes'));assert.equal(deletes,1);
  await logger.prefix(msg('.log desativar'));assert.equal(deletes,2);assert.equal(s.list(g).length,0);
  }finally{s.close();}
+});
+
+test('mute duration has bounded native timeout units and requires a valid duration',()=>{
+ assert.deepEqual(parseMuteDuration('10m Spam'),{ms:600000,label:'10m',reason:'Spam'});
+ assert.equal(parseMuteDuration('28d').ms,2419200000);assert.equal(parseMuteDuration('5').ms,300000);
+ for(const x of ['','0','29d','-1m','5.5h','99999999999999d','abc'])assert.throws(()=>parseMuteDuration(x));
+ const a=member(actorId,10,P.ModerateMembers),t=member(targetId,2,0n),me=member(bot,20,P.ModerateMembers);
+ authorizeAction('mute',a,t,me);authorizeAction('unmute',a,t,me);
+ assert.throws(()=>authorizeAction('mute',member(actorId,10,0n),t,me));
+ assert.throws(()=>authorizeAction('mute',a,t,member(bot,20,0n)));
+ assert.throws(()=>authorizeAction('mute',a,{...t,moderatable:false} as GuildMember,me));
 });

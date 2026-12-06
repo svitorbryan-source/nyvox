@@ -8,13 +8,13 @@ import {removeInvocation} from './command-cleanup.ts';
 import {embed} from './views.ts';
 import type {StaffLogs} from './staff-logs.ts';
 
-export type Action='up'|'ban'|'kick'|'warn'|'fakeban';
+export type Action='up'|'ban'|'kick'|'warn'|'fakeban'|'mute'|'unmute';
 type Case={id:string;guild:string;actor:string;target:string;action:Action;reason:string;role:string;created:number;status:'pending'|'success'|'failed'};
-const perms={up:P.ManageRoles,ban:P.BanMembers,kick:P.KickMembers,warn:P.ModerateMembers,fakeban:P.ModerateMembers};
-const names={up:'Cargo atribuído',ban:'Membro banido',kick:'Membro expulso',warn:'Advertência registrada',fakeban:'Simulação de banimento'};
+const perms={up:P.ManageRoles,ban:P.BanMembers,kick:P.KickMembers,warn:P.ModerateMembers,fakeban:P.ModerateMembers,mute:P.ModerateMembers,unmute:P.ModerateMembers};
+const names={up:'Cargo atribuído',ban:'Membro banido',kick:'Membro expulso',warn:'Advertência registrada',fakeban:'Simulação de banimento',mute:'Membro silenciado',unmute:'Silenciamento removido'};
 const snow=/^\d{17,20}$/;
 export function parseModeration(content:string){
- const m=/^\.\s*(up|ban|kick|warn|fakeban)(?:\s+([\s\S]*))?$/i.exec(content.trim());if(!m)return null;
+ const m=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)(?:\s+([\s\S]*))?$/i.exec(content.trim());if(!m)return null;
  const action=m[1].toLowerCase() as Action;
  const args=/^(?:<@!?(\d{17,20})>|(\d{17,20}))(?:\s+([\s\S]*))?$/.exec((m[2]??'').trim());
  if(!args)throw new RuleError('Use .'+action+' @membro '+(action==='up'?'@cargo, ID ou nome do cargo':'[motivo]')+'.');
@@ -23,6 +23,13 @@ export function parseModeration(content:string){
  if(rest.length>400||/[\x00-\x1f\x7f]/.test(rest))throw new RuleError('Use um texto de até 400 caracteres, em uma linha.');
  if(/\b(?:mfa\.[\w-]{20,}|sk-[\w-]{20,}|gsk_[\w-]{20,}|[\w-]{24,}\.[\w-]{6,}\.[\w-]{20,})\b/i.test(rest))throw new RuleError('Não inclua credenciais no comando.');
  return {action,target:args[1]??args[2],rest};
+}
+export function parseMuteDuration(raw:string){
+ const m=/^(\d+)([smhd])?(?:\s+([\s\S]*))?$/i.exec(raw.trim());
+ if(!m)throw new RuleError('Use .mute @membro 10m [motivo]. Duração: 1s a 28d (sem unidade = minutos).');
+ const unit=(m[2]??'m').toLowerCase(),ms=Number(m[1])*({s:1000,m:60000,h:3600000,d:86400000}[unit]??0);
+ if(!Number.isSafeInteger(ms)||ms<1000||ms>28*86400000)throw new RuleError('Duração entre 1 segundo e 28 dias.');
+ return {ms,label:String(Number(m[1]))+unit,reason:m[3]?.trim()||'Não informado'};
 }
 export function resolveRole(raw:string,roles:readonly Role[]){
  const id=/^<@&(\d{17,20})>$/.exec(raw)?.[1]??(snow.test(raw)?raw:undefined);
@@ -46,6 +53,7 @@ export function authorizeAction(action:Action,actor:GuildMember,target:GuildMemb
  }
  if(action==='ban'&&(!me.permissions.has(P.BanMembers)||!target.bannable))throw new RuleError('Nyvox não pode banir esse membro.');
  if(action==='kick'&&(!me.permissions.has(P.KickMembers)||!target.kickable))throw new RuleError('Nyvox não pode expulsar esse membro.');
+ if((action==='mute'||action==='unmute')&&(!me.permissions.has(P.ModerateMembers)||!target.moderatable))throw new RuleError('Nyvox não pode alterar o timeout deste membro. Confira a hierarquia e Moderar membros.');
 }
 export class ModerationStore{
  private db:DatabaseSync;
@@ -58,11 +66,11 @@ export class ModerationStore{
 }
 const busy=new Set<string>(),noMentions={parse:[] as []};
 export async function moderationCommand(m:Message<true>,store:ModerationStore,logs:StaffLogs){
- if(!/^\.\s*(up|ban|kick|warn|fakeban)(?:\s|$)/i.test(m.content))return false;
+ if(!/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)(?:\s|$)/i.test(m.content))return false;
  const fail=(text:string)=>m.author.send({content:text,allowedMentions:noMentions}).catch(()=>{});
  let key:string|undefined,caseId:string|undefined;
  try{
-  const action=/^\.\s*(up|ban|kick|warn|fakeban)/i.exec(m.content)![1].toLowerCase() as Action;
+  const action=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)/i.exec(m.content)![1].toLowerCase() as Action;
   const actor=await m.guild.members.fetch({user:m.author.id,force:true});
   if(!actor.permissions.has(perms[action]))throw new RuleError('Você não tem a permissão necessária.');
   if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
@@ -74,16 +82,21 @@ export async function moderationCommand(m:Message<true>,store:ModerationStore,lo
   const me=await m.guild.members.fetchMe({force:true});
   const role=p.action==='up'?resolveRole(p.rest,[...(await m.guild.roles.fetch()).values()]):undefined;
   authorizeAction(p.action,actor,target,me,role);
-  const reason=p.action==='up'?'Atribuição de cargo':p.rest||'Não informado';
-  caseId=store.create(m.guildId,actor.id,target.id,p.action,reason,role?.id??'');
+  const duration=p.action==='mute'?parseMuteDuration(p.rest):undefined;
+  if(p.action==='unmute'&&!(target.communicationDisabledUntilTimestamp&&target.communicationDisabledUntilTimestamp>Date.now()))throw new RuleError('Este membro não está silenciado.');
+  const reason=duration?.reason??(p.action==='up'?'Atribuição de cargo':p.rest||'Não informado');
+  caseId=store.create(m.guildId,actor.id,target.id,p.action,duration?duration.label+' — '+reason:reason,role?.id??'');
   const auditReason='Nyvox mod #'+caseId+' por '+actor.id+': '+reason;
   try{
    if(p.action==='up')await target.roles.add(role!,auditReason);
    if(p.action==='ban')await target.ban({reason:auditReason,deleteMessageSeconds:0});
    if(p.action==='kick')await target.kick(auditReason);
+   if(p.action==='mute')await target.timeout(duration!.ms,auditReason);
+   if(p.action==='unmute')await target.timeout(null,auditReason);
    store.finish(m.guildId,caseId,true);
   }catch{store.finish(m.guildId,caseId,false);throw new RuleError('O Discord não confirmou a ação. Confira as permissões e a hierarquia.');}
   const fields=[{name:'Membro',value:'<@'+target.id+'>'},{name:'Responsável',value:'<@'+actor.id+'>'},{name:'Motivo',value:escapeMarkdown(reason)},{name:'Caso',value:caseId}];
+  if(duration)fields.push({name:'Duração',value:duration.label});
   if(role)fields.push({name:'Cargo',value:'<@&'+role.id+'>'});
   if(p.action==='warn')fields.push({name:'Advertências registradas',value:String(store.warnings(m.guildId,target.id))});
   if(p.action==='fakeban')fields.push({name:'Status',value:'Simulação — nenhum banimento aplicado.'});
