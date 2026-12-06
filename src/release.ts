@@ -3,14 +3,14 @@ export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',im
 // Public release notes only: describe actual user-visible changes, not work performed.
 // Do not list unchanged features, preserved files, GitHub, CI, tests or deployment details.
 // One concise line per change, with matching translations.
-export const RELEASE={version:'2.6.0',pt:[
- 'Nyvox Rich: configuração de Rich Presence e cliente local para computador.',
- 'Imagens do Rich Presence por links HTTPS ou chaves cadastradas.',
- 'Central de ajuda mais compacta, com navegação por categorias.'
+export const RELEASE={version:'2.7.0',pt:[
+ 'Nyvox App Builder: crie aplicativos a partir de uma descrição.',
+ 'Prévia interativa, revisão de rascunhos e exportação de projetos em ZIP.',
+ 'Comando .say com publicação direta e exclusão prévia do comando.'
 ],en:[
- 'Nyvox Rich: Rich Presence configuration and a local desktop client.',
- 'Rich Presence images via HTTPS links or registered asset keys.',
- 'More compact help center with category navigation.'
+ 'Nyvox App Builder: create applications from a description.',
+ 'Interactive preview, draft revisions and ZIP project export.',
+ 'Direct .say publishing with prior removal of the command.'
 ]} as const;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
  return notes.pt.length>0&&notes.pt.length<=5&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)));

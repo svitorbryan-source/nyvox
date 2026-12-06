@@ -15,6 +15,8 @@ import {microbitPanel,microbitInteraction} from './microbit.ts';
 import {automationPanel,automationInteraction} from './automation.ts';
 import {cloudPanel,cloudInteraction} from './cloud.ts';
 import {richPanel,richInteraction} from './rich.ts';
+import {appBuilderPanel,appBuilderInteraction} from './app-builder.ts';
+import {AppStore} from './app-store.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
 import { ButtonBuilder,ButtonStyle } from 'discord.js';
 import { BioxLinks } from './biox.ts';
@@ -35,6 +37,7 @@ const db=new Economy(path);
 const tickets=new TicketStore(path);
 tickets.disableLegacyAI();
 const changelogs=new ChangelogStore(path);
+const apps=new AppStore(path);
 const staffLogStore=new StaffLogStore(path);
 const staffLogs=new StaffLogs(staffLogStore);
 const giveaways=new Giveaways(path);
@@ -59,6 +62,7 @@ client.on(Events.InteractionCreate,async i=>{
   if(await ticketInteraction(i,tickets,staffLogs))return;
   if(i.isChatInputCommand()&&await staffLogs.interaction(i))return;
   if(i.isChatInputCommand()&&await changelogInteraction(i,changelogs))return;
+  if((i.isButton()||i.isStringSelectMenu()||i.isModalSubmit())&&await appBuilderInteraction(i,apps))return;
   if((i.isButton()||i.isModalSubmit())&&await richInteraction(i))return;
   if((i.isButton()||i.isStringSelectMenu()||i.isModalSubmit())&&await cloudInteraction(i))return;
   if((i.isButton()||i.isStringSelectMenu()||i.isModalSubmit())&&await automationInteraction(i))return;
@@ -232,16 +236,16 @@ client.on(Events.MessageCreate,async m=>{
       }
       return;
     }
-    const panelCommand=/^\.\s*(microbit|criarservidor|automation|cloud|rich)(?:\s|$)/i.exec(m.content);
+    const panelCommand=/^\.\s*(microbit|criarservidor|automation|cloud|rich|appbuilder)(?:\s|$)/i.exec(m.content);
     if(panelCommand){
       try{
         authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false);
-        if(!/^\.\s*(?:microbit|criarservidor|automation|cloud|rich)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
+        if(!/^\.\s*(?:microbit|criarservidor|automation|cloud|rich|appbuilder)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
         if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
         if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens para publicar o painel sem exibir o comando.');
         const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
         const kind=panelCommand[1].toLowerCase();
-        await m.channel.send(kind==='rich'?richPanel(attach):kind==='cloud'?cloudPanel(attach):kind==='automation'?automationPanel(attach):kind==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
+        await m.channel.send(kind==='appbuilder'?appBuilderPanel(attach):kind==='rich'?richPanel(attach):kind==='cloud'?cloudPanel(attach):kind==='automation'?automationPanel(attach):kind==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
         try{await m.delete();}catch{await m.author.send({content:'Painel publicado. Não consegui apagar o comando; apague apenas sua mensagem manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});}
       }catch(e){
         if(!(e instanceof RuleError))console.error('Falha ao publicar painel:',e instanceof Error?e.name:'Erro');
@@ -354,5 +358,5 @@ const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
 client.once(Events.ClientReady,()=>{void settleGiveaways();});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();staffLogStore.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();staffLogStore.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();apps.close();staffLogStore.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();apps.close();staffLogStore.close();db.close();process.exitCode=1;}

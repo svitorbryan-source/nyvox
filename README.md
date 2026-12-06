@@ -1,4 +1,4 @@
-# Nyvox — V2.6.0
+# Nyvox — V2.7.0
 
 Seu servidor, novas possibilidades.
 
@@ -6,6 +6,9 @@ Bot multifuncional para Discord, em português e sem moderação. Economia virtu
 
 ## Atualizações e ajuda
 A central .ajuda apresenta as categorias em uma lista compacta. O comando .changeatualizar é exclusivo dos donos cadastrados com Gerenciar servidor e publica a versão em execução no canal de changelog configurado, sem duplicar anúncios. Exige Gerenciar mensagens no canal de origem para apagar a invocação. Não reativa canais desativados.
+
+## Nyvox App Builder
+Publique .appbuilder (donos cadastrados com Gerenciar servidor; bot com Gerenciar mensagens). O membro informa nome, URL pública de imagem opcional e descrição (enviada à Groq); cria até três rascunhos privados, expiram após sete dias. Prévia HTML interativa baixada e aberta no navegador, alterações e ZIP com a mesma interface. O modelo retorna apenas dados estruturados; código fixo implementa listas, tarefas, checklists, notas e contadores locais. Não há backend, APK compilado, prévia hospedada ou execução de código da IA. O ZIP contém configuração Capacitor e instruções para Android. Compartilha os limites e a chave GROQ_API_KEY existentes.
 
 ## Nyvox Rich (prévia desktop)
 Use .rich para publicar o painel (mesmas regras dos donos). O membro configura textos, imagens (links HTTPS diretos ou chaves cadastradas, uma por linha) e links de botões e recebe um ZIP privado com cliente local Node.js. Extraia e execute npm install e npm start no computador com Discord desktop. O nome depende do Application ID registrado. Não recebe tokens nem mantém presença remota; Android ainda não está disponível. Banner específico: assets/nyvox-rich.png.
