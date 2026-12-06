@@ -53,7 +53,8 @@ export function automationResult(p:AutomationProject){
  const intro='## '+escapeMarkdown(p.title)+'\n'+escapeMarkdown(p.summary);
  const note='\n\n-# Extraia o ZIP e consulte README.md. Código gerado, não executado nem validado em ambiente real.';
  const preview=intro+'\n\n**Arquivos**\n'+list+note;
- const content=preview.length<=2000?preview:intro+'\n\n**Arquivos:** '+p.files.length+' no ZIP.'+note;
+ // Keep a compact preview with headroom below Discord's 2000-character limit.
+ const content=preview.length<=1700?preview:intro+'\n\n**Arquivos:** '+p.files.length+' no ZIP.'+note;
  return {content,files:[{attachment:archive,name:'nyvox-project.zip'}],components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:automation:create').setLabel('Novo projeto').setStyle(ButtonStyle.Secondary))],allowedMentions:{parse:[] as []}};
 }
 export async function automationInteraction(i:ButtonInteraction|StringSelectMenuInteraction|ModalSubmitInteraction){
