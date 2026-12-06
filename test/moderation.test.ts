@@ -1,0 +1,65 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {PermissionFlagsBits as P,PermissionsBitField} from 'discord.js';
+import type {GuildMember,Message,Role} from 'discord.js';
+import {ModerationStore,parseModeration,resolveRole,authorizeAction,moderationCommand} from '../src/moderation.ts';
+import {StaffLogs,StaffLogStore,resolveLogRoles} from '../src/staff-logs.ts';
+import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
+const g='111111111111111111',owner='222222222222222222',actorId='333333333333333333',targetId='444444444444444444',bot='555555555555555555',roleId='666666666666666666',other='777777777777777777';
+function role(id:string,name:string,position:number,bits:bigint=0n){return {id,name,position,managed:false,editable:true,permissions:new PermissionsBitField(bits),comparePositionTo:(r:{position:number})=>position-r.position};}
+function member(id:string,position:number,bits:bigint,opts:{kick?:()=>Promise<unknown>;ban?:()=>Promise<unknown>;add?:()=>Promise<unknown>}={}){
+ return {id,guild:{id:g,ownerId:owner},user:{bot:false},permissions:new PermissionsBitField(bits),roles:{highest:role(id,'highest',position),cache:new Map(),add:opts.add??(async()=>{})},manageable:true,bannable:true,kickable:true,kick:opts.kick??(async()=>{}),ban:opts.ban??(async()=>{})} as unknown as GuildMember;
+}
+test('moderation recognizes commands, target mentions and IDs, exact role names and log role lists',()=>{
+ for(const k of ['up','ban','kick','warn','fakeban','logs','log'])assert(isKnownPrefixCommand('.'+k));
+ assert.deepEqual(parseModeration('.up <@!'+targetId+'> Equipe de Suporte'),{action:'up',target:targetId,rest:'Equipe de Suporte'});
+ assert.deepEqual(parseModeration('.ban '+targetId+' Spam'),{action:'ban',target:targetId,rest:'Spam'});assert.equal(parseModeration('.ping'),null);assert.throws(()=>parseModeration('.up @everyone'));assert.throws(()=>parseModeration('.up '+targetId));
+ const roles=[role(roleId,'Equipe de Suporte',1),role(other,'Staff',2)] as unknown as Role[];
+ for(const raw of [roleId,'<@&'+roleId+'>','equipe de suporte'])assert.equal(resolveRole(raw,roles).id,roleId);
+ assert.throws(()=>resolveRole('Staff',[...roles,role(bot,'Staff',1) as unknown as Role]));
+ assert.deepEqual(resolveLogRoles('<@&'+roleId+'> <@&'+other+'>',roles),[roleId,other]);
+ assert.deepEqual(resolveLogRoles('Equipe de Suporte, '+other,roles),[roleId,other]);assert.throws(()=>resolveLogRoles('desconhecido',roles));
+});
+test('moderation enforces actor and bot hierarchy, protects owners and restricts privileged role assignment',()=>{
+ const all=P.ManageRoles|P.BanMembers|P.KickMembers|P.ModerateMembers;
+ const a=member(actorId,10,all),t=member(targetId,2,0n),me=member(bot,20,all);
+ const r=role(roleId,'Membro',3) as unknown as Role;
+ authorizeAction('up',a,t,me,r);authorizeAction('ban',a,t,me);
+ assert.throws(()=>authorizeAction('ban',member(actorId,10,0n),t,me));
+ assert.throws(()=>authorizeAction('kick',a,member(targetId,11,0n),me));
+ assert.throws(()=>authorizeAction('warn',a,member(owner,1,0n),me));
+ assert.throws(()=>authorizeAction('up',a,t,me,role(roleId,'Admin',3,P.Administrator) as unknown as Role));
+ assert.throws(()=>authorizeAction('up',a,t,me,role(roleId,'Staff',3,P.ManageRoles) as unknown as Role));
+ assert.throws(()=>authorizeAction('up',a,t,me,role(roleId,'Acima',11) as unknown as Role));
+ assert.throws(()=>authorizeAction('up',a,t,me,role(g,'everyone',0) as unknown as Role));
+});
+test('case storage and warnings count only successful warnings within the server',()=>{
+ const s=new ModerationStore(':memory:');try{
+ const a=s.create(g,actorId,targetId,'warn','Teste');s.finish(g,a,true);s.finish(g,a,false);assert.equal(s.warnings(g,targetId),1);assert.equal(s.get(g,a)?.status,'success');
+ const b=s.create(g,actorId,targetId,'warn','Falha');s.finish(g,b,false);assert.equal(s.warnings(g,targetId),1);assert.equal(s.warnings(other,targetId),0);assert.equal(s.get(other,a),undefined);
+ }finally{s.close();}
+});
+test('authorized prefix commands delete before execution, send standalone responses and never ban in fakeban',async()=>{
+ const s=new ModerationStore(':memory:');try{
+ const events:string[]=[],posts:string[]=[],dm:string[]=[],logs:string[]=[];
+ const all=P.ManageRoles|P.BanMembers|P.KickMembers|P.ModerateMembers;
+ const a=member(actorId,10,all),me=member(bot,20,all),t=member(targetId,2,0n,{kick:async()=>{events.push('kick');},ban:async()=>{events.push('ban');},add:async()=>{events.push('role');}});
+ const guild={id:g,ownerId:owner,members:{fetch:async({user}:{user:string})=>user===actorId?a:t,fetchMe:async()=>me},roles:{fetch:async()=>new Map([[roleId,role(roleId,'Membro',3)]])}};
+ const logger={emit:async(_g:unknown,k:string,title:string)=>{logs.push(k+':'+title);}} as unknown as StaffLogs;
+ function msg(content:string,deletable=true){return {content,guild,guildId:g,author:{id:actorId,send:async(x:{content:string})=>{dm.push(x.content);}},deletable,delete:async()=>{events.push('delete');},channel:{isSendable:()=>true,send:async(x:unknown)=>{events.push('send');posts.push(JSON.stringify(x));}}} as unknown as Message<true>;}
+ await moderationCommand(msg('.fakeban '+targetId),s,logger);assert.deepEqual(events,['delete','send']);assert(posts[0].includes('Simulação'));assert(logs[0].startsWith('logs:'));
+ events.length=0;await moderationCommand(msg('.kick '+targetId+' Spam'),s,logger);assert.deepEqual(events,['delete','kick','send']);assert(logs[1].startsWith('punicoes:'));
+ events.length=0;await moderationCommand(msg('.ban '+targetId,false),s,logger);assert.deepEqual(events,[]);assert(dm.at(-1)?.includes('Gerenciar mensagens'));
+ await moderationCommand(msg('.warn '+targetId+' Flood'),s,logger);assert.equal(s.warnings(g,targetId),1);
+ events.length=0;await moderationCommand(msg('.up '+targetId+' Membro'),s,logger);assert.deepEqual(events,['delete','role','send']);
+ }finally{s.close();}
+});
+test('prefix log status and disable share the slash configuration and delete invocations',async()=>{
+ const s=new StaffLogStore(':memory:');try{
+ s.configure(g,roleId,{punicoes:other});const logger=new StaffLogs(s),messages:string[]=[];let deletes=0;
+ function msg(content:string,allowed=true){return {content,author:{id:actorId,send:async(x:{content:string})=>{messages.push(x.content);}},guild:{id:g,members:{fetch:async()=>({permissions:new PermissionsBitField(allowed?P.ManageGuild:0n)})}},deletable:true,delete:async()=>{deletes++;}} as unknown as Message<true>;}
+ await logger.prefix(msg('.logs status'));assert.equal(deletes,1);assert(messages[0].includes(other));
+ await logger.prefix(msg('.logs desativar',false));assert(s.get(g,'punicoes'));assert.equal(deletes,1);
+ await logger.prefix(msg('.log desativar'));assert.equal(deletes,2);assert.equal(s.list(g).length,0);
+ }finally{s.close();}
+});

@@ -14,7 +14,7 @@ const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').to
 export function resolveLogRoles(raw:string,roles:readonly {id:string;name:string}[]){
  const tokens=raw.trim().split(/\s*,\s*/).flatMap(s=>/^(?:<@&\d{17,20}>\s*)+$/.test(s)?s.match(/<@&\d{17,20}>/g)!:[s]);
  if(!tokens.length||tokens.length>8)throw new RuleError('Selecione de 1 a 8 cargos.');
- return [...new Set(tokens.map(t=>{const id=/^(?:<@&)?(\d{17,20})>?$/.exec(t.trim())?.[1];const found=roles.filter(r=>id?r.id===id:r.name.toLowerCase()===t.trim().toLowerCase());if(found.length!==1)throw new RuleError('Cargo não encontrado ou nome duplicado. Use a menção ou o ID.');return found[0].id;}))];
+ return [...new Set(tokens.map(t=>{const id=/^<@&(\d{17,20})>$/.exec(t.trim())?.[1]??(/^\d{17,20}$/.test(t.trim())?t.trim():undefined);const found=roles.filter(r=>id?r.id===id:r.name.toLowerCase()===t.trim().toLowerCase());if(found.length!==1)throw new RuleError('Cargo não encontrado ou nome duplicado. Use a menção ou o ID.');return found[0].id;}))];
 }
 export function logType(name:string){return LOG_TYPES.find(k=>normalize(k)===normalize(name));}
 export const logsDefinition=new SlashCommandBuilder().setName('logs').setDescription('Registros administrativos do servidor').setDMPermission(false).setDefaultMemberPermissions(P.ManageGuild)
@@ -128,7 +128,7 @@ export class StaffLogs{
  async configureGuild(g:Guild,roleIds:readonly string[]){
    await g.roles.fetch();
    const ids=[...new Set(roleIds)];
-   if(ids.some(id=>id===g.id||!g.roles.cache.has(id)||g.roles.cache.get(id)?.managed))throw new RuleError('Selecione apenas cargos de equipe, não @everyone nem cargos de integração.');
+   if(!ids.length||ids.length>8||ids.some(id=>id===g.id||!g.roles.cache.has(id)||g.roles.cache.get(id)?.managed))throw new RuleError('Selecione apenas cargos de equipe, não @everyone nem cargos de integração.');
    await g.members.fetchMe({force:true});
    const all=await g.channels.fetch();
    const cats=all.filter(c=>c?.type===ChannelType.GuildCategory&&normalize(c.name)==='logs');

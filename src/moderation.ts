@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
-import {PermissionFlagsBits as P,escapeMarkdown,PermissionsBitField} from 'discord.js';
+import {PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
 import type {Message,GuildMember,Role} from 'discord.js';
 import {RuleError} from './economy.ts';
 import {ownerFor} from './owners.ts';
