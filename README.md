@@ -191,3 +191,5 @@ Migração para o repositório Nyvox e atualização de discord.js para 14.28.1,
 Alertas de promoções oficiais, dashboard e integração BioX. Tickets removidos do escopo.
 
 Geração das tools: uma solicitação simultânea por membro, até três simultâneas no bot, 10 segundos entre sucessos e 60 tentativas por hora compartilhadas. Limites da Groq continuam valendo, com espera indicada separadamente.
+
+A prévia principal abre o aplicativo real em uma moldura de celular no navegador, sem download. O simulador textual anterior não é mais apresentado em novos projetos; sessões antigas podem expirar normalmente. O Discord não incorpora HTML arbitrário em mensagens comuns.

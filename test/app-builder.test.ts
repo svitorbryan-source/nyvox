@@ -8,7 +8,7 @@ import {appPreviewUrl} from '../src/app-preview.ts';
 import {readFileSync} from 'node:fs';
 import {parseAppSpec,appHTML,appArchive,appIcon,appName} from '../src/app-render.ts';
 import {AppStore} from '../src/app-store.ts';
-import {appBuilderPanel,appBuilderInteraction} from '../src/app-builder.ts';
+import {appBuilderPanel,appBuilderInteraction,phonePreview} from '../src/app-builder.ts';
 import type {ButtonInteraction} from 'discord.js';
 const raw={theme:'dark',accent:'#778899',summary:'Aplicativo de tarefas',pages:[{title:'Início',blocks:[{type:'tasks',title:'Tarefas',items:['Estudar']},{type:'notes',title:'Notas'},{type:'counter',title:'Total'}]}]};
 test('schema allows only supported functions and rejects invalid data',()=>{
@@ -54,3 +54,15 @@ test('simulator opens an actual interactive Discord panel, respects member owner
  }finally{store.close();}
 });
 test('app builder uses corrected banner',()=>{const p=appBuilderPanel();assert.equal(createHash('sha1').update('blob '+p.files[0].attachment.length+'\0').update(p.files[0].attachment).digest('hex'),'a28be48d73427ab21e8bc59e2649c766b55b58c4');});
+
+test('primary preview launches the real phone runtime, not a text simulator',async()=>{
+ const store=new AppStore(':memory:');
+ try{
+  const d=store.create('g','u','Vexox','',parseAppSpec(raw));
+  const p=phonePreview(d);assert(p.content.includes('celular virtual')||p.content.includes('Celular virtual'));assert(!('embeds' in p));assert(!('files' in p));
+  const dest=p.components.length?(p.components[0].toJSON().components[0] as {url?:string}).url:p.content.match(/\((https:[^)]+)\)/)?.[1];
+  assert(dest);assert.equal(new URL(dest).pathname,'/app-preview.html');
+  const replies:any[]=[];const mock={customId:'nyvox:app:preview:u:'+d.id+':1',guildId:'g',inGuild:()=>true,user:{id:'u'},isButton:()=>true,isModalSubmit:()=>false,isStringSelectMenu:()=>false,reply:async(x:unknown)=>{replies.push(x);}};
+  await appBuilderInteraction(mock as unknown as ButtonInteraction,store);assert.equal(replies.length,1);assert(!replies[0].embeds);assert(!replies[0].files);assert.equal(replies[0].flags,64);
+ }finally{store.close();}
+});
