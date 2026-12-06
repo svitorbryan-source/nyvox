@@ -1,0 +1,83 @@
+import {DatabaseSync} from 'node:sqlite';
+import {ChannelType,PermissionFlagsBits as P} from 'discord.js';
+import type {Message,GuildMember} from 'discord.js';
+import {RuleError} from './economy.ts';
+import {ownerFor} from './owners.ts';
+
+const snowflake=/^\d{17,20}$/;
+const noMentions={parse:[] as [],repliedUser:false};
+export const ANTI_SCAM_WARNING='**Canal anti-scam — não envie mensagens.**\nQualquer mensagem de um membro comum neste canal resulta em expulsão automática do servidor (kick). Este canal não é destinado a conversas ou denúncias.';
+export class AntiScamStore{
+ private db:DatabaseSync;
+ constructor(path:string){
+  this.db=new DatabaseSync(path);
+  this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_anti_scam(guild TEXT PRIMARY KEY,channel TEXT NOT NULL);');
+ }
+ close(){this.db.close();}
+ get(guild:string){return (this.db.prepare('SELECT channel FROM nyvox_anti_scam WHERE guild=?').get(guild) as {channel:string}|undefined)?.channel;}
+ set(guild:string,channel:string){if(!snowflake.test(guild)||!snowflake.test(channel))throw new RuleError('Canal ou servidor inválido.');this.db.prepare('INSERT INTO nyvox_anti_scam(guild,channel) VALUES(?,?) ON CONFLICT(guild) DO UPDATE SET channel=excluded.channel').run(guild,channel);}
+ disable(guild:string){return Boolean(this.db.prepare('DELETE FROM nyvox_anti_scam WHERE guild=?').run(guild).changes);}
+}
+export type AntiScamCommand={action:'status'|'disable'}|{action:'enable';channel:string};
+export function parseAntiScam(content:string):AntiScamCommand|null{
+ const match=/^\.antiscam(?:\s+([\s\S]*))?$/i.exec(content.trim());
+ if(!match)return null;
+ const arg=(match[1]??'').trim();
+ if(!arg||/^status$/i.test(arg))return {action:'status'};
+ if(/^desativar$/i.test(arg))return {action:'disable'};
+ const channel=/^(?:ativar\s+)?<#(\d{17,20})>$/i.exec(arg);
+ if(channel)return {action:'enable',channel:channel[1]};
+ throw new RuleError('Use .antiscam ativar #canal, .antiscam status ou .antiscam desativar.');
+}
+export function protectedMember(member:GuildMember){
+ return member.user.bot||member.id===member.guild.ownerId||Boolean(ownerFor(member.id))||member.permissions.any([P.Administrator,P.ManageGuild,P.KickMembers,P.BanMembers,P.ModerateMembers]);
+}
+const configuring=new Set<string>();
+const pending=new Set<string>();
+export async function antiScamCommand(m:Message<true>,store:AntiScamStore){
+ if(!/^\.antiscam(?:\s|$)/i.test(m.content.trim()))return false;
+ const guild=m.guild;
+ try{
+  if(!m.member?.permissions.has([P.ManageGuild,P.KickMembers]))throw new RuleError('Você precisa de Gerenciar servidor e Expulsar membros.');
+  const command=parseAntiScam(m.content);if(!command)return false;
+  if(command.action==='status'){const id=store.get(guild.id);await m.reply({content:id?'Anti-scam ativo em <#'+id+'>. Mensagens de membros comuns causam kick.':'Anti-scam desativado.',allowedMentions:noMentions});return true;}
+  if(configuring.has(guild.id))throw new RuleError('Outra configuração está em andamento.');
+  configuring.add(guild.id);
+  try{
+   if(command.action==='disable'){
+    const id=store.get(guild.id);store.disable(guild.id);
+    if(id){const channel=await guild.channels.fetch(id).catch(()=>null);if(channel?.type===ChannelType.GuildText)await channel.send({content:'**Anti-scam desativado.** O envio de mensagens não causa mais expulsão automática.',allowedMentions:noMentions}).catch(()=>{});}
+    await m.reply({content:'Anti-scam desativado.',allowedMentions:noMentions});return true;
+   }
+   if(command.action!=='enable')return true;
+   const channel=await guild.channels.fetch(command.channel);
+   if(!channel||channel.type!==ChannelType.GuildText||channel.guildId!==guild.id)throw new RuleError('Escolha um canal de texto deste servidor.');
+   const me=await guild.members.fetchMe();
+   if(!me.permissions.has(P.KickMembers))throw new RuleError('Conceda ao Nyvox a permissão Expulsar membros.');
+   if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('O Nyvox precisa ver o canal, ler histórico e enviar mensagens.');
+   const previous=store.get(guild.id);
+   if(previous===channel.id){await m.reply({content:'Anti-scam já está ativo em <#'+channel.id+'>.',allowedMentions:noMentions});return true;}
+   await channel.send({content:ANTI_SCAM_WARNING,allowedMentions:noMentions});
+   store.set(guild.id,channel.id);
+   if(previous){const old=await guild.channels.fetch(previous).catch(()=>null);if(old?.type===ChannelType.GuildText)await old.send({content:'**Anti-scam desativado neste canal.** A proteção foi movida.',allowedMentions:noMentions}).catch(()=>{});}
+   await m.reply({content:'Anti-scam ativado em <#'+channel.id+'>. Membros comuns que enviarem mensagens serão expulsos. Bots e equipe com permissões administrativas ficam isentos.',allowedMentions:noMentions});
+  }finally{configuring.delete(guild.id);}
+ }catch(e){await m.reply({content:e instanceof RuleError?e.message:'Não foi possível configurar o anti-scam. Confira as permissões do Nyvox.',allowedMentions:noMentions}).catch(()=>{});}
+ return true;
+}
+export async function antiScamMessage(m:Message<true>,store:AntiScamStore){
+ if(m.author.bot||m.webhookId||m.system||store.get(m.guildId)!==m.channelId)return false;
+ const key=m.guildId+':'+m.author.id;
+ if(pending.has(key))return true;
+ pending.add(key);
+ try{
+  const member=await m.guild.members.fetch({user:m.author.id,force:true}).catch(()=>null);
+  if(!member||protectedMember(member))return false;
+  if(store.get(m.guildId)!==m.channelId)return false;
+  if(!member.kickable){console.warn('Nyvox anti-scam: membro não expulsável; confira a hierarquia de cargos.');return true;}
+  await member.kick('Nyvox anti-scam: mensagem em canal de proteção com aviso de expulsão.');
+  if(m.deletable)await m.delete().catch(()=>{});
+ }catch{console.warn('Nyvox anti-scam: falha ao expulsar membro.');}
+ finally{pending.delete(key);}
+ return true;
+}

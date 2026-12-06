@@ -33,6 +33,7 @@ import { escapeMarkdown } from 'discord.js';
 import { Giveaways } from './giveaways.ts';
 import { parsePrefix } from './prefix.ts';
 import { required } from './config.ts';
+import {AntiScamStore,antiScamCommand,antiScamMessage} from './anti-scam.ts';
 const token=required('DISCORD_TOKEN');
 const path=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
 const db=new Economy(path);
@@ -40,6 +41,7 @@ const tickets=new TicketStore(path);
 tickets.disableLegacyAI();
 const changelogs=new ChangelogStore(path);
 const apps=new AppStore(path);
+const antiScam=new AntiScamStore(path);
 const staffLogStore=new StaffLogStore(path);
 const staffLogs=new StaffLogs(staffLogStore);
 const giveaways=new Giveaways(path);
@@ -219,6 +221,7 @@ client.on(Events.InteractionCreate,async i=>{
 });
 client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
+  try{if(await antiScamMessage(m,antiScam))return;if(await antiScamCommand(m,antiScam))return;}catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
   // Ticket messages are exclusively for human support, not AI or XP/prefix commands.
   if(tickets.byChannel(m.guildId,m.channelId))return;
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
@@ -361,5 +364,5 @@ const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
 client.once(Events.ClientReady,()=>{void settleGiveaways();});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();staffLogStore.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();staffLogStore.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();staffLogStore.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();staffLogStore.close();db.close();process.exitCode=1;}
