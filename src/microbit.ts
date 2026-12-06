@@ -2,7 +2,7 @@ import {ActionRowBuilder,ButtonBuilder,ButtonStyle,MessageFlags,ModalBuilder,Tex
 import type {ButtonInteraction,ModalSubmitInteraction} from 'discord.js';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
 import {RuleError} from './economy.ts';
-import {projectJSON} from './project-ai.ts';
+import {projectJSON,aiAvailable} from './project-ai.ts';
 const MAKECODE='https://makecode.microbit.org/';
 const link=()=>new ButtonBuilder().setLabel('MakeCode').setStyle(ButtonStyle.Link).setURL(MAKECODE);
 const buttons=()=>new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:microbit:create').setLabel('Criar projeto').setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId('nyvox:microbit:examples').setLabel('Exemplos').setStyle(ButtonStyle.Secondary),link());
@@ -25,12 +25,14 @@ export async function microbitInteraction(i:ButtonInteraction|ModalSubmitInterac
   if(!i.inGuild())throw new RuleError('Use o painel em um servidor.');
   if(i.isButton()&&i.customId==='nyvox:microbit:examples'){await i.reply({content:examples,components:[new ActionRowBuilder<ButtonBuilder>().addComponents(link())],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}
   if(i.isButton()&&i.customId==='nyvox:microbit:create'){
+   if(!aiAvailable())throw new RuleError('Criação de projetos temporariamente indisponível. Os exemplos e o MakeCode continuam disponíveis.');
    const modal=new ModalBuilder().setCustomId('nyvox:microbit:submit:'+i.user.id).setTitle('Criar projeto micro:bit');
    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('idea').setLabel('Ideia (enviada à Groq; sem dados pessoais)').setPlaceholder('Ex.: coração piscando a cada segundo').setStyle(TextInputStyle.Paragraph).setMaxLength(1000).setRequired(true)));
    await i.showModal(modal);return true;
   }
   if(i.isModalSubmit()&&i.customId==='nyvox:microbit:submit:'+i.user.id){
    await i.deferReply({flags:MessageFlags.Ephemeral});
+   await i.editReply({content:'Gerando seu projeto…',allowedMentions:{parse:[]}});
    const project=parseMicroProject(await projectJSON(i.user.id,'Você é um tutor de micro:bit. Retorne apenas JSON com title, code, explanation. Use TypeScript/JavaScript do Microsoft MakeCode, APIs padrão micro:bit, sem dependências externas. Explique em português como funciona em até 700 caracteres. Não gere código perigoso, nem código para acessar contas ou sistemas. Não inclua credenciais ou dados pessoais. Não use markdown em code.',i.fields.getTextInputValue('idea')));
    await i.editReply({content:'## '+escapeMarkdown(project.title)+'\n'+escapeMarkdown(project.explanation)+'\n\n-# Abra o MakeCode, cole o código em JavaScript e teste no simulador. Código gerado, não compilado.',files:[{attachment:Buffer.from(project.code,'utf8'),name:'microbit.ts'}],components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:microbit:create').setLabel('Novo projeto').setStyle(ButtonStyle.Secondary),link())],allowedMentions:{parse:[]}});
    return true;
