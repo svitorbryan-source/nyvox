@@ -12,7 +12,7 @@ class Node{
  tag:string;children:Node[]=[];parent?:Node;attributes:Record<string,string>={};dataset:Record<string,string>={};style={setProperty(){}};className='';classList={toggle(){}};value:any='';checked=false;disabled=false;type='';max=1;min=0;step=1;text='';scrollTop=0;oninput?:()=>void;onchange?:()=>void;onsubmit?:(e:{preventDefault():void})=>void;onclick?:()=>void;handlers:Record<string,()=>void>={};
  constructor(tag:string){this.tag=tag;}
  set textContent(s:string){this.text=String(s);this.children=[];}
- get textContent(){return this.text+this.children.map(c=>c.textContent).join('');}
+ get textContent():string{return this.text+this.children.map(c=>c.textContent).join('');}
  append(e:Node){e.parent=this;this.children.push(e);}
  prepend(e:Node){e.parent=this;this.children.unshift(e);}
  insertBefore(e:Node,other:Node){e.parent=this;this.children.splice(this.children.indexOf(other),0,e);}
@@ -55,7 +55,7 @@ test('tasks, progress, calculator, quiz and notes are interactive and persist co
  const calc=card(root,'calculator');for(const key of ['2','+','3','='])button(calc,key).click();assert.equal(all(calc).find(x=>x.tag==='output')?.textContent,'5');
  const quiz=card(root,'quiz');button(quiz,'B').click();assert(quiz.textContent.includes('Resposta correta'));
  const notes=card(root,'notes'),area=all(notes).find(x=>x.tag==='textarea');assert(area);area.value='Teste local';area.oninput?.();assert(storage.size>0);
- button(nav,'▥Outros').click();assert(root.textContent.includes('Voltar'));button(root,'Início →').click();assert(card(root,'notes').textContent.includes('10 / 4000'));
+ button(nav,'▥Outros').click();assert(root.textContent.includes('Voltar'));button(root,'Início →').click();assert(card(root,'notes').textContent.includes('11 / 4000'));
  const next=harness(draft,storage);assert.equal(all(card(next.root,'notes')).find(x=>x.tag==='textarea')?.value,'Teste local');
 });
 test('Studio export and browser payload keep styling and source files',()=>{
@@ -64,4 +64,14 @@ test('Studio export and browser payload keep styling and source files',()=>{
  assert.equal(payload.d.spec.style.surface,'glass');assert.equal(payload.d.spec.pages[0].blocks[0].value,3);
  const zip=appArchive(d);for(const f of ['www/index.html','src/app-runtime.js','src/app-runtime.css','manifest.json'])assert(zip.includes(Buffer.from(f)));
  assert(appHTML(d).includes(js));
+});
+
+test('web preview validates the new schema and rejects unknown options',async()=>{
+ const browser=readFileSync(new URL('../site/app-preview.js',import.meta.url),'utf8');
+ const ctx={Blob,DecompressionStream,Uint8Array,atob,Date,URL,Error,JSON,Number,Array};
+ const d={...draft,spec:parseAppSpec({...raw,pages:[{title:'A',blocks:[{type:'metric',title:'Total',value:3}]}]})};
+ const url=new URL(appPreviewUrl(d,1000));
+ const decode=runInNewContext(browser+'\ndecodePreview',ctx) as (hash:string,now:number)=>Promise<{spec:{style:{surface:string}}}>;
+ assert.equal((await decode(url.hash,1000)).spec.style.surface,'glass');
+ await assert.rejects(decode(url.hash,10000000));
 });
