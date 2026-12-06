@@ -16,7 +16,7 @@ export function projectURL(x:string,image=false){
  if(!x.trim())return '';
  if(x.length>500)throw new RuleError('Link muito longo.');
  let u:URL;try{u=new URL(x.trim());}catch{throw new RuleError('Informe um link HTTPS válido.');}
- if(u.protocol!=='https:'||u.username||u.password||u.port||!u.hostname.includes('.')||/[<>\s]/.test(u.href)||/\b(?:token|password|secret|api[_-]?key)=/i.test(u.search))throw new RuleError('Use um link HTTPS público sem credenciais.');
+ if(u.href.length>500||u.protocol!=='https:'||u.username||u.password||u.port||!u.hostname.includes('.')||/[<>\s]/.test(u.href)||/\b(?:token|password|secret|api[_-]?key)=/i.test(u.search))throw new RuleError('Use um link HTTPS público sem credenciais.');
  if(image&&(!['cdn.discordapp.com','media.discordapp.net'].includes(u.hostname)||!/^\/attachments\/\d{17,20}\/\d{17,20}\/[^/]+\.(png|jpg|jpeg|webp|gif)$/i.test(u.pathname)))throw new RuleError('A imagem deve ser um link de anexo do Discord (PNG, JPG, WEBP ou GIF).');
  return u.href;
 }

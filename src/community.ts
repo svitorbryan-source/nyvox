@@ -124,8 +124,8 @@ export async function communityInteraction(i:ButtonInteraction|ModalSubmitIntera
  if(!i.customId.startsWith(prefix))return false;
  const reply=async(content:string)=>{if(i.deferred||i.replied)await i.editReply({content,components:[],allowedMentions:noMentions});else await i.reply({content,flags:MessageFlags.Ephemeral,allowedMentions:noMentions});};
  try{
-  if(!i.guildId||!i.guild||i.user.bot||blocked(i.guildId,i.channelId))throw new RuleError('Use um canal comunitário válido.');
-  const g=i.guildId,u=i.user.id;
+  if(!i.guildId||!i.guild||!i.channelId||i.user.bot||blocked(i.guildId,i.channelId))throw new RuleError('Use um canal comunitário válido.');
+  const g=i.guildId,u=i.user.id,channelId=i.channelId;
   const [action,a,b,c,...extra]=i.customId.slice(prefix.length).split(':');
   if(extra.length)throw new RuleError('Ação inválida.');
   if(i.isButton()&&i.message.author.id!==i.client.user.id)throw new RuleError('Painel inválido.');
@@ -141,7 +141,7 @@ export async function communityInteraction(i:ButtonInteraction|ModalSubmitIntera
     const title=cleanText(i.fields.getTextInputValue('title'),70),body=cleanText(i.fields.getTextInputValue('body'),900);
     const category=a==='showcase'?projectCategory(i.fields.getTextInputValue('category')):'',url=a==='showcase'?projectURL(i.fields.getTextInputValue('url')):'',image=a==='showcase'?projectURL(i.fields.getTextInputValue('image'),true):'';
     await i.deferReply({flags:MessageFlags.Ephemeral});
-    const ch=await i.guild.channels.fetch(i.channelId);
+    const ch=await i.guild.channels.fetch(channelId);
     if(ch?.type!==ChannelType.GuildText)throw new RuleError('Canal indisponível.');
     panel(a,c);
     const post=store.submit(g,ch.id,a,u,title,body,category,url,image);
