@@ -21,7 +21,7 @@ const descriptions={
 export function communityPanel(kind:Kind,allowBanner=true){
  const {container,files}=panelHeader(kind,titles[kind],undefined,allowBanner);
  container.addTextDisplayComponents(panelText(descriptions[kind])).addSeparatorComponents(panelSeparator());
- if(kind==='showcase')container.addTextDisplayComponents(panelText('**Como participar**\n1. Envie um projeto original ou autorizado.\n2. Informe nome, categoria, descrição e, se desejar, link e imagem.\n3. Conheça outros projetos e deixe sua curtida.\n\n**Regras**\nSem spam, golpes, links maliciosos, conteúdo impróprio ou divulgação sem autorização.\nA equipe pode remover publicações.')).addActionRowComponents(row(button('open:showcase','Divulgar projeto',ButtonStyle.Primary)));
+ if(kind==='showcase')container.addTextDisplayComponents(panelText('**Como participar**\n1. Envie um projeto original ou autorizado.\n2. Informe nome, categoria, descrição e, se desejar, link e imagem.\n3. Conheça outros projetos e deixe sua curtida.\n\n**Regras**\nSem spam, golpes, links maliciosos, conteúdo impróprio ou divulgação sem autorização.\nA equipe pode remover publicações. Links são enviados pelos membros; verifique antes de acessar.')).addActionRowComponents(row(button('open:showcase','Divulgar projeto',ButtonStyle.Primary)));
  if(kind==='sugestoes')container.addTextDisplayComponents(panelText('**Como funciona**\nEnvie uma sugestão clara e construtiva. Cada membro tem um voto, que pode alterar ou remover. A decisão final é da equipe.\n\n**Regras**\nSem ofensas, flood, dados pessoais ou sugestões repetidas. Respeite opiniões diferentes.')).addActionRowComponents(row(button('open:sugestoes','Enviar sugestão',ButtonStyle.Primary)));
  if(kind==='eventos')container.addTextDisplayComponents(panelText('**Quiz diário e desafio semanal**\nConsulte os horários, abra um evento ativo e responda à pergunta. Cada membro tem uma tentativa; respostas corretas recebem moedas virtuais do Nyvox.\n\n**Regras**\nSem automação, contas alternativas para obter recompensas, spam ou abuso. Eventos encerrados não aceitam novas respostas.')).addActionRowComponents(row(button('agenda','Consultar agenda',ButtonStyle.Primary),button('active','Eventos ativos')));
  container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Vexora • Nyvox'));
@@ -100,7 +100,7 @@ export async function communityCommand(m:Message<true>,store:CommunityStore,db:E
    if(!payload.files.length)throw new RuleError('Banner indisponível.');
    if(previous?.channel===c.id){
     const old=await c.messages.fetch(previous.message).catch(()=>null);
-    if(old?.author.id===me.id){await old.edit({...payload,attachments:[]});await removeInvocation(m);await notify('Painel atualizado.');return true;}
+    if(old?.author.id===me.id){await old.edit({...payload,attachments:[]});await removeInvocation(m);db.audit(m.id,g,m.author.id,'Painel '+kind+' atualizado');return true;}
    }
    const posted=await c.send({...payload,nonce:m.id,enforceNonce:true});store.setPanel(g,kind,c.id,posted.id);
    db.audit(m.id,g,m.author.id,'Painel '+kind+' publicado');

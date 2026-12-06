@@ -10,7 +10,7 @@ export type Schedule={guild:string;cadence:Cadence;minute:number;weekday:number}
 export const KINDS=['showcase','sugestoes','eventos'] as const;
 const categories=['Aplicativo','Bot','Site','Jogo','Design','Outro'] as const;
 export const SHOWCASE_CATEGORIES=categories;
-export function cleanText(x:string,max:number){const s=x.trim();if(!s||s.length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(s)||/\b(?:mfa\.[\w-]{20,}|sk-[\w-]{20,}|gsk_[\w-]{20,})\b/i.test(s))throw new RuleError('Texto inválido. Não informe credenciais.');return s;}
+export function cleanText(x:string,max:number){const s=x.trim();if(!s||s.length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(s)||/\b(?:mfa\.[\w-]{20,}|[\w-]{24,}\.[\w-]{6,}\.[\w-]{20,}|sk-[\w-]{20,}|gsk_[\w-]{20,})\b/i.test(s))throw new RuleError('Texto inválido. Não informe credenciais.');return s;}
 export function projectCategory(x:string){const s=x.trim().toLowerCase();const found=categories.find(c=>c.toLowerCase()===s);if(!found)throw new RuleError('Escolha: '+categories.join(', ')+'.');return found;}
 export function projectURL(x:string,image=false){
  if(!x.trim())return '';
