@@ -35,6 +35,8 @@ import { parsePrefix } from './prefix.ts';
 import { required } from './config.ts';
 import {AntiScamStore,antiScamCommand,antiScamMessage} from './anti-scam.ts';
 import {cleanupInvocation,commandReply,removeInvocation,silentCommandOwner,isKnownPrefixCommand} from './command-cleanup.ts';
+import {CommunityStore} from './community-store.ts';
+import {communityCommand,communityInteraction,tickCommunity} from './community.ts';
 const token=required('DISCORD_TOKEN');
 const path=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
 const db=new Economy(path);
@@ -43,6 +45,8 @@ tickets.disableLegacyAI();
 const changelogs=new ChangelogStore(path);
 const apps=new AppStore(path);
 const antiScam=new AntiScamStore(path);
+const community=new CommunityStore(path);
+const communityBlocked=(g:string,c:string)=>antiScam.get(g)===c||Boolean(tickets.byChannel(g,c));
 const staffLogStore=new StaffLogStore(path);
 const staffLogs=new StaffLogs(staffLogStore);
 const giveaways=new Giveaways(path);
@@ -64,6 +68,7 @@ client.once(Events.ClientReady,async c=>{
 });
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
+  if((i.isButton()||i.isModalSubmit())&&await communityInteraction(i,community,db,communityBlocked))return;
   if(await helpInteraction(i))return;
   if(await ticketInteraction(i,tickets,staffLogs))return;
   if(i.isChatInputCommand()&&await staffLogs.interaction(i))return;
@@ -230,6 +235,7 @@ client.on(Events.MessageCreate,async m=>{
   if(tickets.byChannel(m.guildId,m.channelId))return;
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
+    if(await communityCommand(m,community,db,communityBlocked))return;
     if(await publishSay(m,(id,g,u)=>{db.audit(id,g,u,'Mensagem .say publicada');db.activity(g,u);}))return;
     if(await publishBioxPromo(m))return;
     if(/^\.\s*changeatualizar(?:\s|$)/i.test(m.content)){
@@ -369,6 +375,8 @@ const changelogTimer=setInterval(()=>{if(client.isReady())void autoChangelogs(cl
 const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
 client.once(Events.ClientReady,()=>{void settleGiveaways();});
+const communityTimer=setInterval(()=>{void tickCommunity(client,community,communityBlocked);},30000);communityTimer.unref();
+client.once(Events.ClientReady,()=>{void tickCommunity(client,community,communityBlocked);});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();staffLogStore.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();staffLogStore.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();community.close();staffLogStore.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();community.close();staffLogStore.close();db.close();process.exitCode=1;}

@@ -66,7 +66,7 @@ export class CommunityStore{
  schedules(g?:string){return (g?this.db.prepare('SELECT * FROM nyvox_community_schedules WHERE guild=?').all(g):this.db.prepare('SELECT * FROM nyvox_community_schedules').all()) as Schedule[];}
  disable(g:string){this.db.prepare('DELETE FROM nyvox_community_schedules WHERE guild=?').run(g);}
  get(g:string,id:string){return this.db.prepare('SELECT * FROM nyvox_community_posts WHERE guild=? AND id=?').get(g,id) as Post|undefined;}
- private insert(p:Omit<Post,'id'|'message'|'status'>){const id=randomBytes(8).toString('hex');this.db.prepare('INSERT INTO nyvox_community_posts VALUES (?,?,?,NULL,?,?,?,?,?,?,?,?,?, ?,?,?,?,?)').run(id,p.guild,p.channel,p.kind,p.actor,p.title,p.body,p.category,p.url,p.image,p.created,'open',p.slot,p.expires,p.options,p.answer,p.reward);return this.get(p.guild,id)!;}
+ private insert(p:Omit<Post,'id'|'message'|'status'>){const id=randomBytes(8).toString('hex');this.db.prepare('INSERT INTO nyvox_community_posts VALUES (?,?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,p.guild,p.channel,p.kind,p.actor,p.title,p.body,p.category,p.url,p.image,p.created,'open',p.slot,p.expires,p.options,p.answer,p.reward);return this.get(p.guild,id)!;}
  submit(g:string,c:string,k:'showcase'|'sugestoes',u:string,title:string,body:string,category='',url='',image='',now=Date.now()){
   if(this.db.prepare('SELECT 1 FROM nyvox_community_posts WHERE guild=? AND kind=? AND actor=? AND created>?').get(g,k,u,now-600000))throw new RuleError('Aguarde 10 minutos entre publicações.');
   if(Number(this.db.prepare('SELECT COUNT(*) AS n FROM nyvox_community_posts WHERE guild=? AND kind=?').get(g,k)?.n)>=1000)throw new RuleError('Limite de publicações atingido. Contate a equipe.');
