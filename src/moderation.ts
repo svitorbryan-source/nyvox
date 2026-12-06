@@ -17,7 +17,7 @@ export function parseModeration(content:string){
  const m=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)(?:\s+([\s\S]*))?$/i.exec(content.trim());if(!m)return null;
  const action=m[1].toLowerCase() as Action;
  const args=/^(?:<@!?(\d{17,20})>|(\d{17,20}))(?:\s+([\s\S]*))?$/.exec((m[2]??'').trim());
- if(!args)throw new RuleError('Use .'+action+' @membro '+(action==='up'?'@cargo, ID ou nome do cargo':'[motivo]')+'.');
+ if(!args)throw new RuleError('Use .'+action+' @membro '+(action==='up'?'@cargo, ID ou nome do cargo':action==='mute'?'10m [motivo]':'[motivo]')+'.');
  const rest=(args[3]??'').trim();
  if(action==='up'&&!rest)throw new RuleError('Informe o cargo por menção, ID ou nome exato.');
  if(rest.length>400||/[\x00-\x1f\x7f]/.test(rest))throw new RuleError('Use um texto de até 400 caracteres, em uma linha.');
@@ -31,10 +31,11 @@ export function parseMuteDuration(raw:string){
  if(!Number.isSafeInteger(ms)||ms<1000||ms>28*86400000)throw new RuleError('Duração entre 1 segundo e 28 dias.');
  return {ms,label:String(Number(m[1]))+unit,reason:m[3]?.trim()||'Não informado'};
 }
+const ROLE_NOT_FOUND='Cargo não encontrado ou nome duplicado. Use o ID ou a menção.';
 export function resolveRole(raw:string,roles:readonly Role[]){
  const id=/^<@&(\d{17,20})>$/.exec(raw)?.[1]??(snow.test(raw)?raw:undefined);
  const hits=roles.filter(r=>id?r.id===id:r.name.toLocaleLowerCase('pt-BR')===raw.toLocaleLowerCase('pt-BR'));
- if(hits.length!==1)throw new RuleError('Cargo não encontrado ou nome duplicado. Use o ID ou a menção.');
+ if(hits.length!==1)throw new RuleError(ROLE_NOT_FOUND);
  return hits[0];
 }
 export function authorizeAction(action:Action,actor:GuildMember,target:GuildMember,me:GuildMember,role?:Role){
@@ -67,7 +68,7 @@ export class ModerationStore{
 const busy=new Set<string>(),noMentions={parse:[] as []};
 export async function moderationCommand(m:Message<true>,store:ModerationStore,logs:StaffLogs){
  if(!/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)(?:\s|$)/i.test(m.content))return false;
- const fail=(text:string)=>m.author.send({content:text,allowedMentions:noMentions}).catch(()=>{});
+ const fail=async(text:string)=>{if(m.channel.isSendable())await m.channel.send({content:text,allowedMentions:noMentions}).catch(()=>{});};
  let key:string|undefined,caseId:string|undefined;
  try{
   const action=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)/i.exec(m.content)![1].toLowerCase() as Action;
