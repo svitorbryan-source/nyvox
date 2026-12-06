@@ -70,11 +70,11 @@ async function body(req:IncomingMessage){
 }
 export async function exchangeIdentity(code:string,clientId:string,secret:string){
  const response=await fetch('https://discord.com/api/v10/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:clientId,client_secret:secret,grant_type:'authorization_code',code}),signal:AbortSignal.timeout(8000),redirect:'error'});
- if(!response.ok)throw Error('oauth failed');
+ if(!response.ok){console.warn('Nyvox Activity: OAuth HTTP '+response.status);throw new ActivityStartupError('OAUTH_HTTP_'+response.status,'Discord recusou a troca de autorização.');}
  const token=await response.json() as {access_token?:unknown;scope?:unknown};
  if(typeof token.access_token!=='string'||typeof token.scope!=='string'||!token.scope.split(' ').includes('identify'))throw Error('invalid oauth scope');
  const me=await fetch('https://discord.com/api/v10/users/@me',{headers:{Authorization:'Bearer '+token.access_token},signal:AbortSignal.timeout(8000),redirect:'error'});
- if(!me.ok)throw Error('identity failed');const user=await me.json() as {id?:unknown};
+ if(!me.ok){console.warn('Nyvox Activity: identidade HTTP '+me.status);throw new ActivityStartupError('IDENTIDADE_HTTP_'+me.status,'Não foi possível validar sua identidade.');}const user=await me.json() as {id?:unknown};
  if(typeof user.id!=='string'||!/^\d{17,20}$/.test(user.id))throw Error('invalid user');
  return {user:user.id,access_token:token.access_token};
 }
@@ -109,9 +109,9 @@ export async function startActivityServer(store:AppStore,clientId:string){
    let draft=selections.get(p.instance,auth.user,store);
    // The callback and iframe may arrive in either order.
    for(let j=0;!draft&&j<8;j++){await new Promise(r=>setTimeout(r,250));draft=selections.get(p.instance,auth.user,store);}
-   if(!draft){json(res,403,{error:'Abra Ver prévia no seu projeto pelo Nyvox. Nenhum projeto foi autorizado para você nesta sessão.'});return;}
-   json(res,200,{access_token:auth.access_token,draft});
-  }catch{if(!res.headersSent)json(res,400,{error:'Não foi possível autenticar a prévia. Abra novamente no Discord.'});}
+   if(!draft){console.warn('Nyvox Activity: projeto não vinculado à instância autenticada.');json(res,403,{error:'Abra Ver prévia no seu projeto pelo Nyvox. Nenhum projeto foi autorizado para você nesta sessão.'});return;}
+   console.log('Nyvox Activity: projeto autorizado e entregue.');json(res,200,{access_token:auth.access_token,draft});
+  }catch(e){const code=e instanceof ActivityStartupError?e.code:'AUTENTICACAO';console.warn('Nyvox Activity: '+code);if(!res.headersSent)json(res,400,{error:'Não foi possível autenticar a prévia ('+code+'). Abra novamente no Discord.'});}
   finally{concurrent--;}
  });
  instanceServer.requestTimeout=20000;instanceServer.headersTimeout=10000;instanceServer.maxRequestsPerSocket=100;
