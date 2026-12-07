@@ -11,7 +11,7 @@ test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
 });
 test('vagas usa destino privado configurado e modal sem dados pessoais',()=>{
  const id='123456789012345678',panel='223456789012345678';
- const p=recruitmentPanel(id),s=JSON.stringify(p.components[0].toJSON());assert(s.includes('nyvox:recruit:open:'+id));assert(s.includes('não garante aprovação'));for(const part of ['Faça parte da equipe Vexora','15 anos ou mais','Sem punições graves ativas','Como se candidatar'])assert(s.includes(part));
+ const p=recruitmentPanel(id),s=JSON.stringify(p.components[0].toJSON());assert(s.includes('nyvox:recruit:open:'+id));for(const part of ['RECRUTAMENTO | VEXORA™','Ter no mínimo 15 anos','Não possuir punições graves ativas','Requisitos Básicos','Vexora © 2026'])assert(s.includes(part));
  const m=recruitmentModal(id,panel).toJSON();assert.equal(m.custom_id,'nyvox:recruit:submit:'+id+':'+panel);assert.equal(m.components.length,5);assert(JSON.stringify(m).includes('Como lidaria com uma briga no chat?'));assert(!JSON.stringify(m).includes('Scripts'));
  assert(isKnownPrefixCommand('.vagas #canal'));
 });
@@ -44,4 +44,11 @@ test('painel vagas aceita destino explícito ou salvo e mantém o comando anteri
  assert.equal(recruitmentDestination('',id),id);assert.equal(recruitmentDestination('<#'+id+'>'),id);assert.equal(recruitmentDestination(''),undefined);
  assert.throws(()=>recruitmentDestination('canal-invalido',id));assert(isKnownPrefixCommand('.painel vagas'));
  const d=new RecruitmentStore(':memory:');try{d.configure('g','c','m',id);d.toggle('g',false);d.configure('g','c','new',id,false);assert.equal(d.get('g')?.enabled,0);assert.throws(()=>d.requireOpen('g','c','new',id),/fechadas/);}finally{d.close();}
+});
+
+test('GIF do recrutamento é mantido no banco e no painel aberto ou fechado',()=>{
+ const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64'),d=new RecruitmentStore(':memory:');try{
+ d.saveBanner('g',gif);assert.deepEqual(d.banner('g'),gif);assert.equal(d.banner('other'),undefined);
+ for(const open of [true,false]){const p=recruitmentPanel('123456789012345678',open,d.banner('g'));assert.equal(p.files[0].attachment.toString('base64'),gif.toString('base64'));assert(JSON.stringify(p.components[0].toJSON()).includes('attachment://recrutamento-vexora.gif'));}
+ }finally{d.close();}
 });
