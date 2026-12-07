@@ -13,8 +13,8 @@ const perms={up:P.ManageRoles,ban:P.BanMembers,kick:P.KickMembers,warn:P.Moderat
 const names={up:'Cargo atribuído',ban:'Membro banido',kick:'Membro expulso',warn:'Advertência registrada',fakeban:'Simulação de banimento',mute:'Membro silenciado',unmute:'Silenciamento removido'};
 const snow=/^\d{17,20}$/;
 export function parseModeration(content:string){
- const m=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)(?:\s+([\s\S]*))?$/i.exec(content.trim());if(!m)return null;
- const action=m[1].toLowerCase() as Action;
+ const m=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute|timeout|untimeout)(?:\s+([\s\S]*))?$/i.exec(content.trim());if(!m)return null;
+ const name=m[1].toLowerCase(),action=(name==='timeout'?'mute':name==='untimeout'?'unmute':name) as Action;
  const args=/^(?:<@!?(\d{17,20})>|(\d{17,20}))(?:\s+([\s\S]*))?$/.exec((m[2]??'').trim());
  if(!args)throw new RuleError('Use .'+action+' @membro '+(action==='up'?'@cargo, ID ou nome do cargo':action==='mute'?'10m [motivo]':'[motivo]')+'.');
  const rest=(args[3]??'').trim();
@@ -37,7 +37,7 @@ export function resolveRole(raw:string,roles:readonly Role[]){
  if(hits.length!==1)throw new RuleError(ROLE_NOT_FOUND);
  return hits[0];
 }
-export function authorizeAction(action:Action,actor:GuildMember,target:GuildMember,me:GuildMember,role?:Role){
+export function authorizeAction(action:Action,actor:GuildMember,target:GuildMember,me:GuildMember,role?:Role,remove=false){
  const guild=actor.guild;
  if(actor.id===target.id||target.id===guild.ownerId||target.id===me.id||ownerFor(target.id))throw new RuleError('Este membro está protegido.');
  if(target.user.bot&&action!=='up')throw new RuleError('Não aplique este comando a bots.');
@@ -49,7 +49,7 @@ export function authorizeAction(action:Action,actor:GuildMember,target:GuildMemb
   if(actor.id!==guild.ownerId&&actor.roles.highest.comparePositionTo(role)<=0)throw new RuleError('Você não pode atribuir um cargo igual ou superior ao seu.');
   if(!actor.permissions.has(role.permissions))throw new RuleError('Você não pode conceder permissões que não possui.');
   if(role.permissions.has(P.Administrator)||role.permissions.any([P.ManageGuild,P.ManageRoles,P.ManageChannels,P.ManageWebhooks,P.BanMembers,P.KickMembers,P.ModerateMembers])){if(actor.id!==guild.ownerId&&!actor.permissions.has(P.Administrator))throw new RuleError('Somente o proprietário ou membros com a permissão Administrador podem atribuir cargos administrativos.');}
-  if(target.roles.cache.has(role.id))throw new RuleError('O membro já possui esse cargo.');
+  if(remove?!target.roles.cache.has(role.id):target.roles.cache.has(role.id))throw new RuleError(remove?'O membro não possui esse cargo.':'O membro já possui esse cargo.');
  }
  if(action==='ban'&&(!me.permissions.has(P.BanMembers)||!target.bannable))throw new RuleError('Nyvox não pode banir esse membro.');
  if(action==='kick'&&(!me.permissions.has(P.KickMembers)||!target.kickable))throw new RuleError('Nyvox não pode expulsar esse membro.');
@@ -72,11 +72,11 @@ export function moderationNotice(action:Action,id:string,reason:string,duration?
 }
 const busy=new Set<string>(),noMentions={parse:[] as []};
 export async function moderationCommand(m:Message<true>,store:ModerationStore,logs:StaffLogs){
- if(!/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)(?:\s|$)/i.test(m.content))return false;
+ if(!/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute|timeout|untimeout)(?:\s|$)/i.test(m.content))return false;
  const fail=async(text:string)=>{if(m.channel.isSendable())await m.channel.send({content:text,allowedMentions:noMentions}).catch(()=>{});};
  let key:string|undefined,caseId:string|undefined;
  try{
-  const action=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)/i.exec(m.content)![1].toLowerCase() as Action;
+  const name=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute|timeout|untimeout)/i.exec(m.content)![1].toLowerCase(),action=(name==='timeout'?'mute':name==='untimeout'?'unmute':name) as Action;
   const actor=await m.guild.members.fetch({user:m.author.id,force:true});
   if(!actor.permissions.has(perms[action]))throw new RuleError('Você não tem a permissão necessária.');
   if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
@@ -106,7 +106,9 @@ export async function moderationCommand(m:Message<true>,store:ModerationStore,lo
   if(role)fields.push({name:'Cargo',value:'<@&'+role.id+'>'});
   if(p.action==='warn')fields.push({name:'Advertências registradas',value:String(store.warnings(m.guildId,target.id))});
   if(p.action==='fakeban')fields.push({name:'Status',value:'Simulação — nenhum banimento aplicado.'});
-  await logs.emit(m.guild,p.action==='up'||p.action==='fakeban'?'logs':'punicoes',names[p.action],fields);
+  const {logView}=await import('./staff-logs.ts');
+  const view=logView(names[p.action],fields).setDescription('Registro de moderação').setThumbnail(target.displayAvatarURL({size:128}));
+  await logs.emit(m.guild,p.action==='up'||p.action==='fakeban'?'logs':'punicoes',names[p.action],fields,view);
   await channel.send({content:moderationNotice(p.action,target.id,reason,duration?.label,role?.id),allowedMentions:{parse:[],users:[target.id]}}).catch(()=>fail('A ação foi registrada, mas não consegui publicar a confirmação. Caso '+caseId+'.'));
  }catch(e){await fail(e instanceof RuleError?e.message:'Não foi possível concluir o comando.');}
  finally{if(key)busy.delete(key);}

@@ -64,7 +64,7 @@ export function logDuration(ms:number){
  return [h?h+'h':'',m?m+'min':'',s||!h&&!m?s+'s':''].filter(Boolean).join(' ');
 }
 export function logView(title:string,fields:ReadonlyArray<{name:string;value:string}>,time=Date.now()){
- return embed(title,'Registro de atividade').setColor(logColor(title)).addFields(fields.map(f=>({name:f.name,value:f.value.slice(0,1024)||'Não disponível',inline:!['Motivo','Status','Nota','Canal','Alterações','Comentário'].includes(f.name)&&f.value.length<80}))).setTimestamp(time).setFooter({text:'Nyvox • Logs'});
+ return embed(title,'Registro de atividade').setColor(logColor(title)).addFields(fields.map(f=>({name:f.name,value:f.value.slice(0,1024)||'Não disponível',inline:!['Motivo','Status','Nota','Canal','Alterações','Comentário','➕ Cargos adicionados','➖ Cargos removidos','Antes','Depois'].includes(f.name)&&f.value.length<80}))).setTimestamp(time).setFooter({text:'Nyvox • Logs'});
 }
 const user=(id:string|null|undefined)=>id&&/^\d{17,20}$/.test(id)?'<@'+id+'>':'Não identificado';
 const channel=(id:string|null|undefined)=>id?'<#'+id+'>':'Não disponível';
@@ -128,7 +128,7 @@ export class StaffLogs{
   const fields=[{name:'Ticket',value:'#'+t.id.slice(-6)},{name:'Solicitante',value:user(t.owner)},{name:'Assunto',value:topicFor(t.topic)?.name??'Atendimento'},{name:'Responsável',value:t.claimed?user(t.claimed):'Aguardando equipe'},{name:'ID do ticket',value:t.id}];
   if(event==='encerrado')fields.push({name:'Encerrado por',value:user(t.closed_by)},{name:'Duração',value:logDuration((t.closed??Date.now())-t.created)});
   if(event==='avaliado'){fields.push({name:'Nota',value:'⭐'.repeat(rating??1)+' '+rating+'/5'});if(comment?.trim())fields.push({name:'Comentário',value:escapeMarkdown(comment).replace(/@/g,'@\u200b')});}
-  return this.emit(g,event==='avaliado'?'avaliacao':'registro-de-tickets','🎫 Ticket '+event,fields);
+  const title='🎫 Ticket '+event,view=logView(title,fields).setDescription('Registro de atendimento');const avatar=g.client?.users?.cache?.get(t.owner)?.displayAvatarURL({size:128});if(avatar)view.setThumbnail(avatar);return this.emit(g,event==='avaliado'?'avaliacao':'registro-de-tickets',title,fields,view);
  }
  attach(client:Client,blocked:(g:string,c:string)=>boolean=()=>false){
   const eligible=(m:import('discord.js').Message|import('discord.js').PartialMessage,k:'editados'|'deletados')=>Boolean(m.guild&&this.store.get(m.guild.id,k)&&!blocked(m.guild.id,m.channelId)&&!this.store.list(m.guild.id).some(c=>c.channel===m.channelId)&&canLogMessage(m));
@@ -167,14 +167,19 @@ export class StaffLogs{
    if(e.channelId&&!publicSource(e.guild,e.channelId))return;
    void this.emit(e.guild,'auto-mod','🛡️ Ação do AutoMod',[{name:'Membro',value:user(e.userId)},{name:'Canal',value:channel(e.channelId)},{name:'Regra',value:e.ruleId},{name:'Ação do Discord',value:({1:'Mensagem bloqueada',2:'Alerta enviado',3:'Timeout aplicado',4:'Interação bloqueada'} as Record<number,string>)[e.action.type]??'Ação '+e.action.type}]);
   });
+  client.on(Events.GuildMemberAdd,m=>{if(m.user.bot)return;const fields=[{name:'Membro',value:user(m.id)},{name:'ID',value:m.id},{name:'Conta criada em',value:'<t:'+Math.floor(m.user.createdTimestamp/1000)+':D>'}];void this.emit(m.guild,'logs','👋 Membro entrou',fields,logView('👋 Membro entrou',fields).setColor(0x57f287).setThumbnail(m.displayAvatarURL({size:128})));});
+  client.on(Events.GuildMemberRemove,m=>{if(m.user.bot)return;const fields=[{name:'Membro',value:user(m.id)},{name:'ID',value:m.id}];void this.emit(m.guild,'logs','🚪 Membro saiu',fields,logView('🚪 Membro saiu',fields).setColor(0xed4245).setThumbnail(m.user.displayAvatarURL({size:128})));});
   client.on(Events.GuildAuditLogEntryCreate,(e,g)=>{
    const punish=new Map<number,string>([[AuditLogEvent.MemberKick,'Expulsão'],[AuditLogEvent.MemberBanAdd,'Banimento'],[AuditLogEvent.MemberBanRemove,'Desbanimento']]);
    const timeout=e.action===AuditLogEvent.MemberUpdate&&e.changes?.some(c=>c.key==='communication_disabled_until');
    const label=punish.get(e.action)??(timeout?'Alteração de timeout':undefined);
    const ownCase=e.executorId===client.user?.id&&/^Nyvox mod #[0-9a-f]{16} por \d{17,20}: /.test(e.reason??'');
-   if(label){if(!ownCase)void this.emit(g,'punicoes','⚖️ '+label,[{name:'Responsável',value:user(e.executorId)},{name:'Membro',value:user(e.targetId)},{name:'Registro Discord',value:e.id}]);return;}
+   const ownExtra=e.executorId===client.user?.id&&/^Nyvox • (?:unban|nick|removercargo|slowmode|renamecanal|topic|lock|unlock|hide|unhide) • \d{17,20}(?: • |$)/.test(e.reason??'');
+   if(ownExtra)return;
+   if(label){if(!ownCase){const fields=[{name:'Responsável',value:user(e.executorId)},{name:'Membro',value:user(e.targetId)},{name:'Motivo',value:e.reason?escapeMarkdown(e.reason).slice(0,900):'Não informado'},{name:'Registro Discord',value:e.id}];const v=logView('⚖️ '+label,fields).setDescription('Registro de moderação');const avatar=e.targetId?client.users.cache.get(e.targetId)?.displayAvatarURL({size:128}):undefined;if(avatar)v.setThumbnail(avatar);void this.emit(g,'punicoes','⚖️ '+label,fields,v);}return;}
    const admin=new Map<number,string>([[AuditLogEvent.ChannelCreate,'Canal criado'],[AuditLogEvent.ChannelUpdate,'Canal alterado'],[AuditLogEvent.ChannelDelete,'Canal excluído'],[AuditLogEvent.RoleCreate,'Cargo criado'],[AuditLogEvent.RoleUpdate,'Cargo alterado'],[AuditLogEvent.RoleDelete,'Cargo excluído'],[AuditLogEvent.GuildUpdate,'Servidor alterado'],[AuditLogEvent.MemberRoleUpdate,'Cargos de membro alterados']]);
-   const action=admin.get(e.action);if(action&&!(ownCase&&e.action===AuditLogEvent.MemberRoleUpdate)){
+   const nick=e.action===AuditLogEvent.MemberUpdate?e.changes?.find(c=>c.key==='nick'):undefined;
+   const action=admin.get(e.action)??(nick?'Apelido alterado':undefined);if(action&&!(ownCase&&e.action===AuditLogEvent.MemberRoleUpdate)){
     const fields=[{name:'Responsável',value:user(e.executorId)}];
     if(e.targetId){
      const isChannel=[AuditLogEvent.ChannelCreate,AuditLogEvent.ChannelUpdate,AuditLogEvent.ChannelDelete].includes(e.action);
@@ -184,11 +189,18 @@ export class StaffLogs{
      const name=target&&typeof target==='object'&&'name' in target&&typeof target.name==='string'?target.name:typeof nameChange?.new==='string'?nameChange.new:typeof nameChange?.old==='string'?nameChange.old:undefined;
      if(isChannel)fields.push({name:'Canal',value:e.action===AuditLogEvent.ChannelDelete?(name?'#'+name:'Canal excluído'):channel(e.targetId)+(name?' · '+name:'')});
      else if(isRole)fields.push({name:'Cargo',value:e.action===AuditLogEvent.RoleDelete?(name??'Cargo excluído'):'<@&'+e.targetId+'>'});
-     else if(e.action===AuditLogEvent.MemberRoleUpdate)fields.push({name:'Membro',value:user(e.targetId)});
+     else if(e.action===AuditLogEvent.MemberRoleUpdate){
+      fields.push({name:'Membro',value:user(e.targetId)});
+      for(const change of e.changes??[]){if(change.key!=='$add'&&change.key!=='$remove')continue;const raw=change.new??change.old;if(!Array.isArray(raw))continue;const roles=raw.filter(x=>x&&typeof x==='object'&&'id' in x&&typeof x.id==='string'&&/^\d{17,20}$/.test(x.id)).map(x=>'<@&'+x.id+'>');if(roles.length)fields.push({name:change.key==='$add'?'➕ Cargos adicionados':'➖ Cargos removidos',value:roles.slice(0,25).join('\n')+(roles.length>25?'\n…':'')});}
+     }
      fields.push({name:'ID do alvo',value:e.targetId});
     }
     fields.push({name:'Registro Discord',value:e.id});
-    void this.emit(g,'logs','📋 '+action,fields);
+    if(nick){fields.push({name:'Membro',value:user(e.targetId)},{name:'Antes',value:typeof nick.old==='string'?escapeMarkdown(nick.old):'Sem apelido'},{name:'Depois',value:typeof nick.new==='string'?escapeMarkdown(nick.new):'Sem apelido'});}
+    if(e.reason)fields.push({name:'Motivo',value:escapeMarkdown(e.reason).slice(0,900)});
+    const v=logView('📋 '+action,fields).setDescription('Registro de alterações');
+    if(e.action===AuditLogEvent.MemberRoleUpdate&&e.targetId){const avatar=client.users.cache.get(e.targetId)?.displayAvatarURL({size:128});if(avatar)v.setThumbnail(avatar);}
+    void this.emit(g,'logs','📋 '+action,fields,v);
    }
   });
  }
