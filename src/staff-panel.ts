@@ -46,6 +46,7 @@ export const STAFF_CATEGORIES:Category[]=[
   e('.painel rankvoice','Publicar ranking de voz','Gerenciar servidor'),
   e('.painel tempvoice ID_CALL ID_CATEGORIA','Configurar salas temporárias','Gerenciar servidor'),
   e('.painel staff','Publicar central da staff','Donos + Gerenciar servidor'),
+  e('.rank staff [@cargo]','Publicar ranking da equipe','Donos + Gerenciar servidor'),
   e('.ping','Consultar latência de resposta','Acesso ao canal')]}
 ];
 type Banner={ext:string;data:Buffer};
