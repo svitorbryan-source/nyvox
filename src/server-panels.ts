@@ -1,5 +1,5 @@
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,TextInputBuilder,TextInputStyle,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
-import type {Message,ButtonInteraction,ModalSubmitInteraction,Guild,TextChannel} from 'discord.js';
+import type {Message,ButtonInteraction,ModalSubmitInteraction,Guild,TextChannel,GuildMember,Role} from 'discord.js';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
@@ -7,6 +7,7 @@ import {EmbedBuilder} from 'discord.js';
 import {panelText,panelSeparator} from './panel-style.ts';
 import {authorizePanelPublication} from './owners.ts';
 import {removeInvocation} from './command-cleanup.ts';
+import {authorizeAction} from './moderation.ts';
 import {privateDestination} from './staff-logs.ts';
 import {RuleError} from './economy.ts';
 import {embed} from './views.ts';
@@ -205,6 +206,28 @@ export function rejectionModal(id:string,reviewer:string){
  return new ModalBuilder().setCustomId(prefix+'reason:'+id+':'+reviewer).setTitle('Recusar candidatura').addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('motivo').setLabel('Motivo da recusa').setStyle(TextInputStyle.Paragraph).setRequired(true).setMinLength(2).setMaxLength(500)));
 }
 export function eligibility(value:string){const m=/^(\d{1,3})(?:\s*anos)?$/i.exec(value.trim());if(!m||Number(m[1])>120)throw new RuleError('Informe sua idade em anos, por exemplo: 17.');const age=Number(m[1]);if(age<15)throw new RuleError('É necessário ter 15 anos ou mais para se candidatar.');return age+' anos';}
+export function findHelperRole(roles:readonly Role[]){
+ const matches=roles.filter(r=>r.name.trim().toLowerCase()==='helper');
+ if(matches.length!==1)throw new RuleError('Crie um único cargo chamado Helper para aprovar candidaturas automaticamente.');
+ const role=matches[0];
+ if(role.permissions.any([P.Administrator,P.ManageGuild,P.ManageRoles,P.ManageChannels,P.ManageWebhooks,P.BanMembers,P.KickMembers]))throw new RuleError('O cargo Helper possui permissões administrativas elevadas. Revise o cargo antes de aprovar.');
+ return role;
+}
+export async function grantRecruitmentHelper(guild:Guild,reviewer:GuildMember,candidateId:string,applicationId:string){
+ if(!reviewer.permissions.has([P.ManageGuild,P.ManageRoles]))throw new RuleError('Para aprovar e entregar o cargo Helper, você precisa de Gerenciar servidor e Gerenciar cargos.');
+ const candidate=await guild.members.fetch({user:candidateId,force:true}).catch(()=>null);
+ if(!candidate||candidate.user.bot)throw new RuleError('O candidato não está mais no servidor ou não é elegível.');
+ const me=await guild.members.fetchMe({force:true});
+ const role=findHelperRole([...(await guild.roles.fetch()).values()]);
+ const already=candidate.roles.cache.has(role.id);
+ // Reuse the existing role-assignment authorization, including the already-present case.
+ authorizeAction('up',reviewer,candidate,me,role,already);
+ if(!already){
+  try{await candidate.roles.add(role,'Nyvox: candidatura Helper '+applicationId+' aprovada por '+reviewer.id);}
+  catch{throw new RuleError('Não foi possível entregar o cargo Helper. Confira Gerenciar cargos e a hierarquia. A candidatura continua pendente.');}
+ }
+ return role;
+}
 const reviewing=new Set<string>();
 async function reviewInteraction(i:ButtonInteraction|ModalSubmitInteraction,store:RecruitmentStore,blocked:(g:string,c:string)=>boolean){
  const [action,id,reviewer,...rest]=i.customId.slice(prefix.length).split(':');
@@ -223,12 +246,14 @@ async function reviewInteraction(i:ButtonInteraction|ModalSubmitInteraction,stor
   const member=await i.guild.members.fetch({user:i.user.id,force:true});
   if(!member.permissions.has(P.ManageGuild)||!dest.permissionsFor(member)?.has(P.ViewChannel))throw new RuleError('Sem permissão para analisar esta candidatura.');
   const original=message.embeds[0];if(!original)throw new RuleError('Registro de candidatura indisponível.');
+  const pending=store.reviewTarget(i.guild.id,id,i.channelId,message.id,i.user.id);
+  const helper=approved?await grantRecruitmentHelper(i.guild,member,pending.candidate,id):undefined;
   const record=store.decide(i.guild.id,id,i.channelId,message.id,i.user.id,approved,reason);
-  const result=EmbedBuilder.from(original).setColor(approved?0x57f287:0xed4245).setDescription(approved?'✅ Candidatura aprovada.':'❌ Candidatura recusada.').addFields({name:approved?'Aprovado por':'Recusado por',value:'<@'+i.user.id+'>'},...(approved?[]:[{name:'Motivo da recusa',value:reason}]));
+  const result=EmbedBuilder.from(original).setColor(approved?0x57f287:0xed4245).setDescription(approved?'✅ Candidatura aprovada.':'❌ Candidatura recusada.').addFields({name:approved?'Aprovado por':'Recusado por',value:'<@'+i.user.id+'>'},...(approved&&helper?[{name:'Cargo atribuído',value:'<@&'+helper.id+'>'}]:[{name:'Motivo da recusa',value:reason}]));
   const edited=await message.edit({embeds:[result],components:[reviewButtons(id,true)],allowedMentions:noMentions}).then(()=>true).catch(()=>false);
   let notified=false;
-  try{const candidate=await i.client.users.fetch(record.candidate);await candidate.send({embeds:[embed(approved?'✅ Candidatura aprovada':'❌ Candidatura recusada','Sua candidatura para a equipe Vexora foi '+(approved?'aprovada! Aguarde as orientações da equipe.':'recusada.\n\n**Motivo:** '+reason)).setColor(approved?0x57f287:0xed4245)],allowedMentions:noMentions});notified=true;}catch{}
-  await i.editReply({content:(approved?'Candidatura aprovada.':'Candidatura recusada.')+(notified?' Candidato notificado no privado.':' Não foi possível enviar a DM.')+(edited?'':' Não foi possível atualizar o cartão; a decisão foi salva e não pode ser repetida.'),allowedMentions:noMentions});
+  try{const candidate=await i.client.users.fetch(record.candidate);await candidate.send({embeds:[embed(approved?'✅ Candidatura aprovada':'❌ Candidatura recusada','Sua candidatura para a equipe Vexora foi '+(approved?'aprovada! Você recebeu o cargo Helper. Bem-vindo à equipe! Aguarde as orientações.':'recusada.\n\n**Motivo:** '+reason)).setColor(approved?0x57f287:0xed4245)],allowedMentions:noMentions});notified=true;}catch{}
+  await i.editReply({content:(approved?'✅ Candidatura aprovada. Cargo Helper atribuído.':'Candidatura recusada.')+(notified?' Candidato notificado no privado.':' Não foi possível enviar a DM.')+(edited?'':' Não foi possível atualizar o cartão; a decisão foi salva e não pode ser repetida.'),allowedMentions:noMentions});
  }finally{reviewing.delete(key);}
 }
 export async function recruitmentInteraction(i:ButtonInteraction|ModalSubmitInteraction,blocked:(g:string,c:string)=>boolean,store:RecruitmentStore){
