@@ -13,24 +13,40 @@ const prefix='nyvox:recruit:';
 const snow=/^\d{17,20}$/;
 const maxGif=4*1024*1024;
 export const RULES=[
- ['Spam e flood','Evite mensagens repetitivas, GIFs maliciosos, marcações excessivas e tentativas de mencionar everyone ou here.'],
- ['Divulgação e comércio','Não divulgue outros servidores nem realize vendas, trocas ou negociações, inclusive no privado.'],
- ['Privacidade','Não compartilhe ou solicite dados pessoais, fotos, senhas, documentos ou informações sensíveis.'],
- ['Evasão de punição','Contas alternativas usadas para burlar punições resultarão em banimento permanente de ambas as contas, sem apelação.'],
- ['Conteúdo inadequado','Não envie conteúdo sexual, sensível, malicioso ou impróprio, mesmo em tom de brincadeira.'],
- ['Violência','É proibido incentivar ou fazer apologia à violência, crimes, automutilação ou suicídio.'],
- ['Respeito','Não pratique ofensas, discriminação, ameaças ou provocações. Mantenha também seu perfil adequado às regras.'],
- ['Drogas ilícitas','É proibido incentivar o consumo, a venda ou a divulgação de drogas ilegais.'],
- ['Off-topic','Utilize cada canal para sua finalidade.']
+ ['Canais de texto',[
+  'Sem spam, flood, GIFs maliciosos ou menções excessivas, incluindo everyone e here.',
+  'Não divulgue outros servidores, nem realize vendas, trocas ou negociações, inclusive no privado.',
+  'Utilize cada canal para sua finalidade.'
+ ]],
+ ['Canais de voz',[
+  'Respeite os demais: evite gritos, ruídos excessivos e interrupções intencionais.',
+  'Não utilize bots ou transmissões para incomodar outras pessoas.'
+ ]],
+ ['Conteúdo e segurança',[
+  'Não envie conteúdo sexual, sensível, ofensivo ou malicioso, mesmo em tom de brincadeira.',
+  'É proibido incentivar violência, crimes, automutilação, suicídio ou o consumo e comércio de drogas ilícitas.',
+  'Não compartilhe nem solicite dados pessoais, fotos privadas, documentos ou senhas.'
+ ]],
+ ['Perfis e comportamento',[
+  'Mantenha nomes, fotos, banners, tags e status adequados para todas as idades.',
+  'Não pratique discriminação, ameaças, ofensas, humilhações ou provocações.',
+  'Respeite todos os membros e a equipe, inclusive ao questionar decisões.'
+ ]],
+ ['Punições e moderação',[
+  'Burlar punições com contas alternativas resultará em banimento permanente das contas envolvidas, sem apelação.',
+  'A moderação pode agir em situações não previstas nas regras, com imparcialidade.',
+  'Mudanças nas regras serão comunicadas. Utilize o bom senso nos chats e calls.'
+ ]]
 ] as const;
+const ruleIcons=['💬','🎙️','🛡️','👤','⚖️'] as const;
 export function isRulesGif(data:Buffer){return data.length>=13&&data.length<=maxGif&&['GIF87a','GIF89a'].includes(data.subarray(0,6).toString('ascii'));}
 export function rulesPanel(gif?:Buffer){
  const container=new ContainerBuilder().setAccentColor(color);
  const files=gif&&isRulesGif(gif)?[{name:'regras-veroxa.gif',attachment:gif}]:[];
  if(files.length)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://regras-veroxa.gif').setDescription('Árvore em preto e branco, GIF animado')));
- container.addTextDisplayComponents(panelText('## 📋 Bem-vindo à Veroxa!\nConfira as regras para manter nossa comunidade organizada, segura e acolhedora.')).addSeparatorComponents(panelSeparator());
- container.addTextDisplayComponents(panelText(RULES.map(([title,body],i)=>'**'+(i+1)+' ┃ '+title+'**\n'+body).join('\n\n')));
- container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('## 🚨 Observações\n• A moderação poderá agir em situações não previstas nas regras, com imparcialidade.\n• As regras poderão ser atualizadas mediante aviso.\n• Utilize o bom senso nos chats e calls.\n• Questione decisões da equipe de forma respeitosa.\n\n-# O desconhecimento das regras não isenta ninguém de punições.'));
+ container.addTextDisplayComponents(panelText('## 📋・Regras do servidor\n> **Bem-vindo à Vexora!** Para manter nossa comunidade segura, organizada e acolhedora, siga as regras abaixo.')).addSeparatorComponents(panelSeparator());
+ for(const [i,[title,items]] of RULES.entries())container.addTextDisplayComponents(panelText('**'+ruleIcons[i]+'・'+title+'**\n'+items.map(item=>'> • '+item).join('\n')));
+ container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**💜・Observações finais**\n> Ao permanecer na comunidade, respeite as regras e as orientações da equipe.\n\n-# O desconhecimento das regras não isenta ninguém de punições.'));
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 async function attachedGif(m:Message<true>){
@@ -47,14 +63,16 @@ async function attachedGif(m:Message<true>){
 }
 export function recruitmentPanel(destination:string){
  const c=new ContainerBuilder().setAccentColor(color);
- c.addTextDisplayComponents(panelText('## 💜 Faça parte da nossa equipe\nAs vagas da Veroxa estão abertas! Se você gosta de ajudar, tem responsabilidade e quer contribuir com a comunidade, envie sua candidatura.')).addSeparatorComponents(panelSeparator())
- .addTextDisplayComponents(panelText('**O que buscamos**\n• Respeito e maturidade.\n• Disponibilidade e compromisso.\n• Boa comunicação e vontade de aprender.\n\n**Como participar**\nPreencha o formulário com sinceridade. A equipe analisará sua candidatura; o envio não garante aprovação.\n-# Não envie idade, telefone, documentos, senhas ou outros dados pessoais.'))
+ c.addTextDisplayComponents(panelText('## Faça parte da equipe Vexora\nEstamos procurando pessoas responsáveis e comprometidas para ajudar a manter nossa comunidade segura, organizada e acolhedora.')).addSeparatorComponents(panelSeparator())
+ .addTextDisplayComponents(panelText('### Perfil que buscamos\n• **15 anos ou mais** e maturidade para lidar com diferentes situações.\n• Conhecimento das regras e postura respeitosa.\n• Disponibilidade para apoiar os membros.\n• Sem punições graves ativas no servidor.'))
+ .addSeparatorComponents(panelSeparator())
+ .addTextDisplayComponents(panelText('### Como se candidatar\nSe você se identifica com esse perfil, envie sua candidatura pelo botão abaixo. Responda com atenção e conte um pouco sobre sua experiência.\n\n-# A equipe analisará sua candidatura. O envio não garante aprovação. Não inclua dados pessoais ou senhas.'))
  .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(prefix+'open:'+destination).setLabel('Quero me candidatar').setEmoji('📋').setStyle(ButtonStyle.Primary)));
  return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export function recruitmentModal(destination:string,panel:string){
  const field=(id:string,label:string,max:number,style=TextInputStyle.Paragraph)=>new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(true).setMinLength(2).setMaxLength(max));
- return new ModalBuilder().setCustomId(prefix+'submit:'+destination+':'+panel).setTitle('Candidatura • Veroxa').addComponents(field('area','Qual área deseja integrar?',80,TextInputStyle.Short),field('motivo','Por que deseja entrar na equipe?',500),field('experiencia','Possui experiência? Conte um pouco.',400),field('disponibilidade','Qual sua disponibilidade?',180));
+ return new ModalBuilder().setCustomId(prefix+'submit:'+destination+':'+panel).setTitle('Candidatura • Vexora').addComponents(field('area','Qual área deseja integrar?',80,TextInputStyle.Short),field('motivo','Por que deseja entrar na equipe?',500),field('experiencia','Possui experiência? Conte um pouco.',400),field('disponibilidade','Qual sua disponibilidade?',180));
 }
 async function destinationFor(g:Guild,id:string,blocked:(g:string,c:string)=>boolean){
  const c=await g.channels.fetch(id,{force:true}).catch(()=>null);

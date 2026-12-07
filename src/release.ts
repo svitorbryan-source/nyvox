@@ -4,10 +4,10 @@ export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',im
 // Do not list unchanged features, preserved files, GitHub, CI, tests or deployment details.
 // One concise line per change, with matching translations.
 export const RELEASE={version:'2.8.6',pt:[
- "Novo painel de regras resumidas com suporte a GIF animado.",
+ "Painel de regras organizado por categorias, com suporte a GIF animado.",
  "Painel de vagas com formulário de candidatura e envio privado à equipe."
 ],en:[
- "New concise rules panel with animated GIF support.",
+ "Rules panel organized by category, with animated GIF support.",
  "Recruitment panel with an application form and private staff delivery."
 ]} as const;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
