@@ -96,7 +96,7 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
     amount:i.options.getInteger('valor') ?? undefined,
     item:i.options.getString('item') ?? undefined,
     play:i.options.getString('jogada') ?? undefined,
-    reply:async (embed,components=[])=>{const attach=i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false;const legacy=['sorteio','biox','vincular','desvincular'].includes(i.commandName)||(components.length>0&&i.commandName!=='ajuda');const payload={...(legacy?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[] as []}};if(i.deferred)await i.editReply(payload);else await i.reply(payload);return i.fetchReply();},
+    reply:async (embed,components=[])=>{const attach=i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false;const legacy=['biox','vincular','desvincular'].includes(i.commandName)||(components.length>0&&!['ajuda','sorteio'].includes(i.commandName));const payload={...(legacy?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[] as []}};if(i.deferred)await i.editReply(payload);else await i.reply(payload);return i.fetchReply();},
     privateReply:embed=>i.deferred?i.editReply({embeds:[embed],allowedMentions:{parse:[]}}):i.reply({...containerPayload([embed]),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2,allowedMentions:{parse:[]}}),
     setupNotifications:()=>notificationChannel(i.guild),
     say:async body=>{

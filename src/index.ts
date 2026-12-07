@@ -13,7 +13,7 @@ import {VoicePanelStore,VoicePanels} from './voice-panels.ts';
 import {ChannelModStore,extraModeration} from './moderation-extra.ts';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed, definitions } from './commands.ts';
-import { giveawayButton, giveawayView, brandedPayload, brandedContainerPayload } from './views.ts';
+import { giveawayButton, giveawayView, brandedPayload, brandedContainerPayload, giveawayUpdatePayload } from './views.ts';
 import { serverInteraction,serverPanelPayload } from './server-tools.ts';
 import {microbitPanel,microbitInteraction} from './microbit.ts';
 import {automationPanel,automationInteraction} from './automation.ts';
@@ -209,7 +209,7 @@ client.on(Events.InteractionCreate,async i=>{
       const now=Date.now(),w=Number(i.fields.getTextInputValue('winners'));
       const row=giveaways.createAt(i.guildId,i.channelId,i.user.id,i.id,i.fields.getTextInputValue('prize'),endTime(i.fields.getTextInputValue('time'),now),now,w);
       const result=giveawayView(row,0,[],w);
-      await i.reply({...brandedPayload(result,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),components:[giveawayButton(row.id)],allowedMentions:{parse:[]}});
+      await i.reply(brandedContainerPayload(result,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false,[giveawayButton(row.id)]));
       const message=await i.fetchReply();giveaways.attach(row.id,message.id);db.audit(i.id,i.guildId,i.user.id,'Sorteio criado');
     }catch(e){if(!i.replied)await i.reply({content:e instanceof RuleError?e.message:'Não foi possível criar o sorteio.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
     return;
@@ -222,7 +222,7 @@ client.on(Events.InteractionCreate,async i=>{
       const row=giveaways.get(i.guildId,id);
       if(!row)throw new RuleError('Este sorteio não está disponível neste servidor.');
       const n=giveaways.join(i.guildId,id,i.user.id);
-      await i.reply({embeds:[embed('✅ Participação confirmada','Você está concorrendo! Total de participantes: **'+n+'**.')],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});
+      await i.reply({...containerPayload([embed('✅ Participação confirmada','Você está concorrendo! Total de participantes: **'+n+'**.')]),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2});
       void refreshGiveaway(i.guildId,id);
     }catch(e){
       if(!i.replied)await i.reply({content:e instanceof RuleError?e.message:'Não foi possível participar. Tente novamente.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}).catch(()=>{});
@@ -313,7 +313,7 @@ client.on(Events.MessageCreate,async m=>{
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
       channelId:m.channelId,winners:parsed.winners,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,guildCount:client.guilds.cache.size,memberCount:m.guild.memberCount,
       minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
-      reply:(embed,components=[])=>commandReply(m,{...(['sorteio','biox','vincular','desvincular'].includes(parsed.name)||(components.length>0&&parsed.name!=='ajuda')?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[],repliedUser:false}}),
+      reply:(embed,components=[])=>commandReply(m,{...(['biox','vincular','desvincular'].includes(parsed.name)||(components.length>0&&!['ajuda','sorteio'].includes(parsed.name))?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[],repliedUser:false}}),
       privateReply:async embed=>{try{await m.author.send({...containerPayload([embed]),allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber a resposta do Nyvox.');}},
       setupNotifications:()=>notificationChannel(m.guild),
       say:async()=>{throw new RuleError('Use .say diretamente.');},
@@ -348,8 +348,7 @@ function refreshGiveaway(g:string,id:string){
     const msg=await ch.messages.fetch(post);
     const current=giveaways.get(g,id);if(!current||current.closed||current.ends_at<=Date.now())return;
     const updated=giveawayView(current,giveaways.count(id),[],giveaways.winnerCount(id));
-    const header=msg.embeds.length>1&&msg.embeds[0].image?msg.embeds[0].toJSON():undefined;
-    await msg.edit({embeds:header?[header,updated]:[updated],components:[giveawayButton(id)],allowedMentions:{parse:[]}});
+    await msg.edit(giveawayUpdatePayload(msg,updated,id));
   }).catch(()=>{});
   refreshes.set(id,task);
   void task.finally(()=>{if(refreshes.get(id)===task)refreshes.delete(id);});
@@ -367,7 +366,7 @@ async function checkOffers(){
     }
     try{await pollXbox(db,async (guild,channel,notice)=>{
       const target=await destination(guild,channel);
-      await target.send({embeds:[embed('🎮 Xbox Wire',escapeMarkdown(notice.title)+'\n'+notice.url+'\nConsulte as datas, requisitos e elegibilidade na publicação oficial.')],allowedMentions:{parse:[]}});
+      await target.send(containerPayload([embed('🎮 Xbox Wire',escapeMarkdown(notice.title)+'\n'+notice.url+'\nConsulte as datas, requisitos e elegibilidade na publicação oficial.')]));
     });}catch{console.warn('Fonte Xbox indisponível.');}
     await pollOffers(db,async (guild,channel,offer)=>{
       const target=await destination(guild,channel);
@@ -393,10 +392,10 @@ async function settleGiveaways(){
         if(!channel?.isSendable())throw new Error('Canal indisponível');
         const result=giveawayView(row,giveaways.count(row.id),giveaways.winners(row.guild_id,row.id),giveaways.winnerCount(row.id));
         const attach='permissionsFor' in channel ? channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false : false;
-        await channel.send({...brandedPayload(result,attach),allowedMentions:{parse:[]},nonce:row.id,enforceNonce:true});
+        await channel.send({...brandedContainerPayload(result,attach),allowedMentions:{parse:[]},nonce:row.id,enforceNonce:true});
         const post=giveaways.post(row.id);
         if(post&&channel.isTextBased()){
-          try{const message=await channel.messages.fetch(post);await message.edit({...brandedPayload(result,attach),attachments:[],components:[giveawayButton(row.id,true)],allowedMentions:{parse:[]}});}catch{console.error('Não foi possível atualizar o painel do sorteio:',row.id);}
+          try{const message=await channel.messages.fetch(post);await message.edit(giveawayUpdatePayload(message,result,row.id,true));}catch{console.error('Não foi possível atualizar o painel do sorteio:',row.id);}
         }
         giveaways.announced(row.id);
       }catch{giveaways.retry(due.id);console.error('Não foi possível anunciar sorteio:',due.id);}

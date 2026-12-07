@@ -2,7 +2,7 @@ import {ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,SectionBuil
 import type {APIEmbed,EmbedBuilder,MessageCreateOptions} from 'discord.js';
 import {panelSeparator} from './panel-style.ts';
 type Rows=NonNullable<MessageCreateOptions['components']>;
-type Options={accent?:number;title?:string;description?:string;stripDescription?:boolean;keepTimestamp?:boolean};
+type Options={banner?:string;accent?:number;title?:string;description?:string;stripDescription?:boolean;keepTimestamp?:boolean};
 const text=(s:string)=>new TextDisplayBuilder().setContent(s);
 function split(s:string):string[]{
  const parts:string[]=[];
@@ -19,6 +19,7 @@ function footerLabel(value:string|undefined){
 export function embedContainer(input:APIEmbed|EmbedBuilder,options:Options={}){
  const e='toJSON' in input?input.toJSON():input;
  const c=new ContainerBuilder();if(options.accent!==undefined)c.setAccentColor(options.accent);
+ if(options.banner)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(options.banner)));
  const title=options.title??e.title,desc=options.stripDescription?'':options.description??e.description;
  const initial=[e.author?.name?'**'+escapeMarkdown(e.author.name)+'**':'',title?'## '+escapeMarkdown(title):'',desc??''].filter(Boolean).join('\n');
  if(initial){
@@ -40,7 +41,7 @@ export function embedContainer(input:APIEmbed|EmbedBuilder,options:Options={}){
  const foot=footerLabel(e.footer?.text),timestamp=options.keepTimestamp&&e.timestamp?Math.floor(Date.parse(e.timestamp)/1000):undefined;
  const meta=[foot,timestamp!==undefined&&Number.isFinite(timestamp)?'<t:'+timestamp+':f>':''].filter(Boolean).join(' • ');
  if(meta)c.addTextDisplayComponents(text('-# '+meta));
- if(!initial&&!e.fields?.length&&!e.image?.url&&!e.thumbnail?.url&&!meta)c.addTextDisplayComponents(text('Informações indisponíveis.'));
+ if(!options.banner&&!initial&&!e.fields?.length&&!e.image?.url&&!e.thumbnail?.url&&!meta)c.addTextDisplayComponents(text('Informações indisponíveis.'));
  return c;
 }
 export function containerPayload(embeds:readonly (APIEmbed|EmbedBuilder)[],rows:Rows=[],options:Options={}){

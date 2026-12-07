@@ -1,6 +1,8 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
 import {panelArtwork} from './panel-style.ts';
 import {containerPayload} from './container-view.ts';
+import {MessageFlags} from 'discord.js';
+import type {Message} from 'discord.js';
 import type {MessageCreateOptions} from 'discord.js';
 import type { Giveaway } from './giveaways.ts';
 type Banner = 'geral'|'recado'|'sorteio';
@@ -35,6 +37,17 @@ export function giveawayView(row:Giveaway,count?:number,winners:string[]=row.win
 }
 
 export function brandedContainerPayload(e:EmbedBuilder,allowAttachments=true,rows:NonNullable<MessageCreateOptions['components']>=[]){
- const legacy=brandedPayload(e,allowAttachments);
- return {...containerPayload(legacy.embeds,rows),files:legacy.files};
+ const kind=banners.get(e),file=kind&&allowAttachments?panelArtwork(kind):undefined;
+ return {...containerPayload([e],rows,{banner:file?'attachment://'+file.name:undefined}),files:file?[file]:[]};
+}
+
+/** Reuse the existing attachment rather than uploading the banner on every participant update. */
+export function giveawayUpdatePayload(message:Pick<Message,'flags'|'attachments'|'embeds'>,view:EmbedBuilder,id:string,closed=false){
+ const rows=[giveawayButton(id,closed)];
+ if(message.flags.has(MessageFlags.IsComponentsV2)){
+  const artwork=message.attachments.find(a=>/^sorteio-nyvox\.(?:png|jpg)$/.test(a.name));
+  return containerPayload([view],rows,{banner:artwork?'attachment://'+artwork.name:undefined});
+ }
+ const header=message.embeds.length>1&&message.embeds[0].image?message.embeds[0].toJSON():undefined;
+ return {embeds:header?[header,view]:[view],components:rows,allowedMentions:{parse:[] as []}};
 }

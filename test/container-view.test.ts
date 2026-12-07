@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {EmbedBuilder,MessageFlags,ActionRowBuilder,ButtonBuilder,ButtonStyle} from 'discord.js';
 import {containerPayload,embedContainer,logPresentation} from '../src/container-view.ts';
-import {brandedContainerPayload,embed} from '../src/views.ts';
+import {brandedContainerPayload,embed,giveawayUpdatePayload} from '../src/views.ts';
 test('container neutro mantém texto, campos, anexos, miniaturas e controles',()=>{
  const e=new EmbedBuilder().setColor(0x8b5cf6).setTitle('Título').setDescription('Descrição').addFields({name:'ID',value:'123'},{name:'Motivo',value:'Teste'}).setThumbnail('https://example.com/avatar.png').setImage('attachment://registro.png').setFooter({text:'Nyvox • Logs'}).setTimestamp(1000);
  const row=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Abrir').setCustomId('sample').setStyle(ButtonStyle.Primary));
@@ -20,4 +20,14 @@ test('banners continuam como attachment://; rodapés úteis não são descartado
  const p=brandedContainerPayload(embed('Comunicado','Texto','recado').setFooter({text:'Publicado por Hz'}));
  assert.equal(p.files.length,1);assert(JSON.stringify(p).includes('attachment://'+p.files[0].name));assert(JSON.stringify(p).includes('Publicado por Hz'));
  const c=embedContainer(new EmbedBuilder().setDescription('x'.repeat(4096))).toJSON();assert(c.components.length>=2);
+});
+
+test('sorteio V2 preserva anexo e controles durante refresh e encerramento',()=>{
+ const message={flags:{has:()=>true},attachments:{find:(fn:(a:{name:string})=>boolean)=>[{name:'sorteio-nyvox.png'}].find(fn)},embeds:[]} as unknown as Parameters<typeof giveawayUpdatePayload>[0];
+ for(const closed of [false,true]){
+  const p=giveawayUpdatePayload(message,embed('Sorteio','Participantes: 8'),'123',closed),json=JSON.stringify(p);
+  assert(!('embeds' in p));assert(json.includes('attachment://sorteio-nyvox.png'));assert(json.includes('Participantes: 8'));assert(json.includes('nyvox:join:123'));assert(json.includes('"disabled":'+closed));
+ }
+ const legacy={...message,flags:{has:()=>false},embeds:[]} as unknown as Parameters<typeof giveawayUpdatePayload>[0];
+ assert('embeds' in giveawayUpdatePayload(legacy,embed('Sorteio','Antigo'),'123'));
 });
