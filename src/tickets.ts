@@ -43,6 +43,17 @@ function ticketView(t:Ticket){
 function controls(t:Ticket){
  return new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:ticket:claim:'+t.id).setLabel(t.claimed?'Assumido':'Assumir').setEmoji('🙋').setStyle(ButtonStyle.Primary).setDisabled(Boolean(t.claimed)||t.status!=='open'),new ButtonBuilder().setCustomId('nyvox:ticket:close:'+t.id).setLabel('Encerrar').setEmoji('🔒').setStyle(ButtonStyle.Danger).setDisabled(t.status!=='open'));
 }
+export function ticketRatingPrompt(t:Ticket,serverName:string){
+ return {embeds:[embed('⭐ Como foi seu atendimento?','Seu ticket **#'+t.id.slice(-6)+'** em **'+escapeMarkdown(serverName)+'** foi encerrado.\n\nAvalie de 1 a 5 e, se quiser, deixe um comentário. Sua opinião ajuda a equipe a melhorar.\n\n-# Disponível por 24 horas • Não envie informações pessoais ou senhas.').setColor(0x8b5cf6)],components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:ticket:rate:'+t.guild+':'+t.id).setLabel('Avaliar atendimento').setEmoji('⭐').setStyle(ButtonStyle.Primary))],allowedMentions:noMentions};
+}
+export function ticketRatingModal(guild:string,id:string){
+ return new ModalBuilder().setCustomId('nyvox:ticket:rating:'+guild+':'+id).setTitle('Avaliar atendimento')
+ .addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('nota').setLabel('Qual sua nota de 1 a 5?').setPlaceholder('1 = ruim • 5 = excelente').setStyle(TextInputStyle.Short).setRequired(true).setMinLength(1).setMaxLength(1)),
+ new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('comentario').setLabel('Comentário (opcional)').setPlaceholder('Como podemos melhorar? Não envie dados pessoais.').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(500)));
+}
+export async function sendTicketRating(g:Guild,t:Ticket){
+ try{if(t.guild!==g.id||t.status!=='closed')return false;const u=await g.client.users.fetch(t.owner);if(u.bot)return false;await u.send(ticketRatingPrompt(t,g.name));return true;}catch{return false;}
+}
 async function guildMember(g:Guild,id:string){return g.members.fetch({user:id,force:true});}
 function staff(m:GuildMember,role:string){return m.id===m.guild.ownerId||m.permissions.has(P.Administrator)||m.roles.cache.has(role);}
 async function verifyBot(g:Guild,role:string){
@@ -122,7 +133,7 @@ async function openTicket(i:import('discord.js').ModalSubmitInteraction,store:Ti
   const live=store.attach(g.id,t.id,ch.id);
   void logs?.ticket(g,live,'aberto');
   await ch.send({embeds:[ticketView(live),embed('📩 Motivo informado',escapeMarkdown(body)).setColor(color)],components:[controls(live)],allowedMentions:noMentions});
-  await ch.send({content:'👋 '+mention(live.owner)+', seu atendimento foi aberto! Nossa equipe já vai te atender. Ao finalizar, avalie com `/ticket avaliar`.',allowedMentions:{parse:[],users:[live.owner]}});
+  await ch.send({content:'👋 '+mention(live.owner)+', seu atendimento foi aberto! Nossa equipe já vai te atender. Ao finalizar, você receberá uma avaliação no privado (ou use `/ticket avaliar`).',allowedMentions:{parse:[],users:[live.owner]}});
   await i.editReply({content:'✅ Atendimento criado: '+channelMention(ch.id),allowedMentions:noMentions});
  }finally{busy.delete(key);}
 }
@@ -176,6 +187,20 @@ export async function ticketInteraction(i:Interaction,store:TicketStore,logs?:St
    const modal=new ModalBuilder().setTitle('Abrir atendimento').setCustomId('nyvox:ticket:form:'+topic+':'+cfg.message).addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('motivo').setLabel('Como podemos ajudar?').setStyle(TextInputStyle.Paragraph).setRequired(true).setMinLength(5).setMaxLength(500)));
    await i.showModal(modal);return true;
   }
+  if((i.isButton()||i.isModalSubmit())&&!i.guildId&&/^nyvox:ticket:(?:rate|rating):/.test(i.customId)){
+   const parts=i.customId.split(':');
+   if(parts.length!==5||i.user.bot||!/^\d{17,20}$/.test(parts[3])||!/^\d{17,20}$/.test(parts[4]))throw new RuleError('Avaliação inválida.');
+   const [, ,action,guild,id]=parts;
+   if(i.isButton()&&action==='rate'){store.ratingTarget(guild,id,i.user.id);await i.showModal(ticketRatingModal(guild,id));return true;}
+   if(!i.isModalSubmit()||action!=='rating')throw new RuleError('Avaliação inválida.');
+   const raw=i.fields.getTextInputValue('nota').trim(),comment=i.fields.getTextInputValue('comentario').trim();
+   if(!/^[1-5]$/.test(raw))throw new RuleError('Escolha uma nota de 1 a 5. Clique em Avaliar atendimento para tentar novamente.');
+   await i.deferReply();
+   const t=store.rateTicket(guild,id,i.user.id,Number(raw),comment);
+   await i.editReply({content:'💜 Obrigado! Sua avaliação foi registrada.',allowedMentions:noMentions});
+   const g=i.client.guilds.cache.get(guild);if(g)void logs?.ticket(g,t,'avaliado',Number(raw),comment);
+   return true;
+  }
   if(i.isModalSubmit()){
    const parts=i.customId.split(':');
    if(parts.length!==5||parts[2]!=='form')throw new RuleError('Formulário inválido.');
@@ -208,6 +233,7 @@ export async function ticketInteraction(i:Interaction,store:TicketStore,logs?:St
     await i.editReply('🔒 Encerrando e excluindo o ticket...').catch(()=>{});
     const closed=await deleteTicketChannel(store,t,ch,i.user.id);
     void logs?.ticket(ch.guild,closed,'encerrado');
+    await sendTicketRating(ch.guild,closed);
    }
   }finally{busy.delete(key);}
   return true;
@@ -215,7 +241,7 @@ export async function ticketInteraction(i:Interaction,store:TicketStore,logs?:St
   if(!(e instanceof RuleError))console.error('Tickets:',e instanceof Error?e.name:'Erro');
   const msg=e instanceof RuleError?e.message:'Não foi possível concluir. Confira as permissões do Nyvox e tente novamente. Se um canal já foi criado, use /ticket status.';
   if('editReply' in i&&'deferred' in i&&(i.deferred||i.replied))await i.editReply({content:msg,components:[],allowedMentions:noMentions}).catch(()=>{});
-  else if('reply' in i)await i.reply({content:msg,flags:MessageFlags.Ephemeral,allowedMentions:noMentions}).catch(()=>{});
+  else if('reply' in i)await i.reply({content:msg,...(i.guildId?{flags:MessageFlags.Ephemeral as const}:{}),allowedMentions:noMentions}).catch(()=>{});
   return true;
  }
 }
