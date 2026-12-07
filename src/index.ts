@@ -42,6 +42,7 @@ import {CommunityStore} from './community-store.ts';
 import {EventRequests} from './event-requests-store.ts';
 import {eventRequestInteraction,eventReviewCommand,tickRequests} from './event-requests.ts';
 import {communityCommand,communityInteraction,tickCommunity} from './community.ts';
+import {StaffPanelStore,staffPanelCommand,staffPanelInteraction} from './staff-panel.ts';
 import {serverPanelCommand,recruitmentInteraction,RecruitmentStore} from './server-panels.ts';
 import {WelcomeStore,welcomeCommand,attachWelcome,welcomeIntentEnabled} from './welcome.ts';
 const token=required('DISCORD_TOKEN');
@@ -54,11 +55,13 @@ const apps=new AppStore(path);
 const antiScam=new AntiScamStore(path);
 const community=new CommunityStore(path);
 const recruitment=new RecruitmentStore(path);
+const staffPanel=new StaffPanelStore(path);
 const welcome=new WelcomeStore(path);
 const requests=new EventRequests(path);
 const communityBlocked=(g:string,c:string)=>antiScam.get(g)===c||Boolean(tickets.byChannel(g,c));
 const staffLogStore=new StaffLogStore(path);
 const staffLogs=new StaffLogs(staffLogStore);
+const staffPanelBlocked=(g:string,c:string)=>communityBlocked(g,c)||staffLogStore.list(g).some(x=>x.channel===c);
 const moderation=new ModerationStore(path);
 const giveaways=new Giveaways(path);
 const biox=new BioxLinks(path);
@@ -83,6 +86,7 @@ client.once(Events.ClientReady,async c=>{
 });
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
+  if(i.isStringSelectMenu()&&await staffPanelInteraction(i,staffPanel,staffPanelBlocked))return;
   if(i.isButton()&&await banInteraction(i,moderation,staffLogs))return;
   if((i.isButton()||i.isModalSubmit()||i.isStringSelectMenu())&&await voicePanels.interaction(i))return;
   if((i.isButton()||i.isModalSubmit())&&await eventRequestInteraction(i,requests,community,db,communityBlocked))return;
@@ -262,6 +266,7 @@ client.on(Events.MessageCreate,async m=>{
     if(await quickPunishmentCommand(m,moderation))return;
     if(await moderationCommand(m,moderation,staffLogs))return;
     if(await welcomeCommand(m,welcome,communityBlocked))return;
+    if(await staffPanelCommand(m,staffPanel,staffPanelBlocked))return;
     if(await serverPanelCommand(m,communityBlocked,recruitment))return;
     if(await communityCommand(m,community,db,communityBlocked))return;
     if(await publishSay(m,(id,g,u)=>{db.audit(id,g,u,'Mensagem .say publicada');db.activity(g,u);}))return;
@@ -406,5 +411,5 @@ client.once(Events.ClientReady,()=>{void settleGiveaways();});
 const communityTimer=setInterval(()=>{void tickCommunity(client,community,communityBlocked);void tickRequests(client,requests,communityBlocked);},30000);communityTimer.unref();
 client.once(Events.ClientReady,()=>{void tickCommunity(client,community,communityBlocked);});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();community.close();recruitment.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();community.close();recruitment.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
