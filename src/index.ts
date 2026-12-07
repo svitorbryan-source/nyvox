@@ -40,6 +40,7 @@ import {CommunityStore} from './community-store.ts';
 import {EventRequests} from './event-requests-store.ts';
 import {eventRequestInteraction,eventReviewCommand,tickRequests} from './event-requests.ts';
 import {communityCommand,communityInteraction,tickCommunity} from './community.ts';
+import {serverPanelCommand,recruitmentInteraction} from './server-panels.ts';
 const token=required('DISCORD_TOKEN');
 const path=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
 const db=new Economy(path);
@@ -76,6 +77,7 @@ client.on(Events.InteractionCreate,async i=>{
   if((i.isButton()||i.isModalSubmit())&&await eventRequestInteraction(i,requests,community,db,communityBlocked))return;
   if((i.isButton()||i.isModalSubmit())&&await communityInteraction(i,community,db,communityBlocked))return;
   if(await helpInteraction(i))return;
+  if((i.isButton()||i.isModalSubmit())&&await recruitmentInteraction(i,communityBlocked))return;
   if(await ticketInteraction(i,tickets,staffLogs))return;
   if(i.isChatInputCommand()&&await staffLogs.interaction(i))return;
   if(i.isChatInputCommand()&&await changelogInteraction(i,changelogs))return;
@@ -244,6 +246,7 @@ client.on(Events.MessageCreate,async m=>{
     if(await eventReviewCommand(m,requests,community,db,communityBlocked))return;
     if(await staffLogs.prefix(m))return;
     if(await moderationCommand(m,moderation,staffLogs))return;
+    if(await serverPanelCommand(m,communityBlocked))return;
     if(await communityCommand(m,community,db,communityBlocked))return;
     if(await publishSay(m,(id,g,u)=>{db.audit(id,g,u,'Mensagem .say publicada');db.activity(g,u);}))return;
     if(await publishBioxPromo(m))return;
