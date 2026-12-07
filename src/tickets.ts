@@ -26,12 +26,13 @@ export function ticketPanel(name='Vexora',thumbnail?:string,allowBanner=true){
  .addTextDisplayComponents(panelText('### Suporte\n• Destinado a esclarecer dúvidas, reportar erros e solicitar auxílio técnico nos projetos e serviços.'))
  .addTextDisplayComponents(panelText('### Pagamento / VIP\n• Destinado a dúvidas sobre pagamentos, Pix, ativação de benefícios VIP e cobranças, quando aplicável.'))
  .addTextDisplayComponents(panelText('### Denúncia\n• Destinado a comunicar condutas inadequadas ou violações das regras à equipe responsável.'))
+ .addTextDisplayComponents(panelText('### Parceria\n• Destinado a propostas de parceria e colaboração com a comunidade Vexora.'))
  .addTextDisplayComponents(panelText('Pedimos que não abra tickets por brincadeira. Respeite a equipe e os demais membros. Não compartilhe senhas ou dados financeiros sensíveis. Ao encerrar, o canal e as mensagens serão excluídos.'))
  .addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Selecione uma opção abaixo!**'))
- .addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:ticket:open').setPlaceholder('Selecione uma opção').addOptions({label:'Suporte',value:'suporte',emoji:'💬',description:'Dúvidas, erros e auxílio técnico'},{label:'Pagamento / VIP',value:'compras',emoji:'💳',description:'Pagamentos, benefícios e cobranças'},{label:'Denúncia',value:'denuncia',emoji:'🛡️',description:'Reporte uma situação à equipe'})));
+ .addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:ticket:open').setPlaceholder('Selecione uma opção').addOptions({label:'Suporte',value:'suporte',emoji:'💬',description:'Dúvidas, erros e auxílio técnico'},{label:'Pagamento / VIP',value:'compras',emoji:'💳',description:'Pagamentos, benefícios e cobranças'},{label:'Denúncia',value:'denuncia',emoji:'🛡️',description:'Reporte uma situação à equipe'},{label:'Parceria',value:'parceria',emoji:'🤝',description:'Propostas de parceria e colaboração'})));
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
-export function ticketPanelTopic(topic:string){return ['suporte','compras','denuncia'].includes(topic);}
+export function ticketPanelTopic(topic:string){return ['suporte','compras','denuncia','parceria'].includes(topic);}
 export function ticketOverwrites(g:string,bot:string,role:string,owner?:string):{id:string;type:OverwriteType;allow?:bigint[];deny?:bigint[]}[]{
  if(g===role||bot===owner)throw new RuleError('Cargo ou solicitante inválido.');
  return [{id:g,type:OverwriteType.Role,deny:[P.ViewChannel]},{id:role,type:OverwriteType.Role,allow:privatePermissions},{id:bot,type:OverwriteType.Member,allow:requiredBot},...(owner?[{id:owner,type:OverwriteType.Member,allow:privatePermissions}]:[])];
@@ -184,7 +185,7 @@ export async function ticketInteraction(i:Interaction,store:TicketStore,logs?:St
   if(i.isStringSelectMenu()&&i.customId==='nyvox:ticket:open'){
    const cfg=i.guildId?store.config(i.guildId):undefined,topic=i.values[0];
    if(!cfg||i.message.id!==cfg.message||i.channelId!==cfg.panel||!ticketPanelTopic(topic)||i.user.bot)throw new RuleError('Painel inválido ou desatualizado.');
-   const modal=new ModalBuilder().setTitle('Abrir atendimento').setCustomId('nyvox:ticket:form:'+topic+':'+cfg.message).addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('motivo').setLabel('Como podemos ajudar?').setStyle(TextInputStyle.Paragraph).setRequired(true).setMinLength(5).setMaxLength(500)));
+   const modal=new ModalBuilder().setTitle(topic==='parceria'?'Solicitar parceria':'Abrir atendimento').setCustomId('nyvox:ticket:form:'+topic+':'+cfg.message).addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('motivo').setLabel(topic==='parceria'?'Descreva sua proposta de parceria':'Como podemos ajudar?').setStyle(TextInputStyle.Paragraph).setRequired(true).setMinLength(5).setMaxLength(500)));
    await i.showModal(modal);return true;
   }
   if((i.isButton()||i.isModalSubmit())&&!i.guildId&&/^nyvox:ticket:(?:rate|rating):/.test(i.customId)){
@@ -272,7 +273,7 @@ export async function refreshTicketPanels(client:import('discord.js').Client,sto
    const me=await g.members.fetchMe();
    if(!ch.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
    const prev=await ch.messages.fetch(config.message).catch(()=>null);
-   if(!prev||prev.author.id!==client.user?.id||prev.flags.has(MessageFlags.IsComponentsV2))continue;
+   if(!prev||prev.author.id!==client.user?.id||(prev.flags.has(MessageFlags.IsComponentsV2)&&JSON.stringify(prev.components.map(c=>c.toJSON())).includes('"value":"parceria"')))continue;
    const msg=await publishTicketPanel(g,ch,prev);store.configure({...config,message:msg.id});
   }catch{console.warn('Nyvox: não foi possível atualizar um painel de tickets.');}
  }
