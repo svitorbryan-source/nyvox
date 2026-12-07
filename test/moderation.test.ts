@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PermissionFlagsBits as P,PermissionsBitField} from 'discord.js';
 import type {GuildMember,Message,Role} from 'discord.js';
-import {ModerationStore,parseModeration,parseMuteDuration,resolveRole,authorizeAction,moderationCommand,moderationNotice} from '../src/moderation.ts';
+import {ModerationStore,quickPunishmentCommand,banConfirmation,parseModeration,parseMuteDuration,resolveRole,authorizeAction,moderationCommand,moderationNotice} from '../src/moderation.ts';
 import {StaffLogs,StaffLogStore,resolveLogRoles} from '../src/staff-logs.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 const g='111111111111111111',owner='222222222222222222',actorId='333333333333333333',targetId='444444444444444444',bot='555555555555555555',roleId='666666666666666666',other='777777777777777777';
@@ -94,4 +94,11 @@ test('public moderation notices are compact, mention only the target and label s
  assert(moderationNotice('ban',targetId,'@everyone').includes('@\u200beveryone'));
  assert(moderationNotice('fakeban',targetId,'Teste').includes('não foi banido'));
  assert(moderationNotice('up',targetId,'Atribuição',undefined,roleId).includes('<@&'+roleId+'>'));
+});
+
+test('punição rápida alterna por moderador e servidor, padrão desativado',()=>{
+ const s=new ModerationStore(':memory:');try{assert(!s.quick(g,actorId));assert(s.toggleQuick(g,actorId));assert(s.quick(g,actorId));assert(!s.quick(g,other));assert(!s.quick(other,actorId));assert.equal(s.toggleQuick(g,actorId),false);assert(!s.quick(g,actorId));assert(isKnownPrefixCommand('.punicaorapida'));}finally{s.close();}
+});
+test('confirmação de ban tem apenas dois botões e prazo definido',()=>{
+ const payload=banConfirmation('a'.repeat(32),actorId,targetId,'Spam');const json=JSON.stringify(payload);assert(json.includes('Tem certeza que deseja banir essa pessoa?'));assert(json.includes('60 segundos'));assert(json.includes('nyvox:ban:confirm:'));assert(json.includes('nyvox:ban:cancel:'));assert.deepEqual(payload.allowedMentions,{parse:[]});
 });
