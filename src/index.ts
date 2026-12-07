@@ -43,6 +43,7 @@ import {CommunityStore} from './community-store.ts';
 import {EventRequests} from './event-requests-store.ts';
 import {eventRequestInteraction,eventReviewCommand,tickRequests} from './event-requests.ts';
 import {communityCommand,communityInteraction,tickCommunity} from './community.ts';
+import {StaffRank,StaffRankStore} from './staff-rank.ts';
 import {StaffPanelStore,staffPanelCommand,staffPanelInteraction} from './staff-panel.ts';
 import {serverPanelCommand,recruitmentInteraction,RecruitmentStore} from './server-panels.ts';
 import {WelcomeStore,welcomeCommand,attachWelcome,welcomeIntentEnabled} from './welcome.ts';
@@ -64,12 +65,14 @@ const staffLogStore=new StaffLogStore(path);
 const staffLogs=new StaffLogs(staffLogStore);
 const staffPanelBlocked=(g:string,c:string)=>communityBlocked(g,c)||staffLogStore.list(g).some(x=>x.channel===c);
 const moderation=new ModerationStore(path);
+const staffRank=new StaffRank(new StaffRankStore(path),tickets,staffPanelBlocked);
 const giveaways=new Giveaways(path);
 const biox=new BioxLinks(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,...(welcomeIntentEnabled()?[GatewayIntentBits.GuildMembers]:[]),GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildModeration,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.AutoModerationExecution],partials:[Partials.Message],allowedMentions:{parse:[]}});
 const channelMod=new ChannelModStore(path);
 const voicePanels=new VoicePanels(new VoicePanelStore(path),communityBlocked);
 voicePanels.attach(client);
+staffRank.attach(client);
 staffLogs.attach(client,communityBlocked);
 attachWelcome(client,welcome,communityBlocked);
 client.once(Events.ClientReady,c=>{void startActivityServer(apps,c.user.id).catch(e=>{recordActivityStartupFailure(e);console.error('Nyvox Activity: '+activityStartupDiagnostic(e));});});
@@ -255,10 +258,12 @@ client.on(Events.MessageCreate,async m=>{
   try{
     if(await antiScamCommand(m,antiScam)){await cleanupInvocation(m);return;}
   }catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
+  try{staffRank.observe(m);}catch{console.error('Falha ao registrar atividade da staff.');}
   // Ticket messages are exclusively for human support, not AI or XP/prefix commands.
   if(tickets.byChannel(m.guildId,m.channelId))return;
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
+    if(await staffRank.command(m))return;
     if(await eventReviewCommand(m,requests,community,db,communityBlocked))return;
     if(await staffLogs.prefix(m))return;
     if(/^\.\s*ping\s*$/i.test(m.content)){if(m.channel.isSendable()){const start=Date.now();const sent=await m.channel.send({content:'🏓 Calculando latência…',allowedMentions:{parse:[]}});const elapsed=Math.max(0,Date.now()-start);await sent.edit({content:'🏓 Pong! **'+elapsed+'ms**',allowedMentions:{parse:[]}}).catch(()=>{});}return;}
@@ -411,5 +416,5 @@ client.once(Events.ClientReady,()=>{void settleGiveaways();});
 const communityTimer=setInterval(()=>{void tickCommunity(client,community,communityBlocked);void tickRequests(client,requests,communityBlocked);},30000);communityTimer.unref();
 client.once(Events.ClientReady,()=>{void tickCommunity(client,community,communityBlocked);});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
