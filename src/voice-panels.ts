@@ -77,11 +77,11 @@ export class VoicePanels{
    if(this.store.rooms(g.id).length>=25)return;
    const room=await g.channels.create({name:('Call de '+m.displayName).slice(0,95),type:ChannelType.GuildVoice,parent:c.id,permissionOverwrites:[...c.permissionOverwrites.cache.values()].map(o=>({id:o.id,type:o.type,allow:o.allow,deny:o.deny})),reason:'Nyvox • sala temporária'});
    try{this.store.create(g.id,room.id,m.id);await room.permissionOverwrites.edit(me,{ViewChannel:true,Connect:true,ManageChannels:true,ManageRoles:true,MoveMembers:true});if(m.voice.channelId!==cfg.lobby)throw new Error('membro saiu');await m.voice.setChannel(room,'Nyvox • sala temporária');}
-   catch{if(!room.members.size){await room.delete('Nyvox • criação cancelada').catch(()=>{});this.store.remove(g.id,room.id);}}
+   catch{if(!room.members.size){const deleted=await room.delete('Nyvox • criação cancelada').then(()=>true).catch(()=>false);if(deleted)this.store.remove(g.id,room.id);}}
   }catch{console.warn('Nyvox: criação de sala temporária indisponível.');}finally{busy.delete(key);}
  }
  private async clean(g:Guild,id:string){const r=this.store.room(g.id,id),cfg=this.store.config(g.id);if(!r||!cfg)return;const key=g.id+':room:'+id;if(busy.has(key))return;busy.add(key);
-  try{const c=await g.channels.fetch(id,{force:true}).catch(()=>null);if(!c){if(!g.channels.cache.has(id))this.store.remove(g.id,id);return;}if(c.type!==ChannelType.GuildVoice||c.parentId!==cfg.category)return;if(!c.members.size){await c.delete('Nyvox • sala temporária vazia');this.store.remove(g.id,id);}}
+  try{const c=await g.channels.fetch(id,{force:true}).catch((e:unknown)=>{if(e&&typeof e==='object'&&'code' in e&&e.code===10003)this.store.remove(g.id,id);return null;});if(!c)return;if(c.type!==ChannelType.GuildVoice||c.parentId!==cfg.category)return;if(!c.members.size){await c.delete('Nyvox • sala temporária vazia');this.store.remove(g.id,id);}}
   catch{}finally{busy.delete(key);}
  }
  attach(client:Client){client.on(Events.VoiceStateUpdate,(a,b)=>{this.sync(b);if(a.channelId!==b.channelId){void this.createRoom(b);if(a.channelId)void this.clean(a.guild,a.channelId);}});
@@ -141,7 +141,7 @@ export class VoicePanels{
     if(target.user.bot||target.id===g.ownerId||target.permissions.has(P.Administrator))throw new RuleError('Este membro está protegido.');
     if(action==='kick'||action==='transfer'){if(target.voice.channelId!==id)throw new RuleError('O membro precisa estar na sua sala.');}
     if(action==='kick')await target.voice.disconnect(reason);
-    else if(action==='transfer'){if(this.store.owned(g.id,target.id))throw new RuleError('O membro já possui uma sala.');await room.permissionOverwrites.edit(target,{ViewChannel:true,Connect:true},{reason});await room.permissionOverwrites.delete(member,reason);this.store.transfer(g.id,id,target.id);}
+    else if(action==='transfer'){if(!c.permissionsFor(target)?.has([P.ViewChannel,P.Connect]))throw new RuleError('O membro não possui acesso à categoria.');if(this.store.owned(g.id,target.id))throw new RuleError('O membro já possui uma sala.');await room.permissionOverwrites.edit(target,{ViewChannel:true,Connect:true},{reason});await room.permissionOverwrites.delete(member,reason);this.store.transfer(g.id,id,target.id);}
     else if(action==='allow'){if(!c.permissionsFor(target)?.has([P.ViewChannel,P.Connect]))throw new RuleError('O membro não possui acesso à categoria.');await room.permissionOverwrites.edit(target,{ViewChannel:true,Connect:true},{reason});}
     else{await room.permissionOverwrites.edit(target,{ViewChannel:false,Connect:false},{reason});if(target.voice.channelId===id)await target.voice.disconnect(reason);}
    }else throw new RuleError('Controle inválido.');
