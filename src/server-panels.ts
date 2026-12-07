@@ -1,0 +1,216 @@
+import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,TextInputBuilder,TextInputStyle,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
+import type {Message,ButtonInteraction,ModalSubmitInteraction,Guild,TextChannel} from 'discord.js';
+import {readFileSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {EmbedBuilder} from 'discord.js';
+import {panelText,panelSeparator} from './panel-style.ts';
+import {authorizePanelPublication} from './owners.ts';
+import {removeInvocation} from './command-cleanup.ts';
+import {privateDestination} from './staff-logs.ts';
+import {RuleError} from './economy.ts';
+import {embed} from './views.ts';
+const noMentions={parse:[] as []};
+const color=0x8b5cf6;
+const prefix='nyvox:recruit:';
+const snow=/^\d{17,20}$/;
+const maxGif=4*1024*1024;
+export const RULES=[
+ ['Canais de texto',[
+  'Sem spam, flood, GIFs maliciosos ou menções excessivas, incluindo everyone e here.',
+  'Não divulgue outros servidores, nem realize vendas, trocas ou negociações, inclusive no privado.',
+  'Utilize cada canal para sua finalidade.'
+ ]],
+ ['Canais de voz',[
+  'Respeite os demais: evite gritos, ruídos excessivos e interrupções intencionais.',
+  'Não utilize bots ou transmissões para incomodar outras pessoas.'
+ ]],
+ ['Conteúdo e segurança',[
+  'Não envie conteúdo sexual, sensível, ofensivo ou malicioso, mesmo em tom de brincadeira.',
+  'É proibido incentivar violência, crimes, automutilação, suicídio ou o consumo e comércio de drogas ilícitas.',
+  'Não compartilhe nem solicite dados pessoais, fotos privadas, documentos ou senhas.'
+ ]],
+ ['Perfis e comportamento',[
+  'Mantenha nomes, fotos, banners, tags e status adequados para todas as idades.',
+  'Não pratique discriminação, ameaças, ofensas, humilhações ou provocações.',
+  'Respeite todos os membros e a equipe, inclusive ao questionar decisões.'
+ ]],
+ ['Punições e moderação',[
+  'Burlar punições com contas alternativas resultará em banimento permanente das contas envolvidas, sem apelação.',
+  'A moderação pode agir em situações não previstas nas regras, com imparcialidade.',
+  'Mudanças nas regras serão comunicadas. Utilize o bom senso nos chats e calls.'
+ ]]
+] as const;
+const ruleIcons=['💬','🎙️','🛡️','👤','⚖️'] as const;
+export function isRulesGif(data:Buffer){return data.length>=13&&data.length<=maxGif&&['GIF87a','GIF89a'].includes(data.subarray(0,6).toString('ascii'));}
+export function rulesPanel(gif?:Buffer){
+ const container=new ContainerBuilder().setAccentColor(color);
+ const files=gif&&isRulesGif(gif)?[{name:'regras-veroxa.gif',attachment:gif}]:[];
+ if(files.length)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://regras-veroxa.gif').setDescription('Árvore em preto e branco, GIF animado')));
+ container.addTextDisplayComponents(panelText('## 📋・Regras do servidor\n> **Bem-vindo à Vexora!** Para manter nossa comunidade segura, organizada e acolhedora, siga as regras abaixo.')).addSeparatorComponents(panelSeparator());
+ for(const [i,[title,items]] of RULES.entries())container.addTextDisplayComponents(panelText('**'+ruleIcons[i]+'・'+title+'**\n'+items.map(item=>'> • '+item).join('\n')));
+ container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**💜・Observações finais**\n> Ao permanecer na comunidade, respeite as regras e as orientações da equipe.\n\n-# O desconhecimento das regras não isenta ninguém de punições.'));
+ return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
+}
+async function attachedGif(m:Message<true>){
+ const attachments=[...m.attachments.values()];
+ if(!attachments.length){try{const data=readFileSync(new URL('../assets/regras.gif',import.meta.url));if(isRulesGif(data))return data;}catch{}return undefined;}
+ if(attachments.length!==1)throw new RuleError('Anexe somente um GIF de até 4 MB.');
+ const a=attachments[0],url=new URL(a.url);
+ if(a.size>maxGif||!a.name.toLowerCase().endsWith('.gif')||url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)||url.username||url.password||url.port)throw new RuleError('Anexe somente um GIF de até 4 MB pelo Discord.');
+ const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!response.ok||!response.body)throw new RuleError('Não consegui baixar o GIF. Envie novamente.');
+ const reader=response.body.getReader(),parts:Buffer[]=[];let size=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>maxGif){await reader.cancel();throw new RuleError('O GIF excede 4 MB.');}parts.push(Buffer.from(value));}}finally{reader.releaseLock();}
+ const gif=Buffer.concat(parts);if(!isRulesGif(gif))throw new RuleError('O arquivo não é um GIF válido.');return gif;
+}
+type RecruitmentConfig={guild:string;channel:string;message:string;destination:string;enabled:number};
+type Application={id:string;guild:string;channel:string;message:string;candidate:string;status:'pending'|'approved'|'rejected';reviewer:string;reason:string};
+export class RecruitmentStore{
+ private db:DatabaseSync;
+ constructor(path:string){this.db=new DatabaseSync(path);this.db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_recruitment(guild TEXT PRIMARY KEY,channel TEXT NOT NULL,message TEXT NOT NULL,destination TEXT NOT NULL,enabled INTEGER NOT NULL CHECK(enabled IN (0,1))); CREATE TABLE IF NOT EXISTS nyvox_recruit_apps(id TEXT PRIMARY KEY,guild TEXT NOT NULL,channel TEXT NOT NULL,message TEXT NOT NULL,candidate TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),reviewer TEXT NOT NULL DEFAULT '',reason TEXT NOT NULL DEFAULT ''); CREATE UNIQUE INDEX IF NOT EXISTS nyvox_recruit_pending ON nyvox_recruit_apps(guild,candidate) WHERE status='pending';");}
+ close(){this.db.close();}
+ get(guild:string){return this.db.prepare('SELECT * FROM nyvox_recruitment WHERE guild=?').get(guild) as RecruitmentConfig|undefined;}
+ configure(guild:string,channel:string,message:string,destination:string){this.db.prepare('INSERT INTO nyvox_recruitment VALUES (?,?,?,?,1) ON CONFLICT(guild) DO UPDATE SET channel=excluded.channel,message=excluded.message,destination=excluded.destination,enabled=1').run(guild,channel,message,destination);}
+ toggle(guild:string,enabled:boolean){if(!this.db.prepare('UPDATE nyvox_recruitment SET enabled=? WHERE guild=?').run(Number(enabled),guild).changes)throw new RuleError('Publique primeiro o painel com .vagas #canal-privado.');}
+ requireOpen(guild:string,channel:string,message:string,destination:string){const c=this.get(guild);if(!c||c.channel!==channel||c.message!==message||c.destination!==destination)throw new RuleError('Painel de vagas desatualizado.');if(!c.enabled)throw new RuleError('As vagas estão fechadas no momento.');return c;}
+ pending(guild:string,candidate:string){return this.db.prepare("SELECT 1 FROM nyvox_recruit_apps WHERE guild=? AND candidate=? AND status='pending'").get(guild,candidate);}
+ add(id:string,guild:string,channel:string,message:string,candidate:string){this.db.prepare("INSERT INTO nyvox_recruit_apps(id,guild,channel,message,candidate,status) VALUES (?,?,?,?,?,'pending')").run(id,guild,channel,message,candidate);}
+ application(guild:string,id:string){return this.db.prepare('SELECT * FROM nyvox_recruit_apps WHERE guild=? AND id=?').get(guild,id) as Application|undefined;}
+ reviewTarget(guild:string,id:string,channel:string,message:string,reviewer:string){const a=this.application(guild,id);if(!a||a.channel!==channel||a.message!==message||a.status!=='pending')throw new RuleError('Candidatura indisponível ou já analisada.');if(a.candidate===reviewer)throw new RuleError('Você não pode analisar sua própria candidatura.');return a;}
+ decide(guild:string,id:string,channel:string,message:string,reviewer:string,approved:boolean,reason=''){this.reviewTarget(guild,id,channel,message,reviewer);reason=reason.trim();if(!approved&&(!reason||reason.length>500))throw new RuleError('Informe um motivo de até 500 caracteres.');if(!this.db.prepare("UPDATE nyvox_recruit_apps SET status=?,reviewer=?,reason=? WHERE guild=? AND id=? AND status='pending'").run(approved?'approved':'rejected',reviewer,approved?'':reason,guild,id).changes)throw new RuleError('Candidatura já analisada.');return this.application(guild,id)!;}
+}
+export function recruitmentPanel(destination:string,enabled=true){
+ const c=new ContainerBuilder().setAccentColor(enabled?color:0x747f8d);
+ c.addTextDisplayComponents(panelText('## Faça parte da equipe Vexora\nEstamos procurando pessoas responsáveis e comprometidas para ajudar a manter nossa comunidade segura, organizada e acolhedora.\n\n**Status:** '+(enabled?'🟢 Vagas abertas':'🔴 Vagas fechadas'))).addSeparatorComponents(panelSeparator())
+ .addTextDisplayComponents(panelText('### Perfil que buscamos\n• **15 anos ou mais** e maturidade para lidar com diferentes situações.\n• Conhecimento das regras e postura respeitosa.\n• Disponibilidade para apoiar os membros.\n• Sem punições graves ativas no servidor.'))
+ .addSeparatorComponents(panelSeparator())
+ .addTextDisplayComponents(panelText('### Como se candidatar\nSe você se identifica com esse perfil, envie sua candidatura pelo botão abaixo. Responda com atenção e conte um pouco sobre sua experiência.\n\n-# A equipe analisará sua candidatura. O envio não garante aprovação. Não inclua dados pessoais ou senhas.'))
+ .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(prefix+'open:'+destination).setLabel(enabled?'Quero me candidatar':'Vagas fechadas').setEmoji('📋').setStyle(ButtonStyle.Primary).setDisabled(!enabled)));
+ return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
+}
+export function recruitmentModal(destination:string,panel:string){
+ const field=(id:string,label:string,max:number,style=TextInputStyle.Paragraph)=>new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(true).setMinLength(2).setMaxLength(max));
+ return new ModalBuilder().setCustomId(prefix+'submit:'+destination+':'+panel).setTitle('Candidatura • Vexora').addComponents(field('idade','Você tem 15 anos ou mais? (Sim/Não)',3,TextInputStyle.Short),field('experiencia','Já foi staff? Em qual cargo?',400),field('situacao','Como lidaria com uma briga no chat?',500),field('motivo','Por que quer fazer parte da equipe?',500),field('disponibilidade','Quais dias e horários pode ajudar?',180));
+}
+async function destinationFor(g:Guild,id:string,blocked:(g:string,c:string)=>boolean){
+ const c=await g.channels.fetch(id,{force:true}).catch(()=>null);
+ if(c?.type!==ChannelType.GuildText||c.guildId!==g.id||blocked(g.id,c.id)||!privateDestination(c))throw new RuleError('O canal de candidaturas precisa ser privado e acessível ao Nyvox.');
+ return c;
+}
+const publishing=new Set<string>();
+export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:string)=>boolean,store:RecruitmentStore){
+ const match=/^\.\s*(regras|vagas|abrir\s+vagas|fechar\s+vagas)(?:\s+([\s\S]*))?$/i.exec(m.content.trim());if(!match)return false;
+ const command=match[1].toLowerCase().replace(/\s+/g,' ');
+ let locked=false;
+ try{
+  authorizePanelPublication(m.author.id,m.member?.permissions.has(P.ManageGuild)??false);
+  const c=m.channel;if(c.type!==ChannelType.GuildText||blocked(m.guildId,c.id))throw new RuleError('Use um canal de texto comum.');
+  const me=await m.guild.members.fetchMe();
+  if(!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ManageMessages])||!m.deletable)throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens e Gerenciar mensagens.');
+  const args=(match[2]??'').trim();
+  if(command==='regras'){
+   if(args)throw new RuleError('Use .regras com o GIF anexado à mesma mensagem.');
+   const gif=await attachedGif(m);
+   if(gif&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
+   await c.send({...rulesPanel(gif),nonce:m.id,enforceNonce:true});
+  }else{
+   if(publishing.has(m.guildId))throw new RuleError('Já existe uma alteração de vagas em andamento.');
+   publishing.add(m.guildId);locked=true;
+   if(command==='abrir vagas'||command==='fechar vagas'){
+    if(args)throw new RuleError('Use .abrir vagas ou .fechar vagas sem argumentos.');
+    const cfg=store.get(m.guildId);if(!cfg)throw new RuleError('Publique primeiro o painel com .vagas #canal-privado.');
+    const enabled=command==='abrir vagas';
+    if(!enabled)store.toggle(m.guildId,false);
+    const panel=await m.guild.channels.fetch(cfg.channel,{force:true}).catch(()=>null);
+    if(panel?.type!==ChannelType.GuildText||blocked(m.guildId,panel.id))throw new RuleError('Painel indisponível. Publique novamente com .vagas #canal-privado.');
+    const message=await panel.messages.fetch(cfg.message).catch(()=>null);
+    if(!message||message.author.id!==me.id)throw new RuleError('Painel não encontrado. Publique novamente com .vagas #canal-privado.');
+    if(enabled)await destinationFor(m.guild,cfg.destination,blocked);
+    await message.edit(recruitmentPanel(cfg.destination,enabled));
+    if(enabled)store.toggle(m.guildId,true);
+    await removeInvocation(m);
+    await c.send({content:enabled?'🟢 Vagas abertas.':'🔴 Vagas fechadas.',allowedMentions:noMentions});
+    return true;
+   }
+   const id=/^<#(\d{17,20})>$/.exec(args)?.[1]??(snow.test(args)?args:undefined);
+   if(!id)throw new RuleError('Use .vagas #canal-privado para receber as candidaturas.');
+   const dest=await destinationFor(m.guild,id,blocked);
+   if(dest.id===c.id)throw new RuleError('O canal de candidaturas deve ser diferente do canal do painel.');
+   const cfg=store.get(m.guildId);
+   if(cfg?.channel===c.id){
+    const old=await c.messages.fetch(cfg.message).catch(()=>null);
+    if(old?.author.id===me.id){await old.edit(recruitmentPanel(dest.id));store.configure(m.guildId,c.id,old.id,dest.id);await removeInvocation(m);return true;}
+   }
+   const posted=await c.send({...recruitmentPanel(dest.id),nonce:m.id,enforceNonce:true});
+   store.configure(m.guildId,c.id,posted.id,dest.id);
+   if(cfg){const previous=await m.guild.channels.fetch(cfg.channel).catch(()=>null);if(previous?.type===ChannelType.GuildText){const old=await previous.messages.fetch(cfg.message).catch(()=>null);if(old?.author.id===me.id)await old.edit(recruitmentPanel(cfg.destination,false)).catch(()=>{});}}
+  }
+  await removeInvocation(m);
+ }catch(e){if(m.channel.isSendable())await m.channel.send({content:e instanceof RuleError?e.message:'Não foi possível publicar o painel.',allowedMentions:noMentions}).catch(()=>{});}finally{if(locked)publishing.delete(m.guildId);}
+ return true;
+}
+const active=new Set<string>(),recent=new Map<string,number>();
+function clean(v:string,max:number){v=v.trim();if(v.length<2||v.length>max)throw new RuleError('Preencha todos os campos corretamente.');if(/\b(?:mfa\.[\w-]{20,}|sk-[\w-]{20,}|gsk_[\w-]{20,}|[\w-]{24,}\.[\w-]{6,}\.[\w-]{20,})\b/i.test(v))throw new RuleError('Não inclua credenciais.');return escapeMarkdown(v).replace(/@/g,'@\u200b');}
+export function reviewButtons(id:string,disabled=false){
+ return new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(prefix+'approve:'+id).setLabel('Aprovar').setEmoji('✅').setStyle(ButtonStyle.Success).setDisabled(disabled),new ButtonBuilder().setCustomId(prefix+'reject:'+id).setLabel('Recusar').setEmoji('❌').setStyle(ButtonStyle.Danger).setDisabled(disabled));
+}
+export function rejectionModal(id:string,reviewer:string){
+ return new ModalBuilder().setCustomId(prefix+'reason:'+id+':'+reviewer).setTitle('Recusar candidatura').addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('motivo').setLabel('Motivo da recusa').setStyle(TextInputStyle.Paragraph).setRequired(true).setMinLength(2).setMaxLength(500)));
+}
+export function eligibility(value:string){const v=value.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(v!=='sim'&&v!=='nao')throw new RuleError('Responda Sim ou Não à pergunta de idade.');if(v!=='sim')throw new RuleError('É necessário ter 15 anos ou mais para se candidatar.');return 'Sim';}
+const reviewing=new Set<string>();
+async function reviewInteraction(i:ButtonInteraction|ModalSubmitInteraction,store:RecruitmentStore,blocked:(g:string,c:string)=>boolean){
+ const [action,id,reviewer,...rest]=i.customId.slice(prefix.length).split(':');
+ if(!i.guild||!snow.test(id)||rest.length)throw new RuleError('Candidatura inválida.');
+ if(!i.memberPermissions?.has(P.ManageGuild))throw new RuleError('Somente a equipe com Gerenciar servidor pode analisar candidaturas.');
+ const message=i.isButton()?i.message:i.isFromMessage()?i.message:null;
+ if(!message||message.author.id!==i.client.user.id||!i.channelId)throw new RuleError('Candidatura inválida.');
+ store.reviewTarget(i.guild.id,id,i.channelId,message.id,i.user.id);
+ if(i.isButton()&&action==='reject'&&!reviewer){await i.showModal(rejectionModal(id,i.user.id));return;}
+ if(!(i.isButton()&&action==='approve'&&!reviewer)&&!(i.isModalSubmit()&&action==='reason'&&reviewer===i.user.id))throw new RuleError('Ação inválida.');
+ const approved=action==='approve',reason=approved?'':clean((i as ModalSubmitInteraction).fields.getTextInputValue('motivo'),500);
+ const key=i.guild.id+':'+id;if(reviewing.has(key))throw new RuleError('Candidatura em análise.');reviewing.add(key);
+ try{
+  await i.deferReply({flags:MessageFlags.Ephemeral});
+  const dest=await destinationFor(i.guild,i.channelId,blocked);
+  const member=await i.guild.members.fetch({user:i.user.id,force:true});
+  if(!member.permissions.has(P.ManageGuild)||!dest.permissionsFor(member)?.has(P.ViewChannel))throw new RuleError('Sem permissão para analisar esta candidatura.');
+  const original=message.embeds[0];if(!original)throw new RuleError('Registro de candidatura indisponível.');
+  const record=store.decide(i.guild.id,id,i.channelId,message.id,i.user.id,approved,reason);
+  const result=EmbedBuilder.from(original).setColor(approved?0x57f287:0xed4245).setDescription(approved?'✅ Candidatura aprovada.':'❌ Candidatura recusada.').addFields({name:approved?'Aprovado por':'Recusado por',value:'<@'+i.user.id+'>'},...(approved?[]:[{name:'Motivo da recusa',value:reason}]));
+  const edited=await message.edit({embeds:[result],components:[reviewButtons(id,true)],allowedMentions:noMentions}).then(()=>true).catch(()=>false);
+  let notified=false;
+  try{const candidate=await i.client.users.fetch(record.candidate);await candidate.send({embeds:[embed(approved?'✅ Candidatura aprovada':'❌ Candidatura recusada','Sua candidatura para a equipe Vexora foi '+(approved?'aprovada! Aguarde as orientações da equipe.':'recusada.\n\n**Motivo:** '+reason)).setColor(approved?0x57f287:0xed4245)],allowedMentions:noMentions});notified=true;}catch{}
+  await i.editReply({content:(approved?'Candidatura aprovada.':'Candidatura recusada.')+(notified?' Candidato notificado no privado.':' Não foi possível enviar a DM.')+(edited?'':' Não foi possível atualizar o cartão; a decisão foi salva e não pode ser repetida.'),allowedMentions:noMentions});
+ }finally{reviewing.delete(key);}
+}
+export async function recruitmentInteraction(i:ButtonInteraction|ModalSubmitInteraction,blocked:(g:string,c:string)=>boolean,store:RecruitmentStore){
+ if(!i.customId.startsWith(prefix))return false;
+ try{
+  if(!i.guild||i.user.bot)throw new RuleError('Use o painel de vagas no servidor.');
+  if(/^(approve|reject|reason):/.test(i.customId.slice(prefix.length))){await reviewInteraction(i,store,blocked);return true;}
+  const [action,dest,panel,...rest]=i.customId.slice(prefix.length).split(':');
+  if(!snow.test(dest)||rest.length)throw new RuleError('Painel inválido.');
+  if(i.isButton()&&action==='open'&&!panel&&i.message.author.id===i.client.user.id){store.requireOpen(i.guild.id,i.channelId!,i.message.id,dest);await i.showModal(recruitmentModal(dest,i.message.id));return true;}
+  if(!i.isModalSubmit()||action!=='submit'||!snow.test(panel)||!i.isFromMessage()||i.message.id!==panel||i.message.author.id!==i.client.user.id||!JSON.stringify(i.message.components.map(c=>c.toJSON())).includes(prefix+'open:'+dest))throw new RuleError('Formulário inválido ou desatualizado.');
+  store.requireOpen(i.guild.id,i.channelId!,panel,dest);
+  if(store.pending(i.guild.id,i.user.id))throw new RuleError('Você já tem uma candidatura aguardando análise.');
+  const key=i.guild.id+':'+i.user.id,now=Date.now();
+  for(const [k,until] of recent)if(until<=now)recent.delete(k);
+  if(active.has(key)||(recent.get(key)??0)>now)throw new RuleError('Aguarde antes de enviar outra candidatura.');
+  if(active.size>=100||recent.size>=5000)throw new RuleError('Central ocupada. Tente novamente mais tarde.');
+  active.add(key);
+  try{
+   await i.deferReply({flags:MessageFlags.Ephemeral});
+   const d=await destinationFor(i.guild,dest,blocked);
+   const member=await i.guild.members.fetch({user:i.user.id,force:true});
+   const fields=[{name:'Candidato',value:'<@'+i.user.id+'>'},{name:'ID do Discord',value:i.user.id},{name:'Conta criada em',value:'<t:'+Math.floor(i.user.createdTimestamp/1000)+':D>'},{name:'Entrou no servidor em',value:member.joinedTimestamp?'<t:'+Math.floor(member.joinedTimestamp/1000)+':D>':'Não disponível'},{name:'Tem 15 anos ou mais?',value:eligibility(i.fields.getTextInputValue('idade'))},{name:'Já foi staff? Em qual cargo?',value:clean(i.fields.getTextInputValue('experiencia'),400)},{name:'Como lidaria com uma briga no chat?',value:clean(i.fields.getTextInputValue('situacao'),500)},{name:'Por que quer fazer parte da equipe?',value:clean(i.fields.getTextInputValue('motivo'),500)},{name:'Quais dias e horários pode ajudar?',value:clean(i.fields.getTextInputValue('disponibilidade'),180)}];
+   store.requireOpen(i.guild.id,i.channelId!,panel,dest);
+   const posted=await d.send({embeds:[embed('📋 Nova candidatura','🟡 Aguardando análise da equipe.').setColor(color).setThumbnail(member.displayAvatarURL({size:128})).addFields(fields).setTimestamp()],components:[reviewButtons(i.id)],allowedMentions:noMentions,nonce:i.id,enforceNonce:true});
+   try{store.add(i.id,i.guild.id,d.id,posted.id,i.user.id);}catch(e){await posted.delete().catch(()=>{});throw e;}
+   recent.set(key,now+3600000);
+   await i.editReply({content:'💜 Candidatura enviada! Aguarde a análise da equipe.',allowedMentions:noMentions});
+  }finally{active.delete(key);}
+ }catch(e){const content=e instanceof RuleError?e.message:'Não foi possível enviar a candidatura. Tente novamente.';if(i.deferred||i.replied)await i.editReply({content,allowedMentions:noMentions}).catch(()=>{});else await i.reply({content,flags:MessageFlags.Ephemeral,allowedMentions:noMentions}).catch(()=>{});}
+ return true;
+}

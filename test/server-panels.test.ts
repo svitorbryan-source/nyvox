@@ -1,0 +1,36 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {RULES,rulesPanel,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,reviewButtons,rejectionModal,eligibility} from '../src/server-panels.ts';
+import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
+test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
+ const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
+ assert(isRulesGif(gif));assert(!isRulesGif(Buffer.from('invalid')));
+ const p=rulesPanel(gif);assert.equal(RULES.length,5);assert.equal(p.files[0].name,'regras-veroxa.gif');assert.equal(p.files[0].attachment,gif);
+ const s=JSON.stringify(p.components[0].toJSON());assert(s.includes('attachment://regras-veroxa.gif'));assert(s.includes('sem apelação'));for(const title of ['Canais de texto','Canais de voz','Conteúdo e segurança','Perfis e comportamento','Punições e moderação'])assert(s.includes(title));assert(s.includes('Bem-vindo à Vexora'));assert.equal(rulesPanel().files.length,0);
+ assert(isKnownPrefixCommand('.regras'));
+});
+test('vagas usa destino privado configurado e modal sem dados pessoais',()=>{
+ const id='123456789012345678',panel='223456789012345678';
+ const p=recruitmentPanel(id),s=JSON.stringify(p.components[0].toJSON());assert(s.includes('nyvox:recruit:open:'+id));assert(s.includes('não garante aprovação'));for(const part of ['Faça parte da equipe Vexora','15 anos ou mais','Sem punições graves ativas','Como se candidatar'])assert(s.includes(part));
+ const m=recruitmentModal(id,panel).toJSON();assert.equal(m.custom_id,'nyvox:recruit:submit:'+id+':'+panel);assert.equal(m.components.length,5);assert(JSON.stringify(m).includes('Como lidaria com uma briga no chat?'));assert(!JSON.stringify(m).includes('Scripts'));
+ assert(isKnownPrefixCommand('.vagas #canal'));
+});
+
+test('vagas persistem configuração, fecham formulário e isolam painéis antigos',()=>{
+ const d=new RecruitmentStore(':memory:');try{
+ d.configure('g','c','m','d');assert(d.requireOpen('g','c','m','d').enabled);d.toggle('g',false);
+ assert.throws(()=>d.requireOpen('g','c','m','d'),/fechadas/);assert(JSON.stringify(recruitmentPanel('d',false).components[0].toJSON()).includes('"disabled":true'));
+ d.toggle('g',true);assert(d.requireOpen('g','c','m','d').enabled);d.configure('g','c','new','d');assert.throws(()=>d.requireOpen('g','c','m','d'));
+ assert(isKnownPrefixCommand('.abrir vagas'));assert(isKnownPrefixCommand('.fechar vagas'));
+ }finally{d.close();}
+});
+test('decisão única, motivo obrigatório, sem autoavaliação e sem acesso a registros de outros servidores',()=>{
+ const d=new RecruitmentStore(':memory:');try{
+ d.add('a','g','c','m','u');assert(d.pending('g','u'));
+ assert.throws(()=>d.decide('g','a','c','m','u',true));assert.throws(()=>d.decide('other','a','c','m','staff',true));assert.throws(()=>d.decide('g','a','c','wrong','staff',true));
+ assert.throws(()=>d.decide('g','a','c','m','staff',false));assert.equal(d.decide('g','a','c','m','staff',false,'Melhorar respostas').reason,'Melhorar respostas');assert.throws(()=>d.decide('g','a','c','m','staff',true));assert(!d.pending('g','u'));
+ d.add('b','g','c','m2','u');assert.equal(d.decide('g','b','c','m2','staff',true).status,'approved');
+ assert.equal(eligibility('SIM'),'Sim');assert.throws(()=>eligibility('Não'));
+ assert(JSON.stringify(reviewButtons('a',true).toJSON()).includes('"disabled":true'));assert.equal(rejectionModal('a','staff').toJSON().custom_id,'nyvox:recruit:reason:a:staff');
+ }finally{d.close();}
+});
