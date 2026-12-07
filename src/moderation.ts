@@ -48,7 +48,7 @@ export function authorizeAction(action:Action,actor:GuildMember,target:GuildMemb
   if(!role||role.id===guild.id||role.managed||!role.editable||me.roles.highest.comparePositionTo(role)<=0)throw new RuleError('Cargo não gerenciável pelo Nyvox.');
   if(actor.id!==guild.ownerId&&actor.roles.highest.comparePositionTo(role)<=0)throw new RuleError('Você não pode atribuir um cargo igual ou superior ao seu.');
   if(!actor.permissions.has(role.permissions))throw new RuleError('Você não pode conceder permissões que não possui.');
-  if(role.permissions.has(P.Administrator)||role.permissions.any([P.ManageGuild,P.ManageRoles,P.ManageChannels,P.ManageWebhooks,P.BanMembers,P.KickMembers,P.ModerateMembers])){if(actor.id!==guild.ownerId)throw new RuleError('Somente o proprietário do servidor pode atribuir cargos administrativos pelo Nyvox.');}
+  if(role.permissions.has(P.Administrator)||role.permissions.any([P.ManageGuild,P.ManageRoles,P.ManageChannels,P.ManageWebhooks,P.BanMembers,P.KickMembers,P.ModerateMembers])){if(actor.id!==guild.ownerId&&!actor.permissions.has(P.Administrator))throw new RuleError('Somente o proprietário ou membros com a permissão Administrador podem atribuir cargos administrativos.');}
   if(target.roles.cache.has(role.id))throw new RuleError('O membro já possui esse cargo.');
  }
  if(action==='ban'&&(!me.permissions.has(P.BanMembers)||!target.bannable))throw new RuleError('Nyvox não pode banir esse membro.');

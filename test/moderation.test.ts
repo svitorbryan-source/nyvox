@@ -30,6 +30,13 @@ test('moderation enforces actor and bot hierarchy, protects owners and restricts
  assert.throws(()=>authorizeAction('warn',a,member(owner,1,0n),me));
  assert.throws(()=>authorizeAction('up',a,t,me,role(roleId,'Admin',3,P.Administrator) as unknown as Role));
  assert.throws(()=>authorizeAction('up',a,t,me,role(roleId,'Staff',3,P.ManageRoles) as unknown as Role));
+ const admin=member(actorId,10,P.Administrator);
+ authorizeAction('up',admin,t,me,role(roleId,'Admin',3,P.Administrator) as unknown as Role);
+ authorizeAction('up',admin,t,me,role(roleId,'Staff',3,P.ManageRoles) as unknown as Role);
+ assert.throws(()=>authorizeAction('up',admin,t,me,role(roleId,'Admin superior',10,P.Administrator) as unknown as Role));
+ assert.throws(()=>authorizeAction('up',admin,member(targetId,11,0n),me,role(roleId,'Admin',3,P.Administrator) as unknown as Role));
+ assert.throws(()=>authorizeAction('up',admin,t,member(bot,2,all),role(roleId,'Admin',3,P.Administrator) as unknown as Role));
+ assert.throws(()=>authorizeAction('up',admin,t,me,{...role(roleId,'Gerenciado',3,P.Administrator),managed:true} as unknown as Role));
  assert.throws(()=>authorizeAction('up',a,t,me,role(roleId,'Acima',11) as unknown as Role));
  assert.throws(()=>authorizeAction('up',a,t,me,role(g,'everyone',0) as unknown as Role));
 });

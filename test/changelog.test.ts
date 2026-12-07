@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ChangelogStore,changelogName,changelogPayload,changelogDefinition,manualChangelog} from '../src/changelog.ts';
+import {ChangelogStore,changelogName,changelogPayload,changelogDefinition,manualChangelog,refreshCurrentChangelog} from '../src/changelog.ts';
 import {VERSION,RELEASE,releaseReady,versionCompare,validReleaseNotes} from '../src/release.ts';
 test('versão única e notas atuais',()=>{assert(releaseReady());assert.equal(versionCompare('2.10.0','2.9.0'),1);assert.equal(versionCompare('2.0.0','2.1.0'),-1);assert.equal(versionCompare('abc','2.0.0'),null);assert.equal(changelogDefinition.toJSON().options?.length,3);});
 test('changelog detecta canal com emoji e grafia alternativa',()=>{for(const n of ['📋┃ChangeLog','📋・change-logs','chance logs','changelogs','change'])assert(changelogName(n),n);assert(!changelogName('chat-geral'));assert(!changelogName('not-changelog'));});
@@ -18,6 +18,8 @@ test('notas públicas são curtas, únicas, não vazias e bilíngues',()=>{
  assert(!validReleaseNotes({pt:['A','A'],en:['A','B']}));
  assert(!validReleaseNotes({pt:['a','b','c','d','e','f'],en:['a','b','c','d','e','f']}));
  assert(validReleaseNotes({pt:['Correção de tickets.'],en:['Ticket fix.']}));
+ for(const line of ['Código atualizado.','GitHub atualizado.','Comandos da equipe.','Novo fluxo da staff.','Testes aprovados.'])assert(!validReleaseNotes({pt:[line],en:['Update.']}));
+ assert(!validReleaseNotes({pt:['A','B','C','D'],en:['A','B','C','D']}));
 });
 test('changelog mostra apenas as notas públicas da versão atual',()=>{
  const s=JSON.stringify(changelogPayload(false,1000).components.map(c=>c.toJSON()));
@@ -32,4 +34,13 @@ test('atualização manual usa somente o canal configurado, publica uma vez e re
  ch.messages.fetch=async()=>Object.assign(new Map(),{find:()=>undefined});
  const g={id:'guild',name:'Vexora',channels:{fetch:async(id:string)=>{assert.equal(id,'changes');return ch;}},members:{me:{}},roles:{cache:new Map()},client:{user:{id:'123456789012345678',displayAvatarURL:()=> 'https://cdn.discordapp.com/avatar.png'}}} as unknown as import('discord.js').Guild;
  try{d.configure('guild','changes');assert.equal((await manualChangelog(g,d)).status,'posted');assert.equal((await manualChangelog(g,d)).status,'already');assert.equal(sent,1);d.disable('guild');await assert.rejects(manualChangelog(g,d));assert.equal(sent,1);}finally{d.close();}
+});
+
+test('revisão de texto edita somente a mensagem existente da versão atual, sem nova publicação',async()=>{
+ const d=new ChangelogStore(':memory:');let edits=0;
+ const user={id:'123456789012345678',displayAvatarURL:()=> 'https://cdn.discordapp.com/avatar.png'};
+ const msg={id:'old',author:{id:user.id},createdTimestamp:1000,components:[{toJSON:()=>({content:'Nyvox • Release '+VERSION+' • notas antigas'})}],edit:async(payload:unknown)=>{edits++;assert(!/notas antigas/.test(JSON.stringify(payload)));assert(JSON.stringify(payload).includes('Novo formulário de candidatura.'));}};
+ const ch={id:'channel',type:0,guild:{id:'revision-guild'},permissionsFor:()=>({has:()=>true}),messages:{fetch:async(id:string)=>{assert.equal(id,'old');return msg;}}};
+ const g={id:'revision-guild',channels:{fetch:async()=>ch},members:{me:{}},client:{user}} as unknown as import('discord.js').Guild;
+ try{d.configure(g.id,'channel');d.mark(g.id,VERSION,'old');assert(await refreshCurrentChangelog(g,d));assert(!await refreshCurrentChangelog(g,d));assert.equal(edits,1);assert.equal(d.sentMessage(g.id,VERSION),'old');}finally{d.close();}
 });

@@ -70,8 +70,8 @@ export class RecruitmentStore{
  constructor(path:string){this.db=new DatabaseSync(path);this.db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_recruitment(guild TEXT PRIMARY KEY,channel TEXT NOT NULL,message TEXT NOT NULL,destination TEXT NOT NULL,enabled INTEGER NOT NULL CHECK(enabled IN (0,1))); CREATE TABLE IF NOT EXISTS nyvox_recruit_apps(id TEXT PRIMARY KEY,guild TEXT NOT NULL,channel TEXT NOT NULL,message TEXT NOT NULL,candidate TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),reviewer TEXT NOT NULL DEFAULT '',reason TEXT NOT NULL DEFAULT ''); CREATE UNIQUE INDEX IF NOT EXISTS nyvox_recruit_pending ON nyvox_recruit_apps(guild,candidate) WHERE status='pending';");}
  close(){this.db.close();}
  get(guild:string){return this.db.prepare('SELECT * FROM nyvox_recruitment WHERE guild=?').get(guild) as RecruitmentConfig|undefined;}
- configure(guild:string,channel:string,message:string,destination:string){this.db.prepare('INSERT INTO nyvox_recruitment VALUES (?,?,?,?,1) ON CONFLICT(guild) DO UPDATE SET channel=excluded.channel,message=excluded.message,destination=excluded.destination,enabled=1').run(guild,channel,message,destination);}
- toggle(guild:string,enabled:boolean){if(!this.db.prepare('UPDATE nyvox_recruitment SET enabled=? WHERE guild=?').run(Number(enabled),guild).changes)throw new RuleError('Publique primeiro o painel com .vagas #canal-privado.');}
+ configure(guild:string,channel:string,message:string,destination:string,enabled=true){this.db.prepare('INSERT INTO nyvox_recruitment VALUES (?,?,?,?,?) ON CONFLICT(guild) DO UPDATE SET channel=excluded.channel,message=excluded.message,destination=excluded.destination,enabled=excluded.enabled').run(guild,channel,message,destination,Number(enabled));}
+ toggle(guild:string,enabled:boolean){if(!this.db.prepare('UPDATE nyvox_recruitment SET enabled=? WHERE guild=?').run(Number(enabled),guild).changes)throw new RuleError('Publique primeiro o painel com .painel vagas #canal-privado.');}
  requireOpen(guild:string,channel:string,message:string,destination:string){const c=this.get(guild);if(!c||c.channel!==channel||c.message!==message||c.destination!==destination)throw new RuleError('Painel de vagas desatualizado.');if(!c.enabled)throw new RuleError('As vagas estão fechadas no momento.');return c;}
  pending(guild:string,candidate:string){return this.db.prepare("SELECT 1 FROM nyvox_recruit_apps WHERE guild=? AND candidate=? AND status='pending'").get(guild,candidate);}
  add(id:string,guild:string,channel:string,message:string,candidate:string){this.db.prepare("INSERT INTO nyvox_recruit_apps(id,guild,channel,message,candidate,status) VALUES (?,?,?,?,?,'pending')").run(id,guild,channel,message,candidate);}
@@ -98,16 +98,34 @@ async function destinationFor(g:Guild,id:string,blocked:(g:string,c:string)=>boo
  return c;
 }
 const publishing=new Set<string>();
+export function parseServerPanelCommand(content:string){
+ const match=/^\.\s*(regras|painel\s+vagas|vagas|abrir\s+vagas|fechar\s+vagas)(?:\s+([\s\S]*))?$/i.exec(content.trim());
+ if(!match)return null;
+ const name=match[1].toLowerCase().replace(/\s+/g,' ');
+ return {command:name==='vagas'?'painel vagas':name,args:(match[2]??'').trim()};
+}
+export function recruitmentDestination(args:string,saved?:string){
+ if(!args)return saved;
+ const id=/^<#(\d{17,20})>$/.exec(args)?.[1]??(snow.test(args)?args:undefined);
+ if(!id)throw new RuleError('Use .painel vagas ou .painel vagas #canal-privado.');
+ return id;
+}
+async function discoverRecruitmentDestination(g:Guild,source:string,blocked:(g:string,c:string)=>boolean){
+ const channels=await g.channels.fetch();
+ const names=new Set(['formularios','formulario','candidaturas','candidatura','formulariosdevagas','candidaturasstaff']);
+ const matches=[...channels.values()].filter((c):c is TextChannel=>Boolean(c&&c.type===ChannelType.GuildText&&c.id!==source&&!blocked(g.id,c.id)&&names.has(c.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,''))&&privateDestination(c)));
+ if(matches.length!==1)throw new RuleError('Indique o canal privado na primeira publicação: .painel vagas #formularios.');
+ return matches[0].id;
+}
 export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:string)=>boolean,store:RecruitmentStore){
- const match=/^\.\s*(regras|vagas|abrir\s+vagas|fechar\s+vagas)(?:\s+([\s\S]*))?$/i.exec(m.content.trim());if(!match)return false;
- const command=match[1].toLowerCase().replace(/\s+/g,' ');
+ const parsed=parseServerPanelCommand(m.content);if(!parsed)return false;
+ const {command,args}=parsed;
  let locked=false;
  try{
   authorizePanelPublication(m.author.id,m.member?.permissions.has(P.ManageGuild)??false);
   const c=m.channel;if(c.type!==ChannelType.GuildText||blocked(m.guildId,c.id))throw new RuleError('Use um canal de texto comum.');
   const me=await m.guild.members.fetchMe();
   if(!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ManageMessages])||!m.deletable)throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens e Gerenciar mensagens.');
-  const args=(match[2]??'').trim();
   if(command==='regras'){
    if(args)throw new RuleError('Use .regras com o GIF anexado à mesma mensagem.');
    const gif=await attachedGif(m);
@@ -118,13 +136,13 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
    publishing.add(m.guildId);locked=true;
    if(command==='abrir vagas'||command==='fechar vagas'){
     if(args)throw new RuleError('Use .abrir vagas ou .fechar vagas sem argumentos.');
-    const cfg=store.get(m.guildId);if(!cfg)throw new RuleError('Publique primeiro o painel com .vagas #canal-privado.');
+    const cfg=store.get(m.guildId);if(!cfg)throw new RuleError('Publique primeiro o painel com .painel vagas #canal-privado.');
     const enabled=command==='abrir vagas';
     if(!enabled)store.toggle(m.guildId,false);
     const panel=await m.guild.channels.fetch(cfg.channel,{force:true}).catch(()=>null);
-    if(panel?.type!==ChannelType.GuildText||blocked(m.guildId,panel.id))throw new RuleError('Painel indisponível. Publique novamente com .vagas #canal-privado.');
+    if(panel?.type!==ChannelType.GuildText||blocked(m.guildId,panel.id))throw new RuleError('Painel indisponível. Publique novamente com .painel vagas #canal-privado.');
     const message=await panel.messages.fetch(cfg.message).catch(()=>null);
-    if(!message||message.author.id!==me.id)throw new RuleError('Painel não encontrado. Publique novamente com .vagas #canal-privado.');
+    if(!message||message.author.id!==me.id)throw new RuleError('Painel não encontrado. Publique novamente com .painel vagas #canal-privado.');
     if(enabled)await destinationFor(m.guild,cfg.destination,blocked);
     await message.edit(recruitmentPanel(cfg.destination,enabled));
     if(enabled)store.toggle(m.guildId,true);
@@ -132,17 +150,17 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
     await c.send({content:enabled?'🟢 Vagas abertas.':'🔴 Vagas fechadas.',allowedMentions:noMentions});
     return true;
    }
-   const id=/^<#(\d{17,20})>$/.exec(args)?.[1]??(snow.test(args)?args:undefined);
-   if(!id)throw new RuleError('Use .vagas #canal-privado para receber as candidaturas.');
+   const cfg=store.get(m.guildId);
+   const id=recruitmentDestination(args,cfg?.destination)??await discoverRecruitmentDestination(m.guild,c.id,blocked);
    const dest=await destinationFor(m.guild,id,blocked);
    if(dest.id===c.id)throw new RuleError('O canal de candidaturas deve ser diferente do canal do painel.');
-   const cfg=store.get(m.guildId);
+   const enabled=cfg?Boolean(cfg.enabled):true;
    if(cfg?.channel===c.id){
     const old=await c.messages.fetch(cfg.message).catch(()=>null);
-    if(old?.author.id===me.id){await old.edit(recruitmentPanel(dest.id));store.configure(m.guildId,c.id,old.id,dest.id);await removeInvocation(m);return true;}
+    if(old?.author.id===me.id){await old.edit(recruitmentPanel(dest.id,enabled));store.configure(m.guildId,c.id,old.id,dest.id,enabled);await removeInvocation(m);return true;}
    }
-   const posted=await c.send({...recruitmentPanel(dest.id),nonce:m.id,enforceNonce:true});
-   store.configure(m.guildId,c.id,posted.id,dest.id);
+   const posted=await c.send({...recruitmentPanel(dest.id,enabled),nonce:m.id,enforceNonce:true});
+   store.configure(m.guildId,c.id,posted.id,dest.id,enabled);
    if(cfg){const previous=await m.guild.channels.fetch(cfg.channel).catch(()=>null);if(previous?.type===ChannelType.GuildText){const old=await previous.messages.fetch(cfg.message).catch(()=>null);if(old?.author.id===me.id)await old.edit(recruitmentPanel(cfg.destination,false)).catch(()=>{});}}
   }
   await removeInvocation(m);

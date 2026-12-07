@@ -1,19 +1,19 @@
 import {readFileSync} from 'node:fs';
 export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
-// Public release notes only: describe actual user-visible changes, not work performed.
-// Do not list unchanged features, preserved files, GitHub, CI, tests or deployment details.
-// One concise line per change, with matching translations.
+// Public changelogs are for ordinary members, not an engineering or administration report.
+// Select only the most relevant visible changes (at most three concise lines per language).
+// Omit code, repositories, Git, infrastructure, tests, deployment, staff-only commands,
+// permissions, administrative workflows and other internal details. Do not announce unchanged features.
 export const RELEASE={version:'2.8.6',pt:[
- "Painel de regras organizado por categorias, com suporte a GIF animado.",
- "Painel de vagas com formulário de candidatura e envio privado à equipe.",
- "Abertura e fechamento de vagas, aprovação e recusa com motivo e aviso privado."
+ "Novo painel de regras do servidor.",
+ "Novo formulário de candidatura."
 ],en:[
- "Rules panel organized by category, with animated GIF support.",
- "Recruitment panel with an application form and private staff delivery.",
- "Open or close recruitment; approve or reject with a reason and private notification."
+ "New server rules panel.",
+ "New application form."
 ]} as const;
+const INTERNAL=/\b(?:git(?:hub|lab)?|commits?|pull requests?|c[oó]digo(?:-fonte)?|source code|deploy(?:ment|s)?|implanta[cç][aã]o|infraestrutura|infrastructure|testes|tests|staff|moderadores|moderators|comandos?|commands?|permiss[oõ]es|permissions|administradores|administrators|sqlite|banco de dados|database)\b|(?:equipe|team)\s+(?:administrativa|de modera[cç][aã]o|commands?)|(?:comandos?|commands?)\s+(?:da equipe|for staff)/i;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
- return notes.pt.length>0&&notes.pt.length<=5&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)));
+ return notes.pt.length>0&&notes.pt.length<=3&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)&&!INTERNAL.test(line)));
 }
 export function releaseReady(){return RELEASE.version===VERSION&&validReleaseNotes(RELEASE);}
 export function versionCompare(a:string,b:string){
