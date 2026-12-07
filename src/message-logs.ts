@@ -1,6 +1,7 @@
-import {ChannelType,EmbedBuilder,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
+import {ChannelType,EmbedBuilder,PermissionFlagsBits as P} from 'discord.js';
 import type {Message,PartialMessage} from 'discord.js';
 import {isKnownPrefixCommand} from './command-cleanup.ts';
+import {renderMessageCard,type MessageCardData} from './message-card.ts';
 type Msg=Message|PartialMessage;
 export function canLogMessage(m:Msg){
  if(!m.guild||m.partial||!m.author||m.author.bot||m.webhookId||m.system||typeof m.content!=='string')return false;
@@ -36,4 +37,13 @@ export function messageLogView(kind:'editados'|'deletados',before:Msg,after?:Msg
  e.addFields({name:'Enviada em',value:'<t:'+Math.floor(before.createdTimestamp/1000)+':f>',inline:true},{name:'ID da mensagem',value:'\x60'+before.id+'\x60',inline:true});
  if(u)e.setAuthor({name:u.username,iconURL:u.displayAvatarURL({size:128})}).setThumbnail(u.displayAvatarURL({size:128}));
  return e.setTimestamp(now).setFooter({text:'Nyvox • '+(edited?'Edições':'Exclusões')+(u?' • ID: '+u.id:'')});
+}
+
+export function messageCardData(kind:'editados'|'deletados',before:Msg,after?:Msg,now=Date.now()):MessageCardData{
+ const safe=(m:Msg)=>({text:safeMessageText(m.content??'').trim()||'Sem conteúdo de texto',attachments:m.attachments.size});
+ const c=before.guild?.channels.cache.get(before.channelId),u=before.author;
+ return {kind,guild:safeMessageText(before.guild?.name??'Servidor').slice(0,80),channel:safeMessageText(c&&'name' in c?c.name:'canal').slice(0,80),name:safeMessageText(u?.username??'Autor indisponível').slice(0,80),userId:u?.id??'Não disponível',messageId:before.id,channelId:before.channelId,created:before.createdTimestamp,eventTime:now,before:safe(before),...(kind==='editados'&&after?{after:safe(after)}:{})};
+}
+export function messageLogImage(kind:'editados'|'deletados',before:Msg,after?:Msg,now=Date.now()){
+ return renderMessageCard(messageCardData(kind,before,after,now),before.author?.displayAvatarURL({extension:'png',size:64,forceStatic:true}));
 }

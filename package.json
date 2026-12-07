@@ -19,7 +19,8 @@
     "discord.js": "14.28.1",
     "@discord/embedded-app-sdk": "2.5.0",
     "esbuild": "0.25.12",
-    "esbuild-wasm": "0.25.12"
+    "esbuild-wasm": "0.25.12",
+    "@resvg/resvg-js": "2.6.2"
   },
   "devDependencies": {
     "typescript": "^5.8.3",
