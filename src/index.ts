@@ -61,7 +61,7 @@ const moderation=new ModerationStore(path);
 const giveaways=new Giveaways(path);
 const biox=new BioxLinks(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,...(welcomeIntentEnabled()?[GatewayIntentBits.GuildMembers]:[]),GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent,GatewayIntentBits.GuildModeration,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.AutoModerationExecution],partials:[Partials.Message],allowedMentions:{parse:[]}});
-staffLogs.attach(client);
+staffLogs.attach(client,communityBlocked);
 attachWelcome(client,welcome,communityBlocked);
 client.once(Events.ClientReady,c=>{void startActivityServer(apps,c.user.id).catch(e=>{recordActivityStartupFailure(e);console.error('Nyvox Activity: '+activityStartupDiagnostic(e));});});
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('/ajuda | Nyvox V'+VERSION, {type:ActivityType.Playing});});

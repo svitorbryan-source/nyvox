@@ -6,9 +6,10 @@ import type {Client,Guild,ChatInputCommandInteraction,TextChannel,Message,VoiceS
 import {embed} from './views.ts';
 import {RuleError} from './economy.ts';
 import {removeInvocation} from './command-cleanup.ts';
+import {messageLogView,canLogMessage,messageChanged} from './message-logs.ts';
 import type {Ticket} from './ticket-store.ts';
 import {topicFor} from './ticket-store.ts';
-export const LOG_TYPES=['punicoes','registro-de-tickets','call','auto-mod','logs','avaliacao'] as const;
+export const LOG_TYPES=['punicoes','registro-de-tickets','call','auto-mod','logs','avaliacao','editados','deletados'] as const;
 export type LogType=typeof LOG_TYPES[number];
 const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 export function resolveLogRoles(raw:string,roles:readonly {id:string;name:string}[]){
@@ -16,7 +17,7 @@ export function resolveLogRoles(raw:string,roles:readonly {id:string;name:string
  if(!tokens.length||tokens.length>8)throw new RuleError('Selecione de 1 a 8 cargos.');
  return [...new Set(tokens.map(t=>{const id=/^<@&(\d{17,20})>$/.exec(t.trim())?.[1]??(/^\d{17,20}$/.test(t.trim())?t.trim():undefined);const found=roles.filter(r=>id?r.id===id:r.name.toLowerCase()===t.trim().toLowerCase());if(found.length!==1)throw new RuleError('Cargo não encontrado ou nome duplicado. Use a menção ou o ID.');return found[0].id;}))];
 }
-export function logType(name:string){return LOG_TYPES.find(k=>normalize(k)===normalize(name));}
+export function logType(name:string):LogType|undefined{const n=normalize(name);if(['editado','editados','editada','editadas'].includes(n))return 'editados';if(['deletado','deletados','deletada','deletadas','excluido','excluidos','excluida','excluidas'].includes(n))return 'deletados';return LOG_TYPES.find(k=>normalize(k)===n);}
 export const logsDefinition=new SlashCommandBuilder().setName('logs').setDescription('Registros administrativos do servidor').setDMPermission(false).setDefaultMemberPermissions(P.ManageGuild)
  .addSubcommand(s=>{
   return s.setName('configurar').setDescription('Vincule automaticamente os canais privados da categoria Logs');
@@ -27,7 +28,7 @@ export const logsDefinition=new SlashCommandBuilder().setName('logs').setDescrip
 type Config={guild:string;kind:LogType;channel:string;role:string};
 export class StaffLogStore{
  private db:DatabaseSync;
- constructor(path:string){if(path!==':memory:')mkdirSync(dirname(path),{recursive:true});this.db=new DatabaseSync(path);this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_staff_logs(guild TEXT NOT NULL,kind TEXT NOT NULL,channel TEXT NOT NULL,role TEXT NOT NULL,PRIMARY KEY(guild,kind));');this.db.exec("DELETE FROM nyvox_staff_logs WHERE kind IN ('editado','deletados');");}
+ constructor(path:string){if(path!==':memory:')mkdirSync(dirname(path),{recursive:true});this.db=new DatabaseSync(path);this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_staff_logs(guild TEXT NOT NULL,kind TEXT NOT NULL,channel TEXT NOT NULL,role TEXT NOT NULL,PRIMARY KEY(guild,kind));');this.db.exec("INSERT OR IGNORE INTO nyvox_staff_logs(guild,kind,channel,role) SELECT guild,'editados',channel,role FROM nyvox_staff_logs WHERE kind='editado'; DELETE FROM nyvox_staff_logs WHERE kind='editado';");}
  close(){this.db.close();}
  list(g:string){return this.db.prepare('SELECT * FROM nyvox_staff_logs WHERE guild=?').all(g) as Config[];}
  get(g:string,k:LogType){return this.db.prepare('SELECT * FROM nyvox_staff_logs WHERE guild=? AND kind=?').get(g,k) as Config|undefined;}
@@ -123,7 +124,22 @@ export class StaffLogs{
   if(event==='avaliado'){fields.push({name:'Nota',value:'⭐'.repeat(rating??1)+' '+rating+'/5'});if(comment?.trim())fields.push({name:'Comentário',value:escapeMarkdown(comment).replace(/@/g,'@\u200b')});}
   return this.emit(g,event==='avaliado'?'avaliacao':'registro-de-tickets','🎫 Ticket '+event,fields);
  }
- attach(client:Client){
+ attach(client:Client,blocked:(g:string,c:string)=>boolean=()=>false){
+  const eligible=(m:import('discord.js').Message|import('discord.js').PartialMessage,k:'editados'|'deletados')=>Boolean(m.guild&&this.store.get(m.guild.id,k)&&!blocked(m.guild.id,m.channelId)&&!this.store.list(m.guild.id).some(c=>c.channel===m.channelId)&&canLogMessage(m));
+  client.on(Events.MessageUpdate,(before,after)=>{
+   if(!eligible(before,'editados')||!eligible(after,'editados')||!messageChanged(before,after)||!after.guild)return;
+   void this.emit(after.guild,'editados','Mensagem editada',[],messageLogView('editados',before,after));
+  });
+  client.on(Events.MessageDelete,m=>{
+   if(!eligible(m,'deletados')||!m.guild)return;
+   void this.emit(m.guild,'deletados','Mensagem apagada',[],messageLogView('deletados',m));
+  });
+  client.on(Events.MessageBulkDelete,(messages,c)=>{
+   if(!c.guild)return;
+   const items=[...messages.values()].filter(m=>eligible(m,'deletados'));
+   if(!items.length)return;
+   void (async()=>{for(const m of items.slice(0,10)){if(!m.guild||!eligible(m,'deletados'))continue;await this.emit(m.guild,'deletados','Mensagem apagada',[],messageLogView('deletados',m));}if(items.length>10&&c.guild)await this.emit(c.guild,'deletados','🗑️ Exclusão em massa',[{name:'Canal',value:channel(c.id)},{name:'Mensagens públicas elegíveis',value:String(items.length)},{name:'Detalhes',value:'Foram exibidos até 10 registros individuais para evitar flood.'}]);})().catch(()=>{});
+  });
   client.on(Events.ShardDisconnect,()=>this.voiceSessions.clear());
   client.on(Events.GuildDelete,g=>this.voiceSessions.clear(g.id));
   client.on(Events.VoiceStateUpdate,(a,b)=>{
