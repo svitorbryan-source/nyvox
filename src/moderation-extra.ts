@@ -45,7 +45,7 @@ export async function extraModeration(m:Message<true>,store:ChannelModStore,mod:
   const [first='',...rest]=raw.split(/\s+/),tail=rest.join(' ');
   if(raw.length>1800||/[\x00-\x08\x0b-\x1f\x7f]/.test(raw))throw new RuleError('Texto inválido.');
   const k=g.id+':extra';if(busy.has(k))throw new RuleError('Já existe uma ação de moderação em andamento.');busy.add(k);key=k;
-  if(!await removeInvocation(m))throw new RuleError('Conceda Gerenciar mensagens ao Nyvox.');
+  if(!['avatar','userinfo'].includes(action)&&!await removeInvocation(m))throw new RuleError('Conceda Gerenciar mensagens ao Nyvox.');
   const emit=(title:string,fields:ReadonlyArray<{name:string;value:string}>,punish=false)=>logs.emit(g,punish?'punicoes':'logs',title,[{name:'Responsável',value:'<@'+a.id+'>'},...fields]);
   if(action==='unban'){
    requirePerm(P.BanMembers);if(!snow.test(first))throw new RuleError('Use .unban ID [motivo].');await g.bans.fetch(first);await g.bans.remove(first,audit+' • '+safe(tail||'Não informado').slice(0,350));await emit('⚖️ Desbanimento',[{name:'Membro',value:'<@'+first+'>'},{name:'Motivo',value:safe(tail||'Não informado')}],true);await reply('✅ <@'+first+'> foi desbanido.');return true;

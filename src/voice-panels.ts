@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
-import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,Events,MessageFlags,ModalBuilder,PermissionFlagsBits as P,SectionBuilder,ThumbnailBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
+import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,Events,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,PermissionFlagsBits as P,SectionBuilder,ThumbnailBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
 import type {Client,Guild,GuildMember,Message,VoiceChannel,VoiceState,ButtonInteraction,ModalSubmitInteraction,TextChannel} from 'discord.js';
-import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
+import {panelHeader,panelText,panelSeparator,panelArtwork} from './panel-style.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import {RuleError} from './economy.ts';
 type Config={guild:string;rankChannel:string;rankMessage:string;lobby:string;category:string;panelChannel:string;panelMessage:string};
@@ -30,13 +30,16 @@ export class VoicePanelStore{
  transfer(g:string,c:string,u:string){this.db.prepare('UPDATE nyvox_temp_rooms SET owner=? WHERE guild=? AND channel=?').run(u,g,c);}
  remove(g:string,c:string){this.db.prepare('DELETE FROM nyvox_temp_rooms WHERE guild=? AND channel=?').run(g,c);}
 }
-export function rankPanel(rows:{id:string;name:string;avatar:string;ms:number}[],now=Date.now()){
+export function rankPanel(rows:{id:string;name:string;avatar:string;ms:number}[],now=Date.now(),art=false,retainedName?:string){
  const c=new ContainerBuilder().setAccentColor(0xc4b5fd);
- c.addTextDisplayComponents(panelText('## 🎧 Call Rank\nNyvox • Top 10 por tempo em call\n\n**'+rows.length+' participantes no ranking** • Atualizado <t:'+Math.floor(now/1000)+':R>')).addSeparatorComponents(panelSeparator());
+ const file=art&&!retainedName?panelArtwork('geral'):undefined,name=retainedName??file?.name;
+ if(name)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+name).setDescription('Nyvox')));
+
+ c.addTextDisplayComponents(panelText('## 🎧 Call Rank\nNyvox • Top 10 por tempo em call\n\n**'+rows.length+' participantes exibidos** • Atualizado <t:'+Math.floor(now/1000)+':R>')).addSeparatorComponents(panelSeparator());
  for(const [i,r] of rows.slice(0,10).entries())c.addSectionComponents(new SectionBuilder().addTextDisplayComponents(panelText('**'+(['🥇','🥈','🥉'][i]??'#'+String(i+1).padStart(2,'0'))+' '+safe(r.name)+'**\n<@'+r.id+'>\nTempo acumulado: **'+clock(r.ms)+'**')).setThumbnailAccessory(new ThumbnailBuilder().setURL(r.avatar)));
  if(!rows.length)c.addTextDisplayComponents(panelText('Nenhum tempo contabilizado ainda.'));
  c.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Atualizado a cada 5 minutos. Conta apenas presença em calls públicas enquanto o bot está online, inclusive sessões abertas. Para sair do ranking e apagar seu tempo, use .rankvoice sair; para voltar, .rankvoice entrar.'));
- return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
+ return {components:[c],files:file?[file]:[],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 const controls=[['rename','Renomear sala'],['private','Sala privada'],['public','Sala pública'],['lock','🔒 Bloquear'],['unlock','🔓 Desbloquear'],['kick','Kickar membro'],['transfer','Transferir dono'],['allow','Permitir membro'],['deny','Remover acesso'],['limit','Limite de usuários']] as const;
 export function tempPanel(art=true){
@@ -47,22 +50,28 @@ export function tempPanel(art=true){
  return {components:[c],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export function eligibleVoice(v:VoiceState,store:VoicePanelStore){
- const c=v.channel;
- return Boolean(store.config(v.guild.id)?.rankChannel&&v.member&&!v.member.user.bot&&!store.excluded(v.guild.id,v.id)&&c?.type===ChannelType.GuildVoice&&c.id!==v.guild.afkChannelId&&c.id!==store.config(v.guild.id)?.lobby&&c.permissionsFor(v.guild.roles.everyone)?.has([P.ViewChannel,P.Connect]));
+ const c=v.channel,rankChannel=v.guild.channels.cache.get(store.config(v.guild.id)?.rankChannel??'');
+ return Boolean(rankChannel?.type===ChannelType.GuildText&&rankChannel.permissionsFor(v.guild.roles.everyone)?.has(P.ViewChannel)&&v.member&&!v.member.user.bot&&!store.excluded(v.guild.id,v.id)&&c?.type===ChannelType.GuildVoice&&c.id!==v.guild.afkChannelId&&c.id!==store.config(v.guild.id)?.lobby&&c.permissionsFor(v.guild.roles.everyone)?.has([P.ViewChannel,P.Connect]));
 }
 const busy=new Set<string>();
 export class VoicePanels{
  private sessions=new Map<string,Session>();
  private timer?:ReturnType<typeof setInterval>;
  private ticking=false;
- constructor(readonly store:VoicePanelStore,readonly blocked:(g:string,c:string)=>boolean){}
+ readonly store:VoicePanelStore;
+ readonly blocked:(g:string,c:string)=>boolean;
+ constructor(store:VoicePanelStore,blocked:(g:string,c:string)=>boolean){this.store=store;this.blocked=blocked;}
  close(){if(this.timer)clearInterval(this.timer);this.sessions.clear();this.store.close();}
  private key(g:string,u:string){return g+':'+u;}
  private flush(k:string,now:number){const s=this.sessions.get(k);if(s){this.store.add(s.guild,s.user,Math.max(0,now-s.start));this.sessions.delete(k);}}
  private sync(v:VoiceState,now=Date.now()){const k=this.key(v.guild.id,v.id);if(eligibleVoice(v,this.store)&&!this.blocked(v.guild.id,v.channelId!)){if(!this.sessions.has(k))this.sessions.set(k,{guild:v.guild.id,user:v.id,start:now});}else this.flush(k,now);}
  private sample(client:Client){const now=Date.now();for(const [k,s] of this.sessions){const g=client.guilds.cache.get(s.guild),v=g?.voiceStates.cache.get(s.user);if(g?.available&&v&&eligibleVoice(v,this.store)&&!this.blocked(g.id,v.channelId!)){this.flush(k,now);this.sessions.set(k,{...s,start:now});}else this.sessions.delete(k);}for(const g of client.guilds.cache.values())if(g.available)for(const v of g.voiceStates.cache.values())this.sync(v,now);}
  private async rankRows(g:Guild){const rows:{id:string;name:string;avatar:string;ms:number}[]=[];for(const r of this.store.top(g.id)){const m=g.members.cache.get(r.user)??await g.members.fetch(r.user).catch(()=>null);if(m&&!m.user.bot&&!this.store.excluded(g.id,m.id))rows.push({id:m.id,name:m.displayName,avatar:m.displayAvatarURL({size:64}),ms:r.ms});if(rows.length===10)break;}return rows;}
- private async rankUpdate(g:Guild){const cfg=this.store.config(g.id);if(!cfg?.rankChannel||!cfg.rankMessage)return;const c=await g.channels.fetch(cfg.rankChannel,{force:true}).catch(()=>null);if(c?.type!==ChannelType.GuildText||this.blocked(g.id,c.id)||!c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))return;const m=await c.messages.fetch(cfg.rankMessage).catch(()=>null);if(m?.author.id===g.client.user.id&&this.store.config(g.id)?.rankMessage===m.id)await m.edit(rankPanel(await this.rankRows(g)));}
+ private async rankUpdate(g:Guild){const cfg=this.store.config(g.id);if(!cfg?.rankChannel||!cfg.rankMessage)return;const c=await g.channels.fetch(cfg.rankChannel,{force:true}).catch(()=>null);if(c?.type!==ChannelType.GuildText||this.blocked(g.id,c.id)||!c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))return;const m=await c.messages.fetch(cfg.rankMessage).catch(()=>null);if(m?.author.id===g.client.user.id&&this.store.config(g.id)?.rankMessage===m.id){
+  const banner=m.attachments.find(a=>a.name==='geral-nyvox.png'||a.name==='geral-nyvox.jpg');
+  const rows=await this.rankRows(g);if(this.store.config(g.id)?.rankMessage!==m.id)return;
+  await m.edit({...rankPanel(rows,Date.now(),false,banner?.name),attachments:banner?[{id:banner.id}]:[]});
+ }}
  private async roomCategory(g:Guild,cfg:Config){const c=await g.channels.fetch(cfg.category,{force:true}),l=await g.channels.fetch(cfg.lobby,{force:true}),me=g.members.me??await g.members.fetchMe();
   if(c?.type!==ChannelType.GuildCategory||l?.type!==ChannelType.GuildVoice||l.parentId!==c.id||!c.permissionsFor(g.roles.everyone)?.has([P.ViewChannel,P.Connect])||!l.permissionsFor(g.roles.everyone)?.has([P.ViewChannel,P.Connect])||!c.permissionsFor(me)?.has([P.ManageChannels,P.ManageRoles,P.MoveMembers,P.ViewChannel,P.Connect])||!l.permissionsFor(me)?.has(P.MoveMembers)||this.blocked(g.id,l.id))throw new RuleError('Use uma categoria e call de entrada públicas, com Gerenciar canais, cargos e Mover membros para o Nyvox.');
   // A dedicated category avoids overriding staff/role-specific access policies.
@@ -73,7 +82,7 @@ export class VoicePanels{
   const key=g.id+':create:'+m.id;if(busy.has(key))return;busy.add(key);
   try{const {c,me}=await this.roomCategory(g,cfg);if(m.voice.channelId!==cfg.lobby)return;
    const old=this.store.owned(g.id,m.id);
-   if(old){const existing=await g.channels.fetch(old.channel).catch(()=>null);if(existing?.type===ChannelType.GuildVoice&&existing.parentId===c.id&&existing.permissionsFor(m)?.has([P.ViewChannel,P.Connect])){await m.voice.setChannel(existing,'Nyvox • sala existente');return;}if(existing)return;this.store.remove(g.id,old.channel);}
+   if(old){const existing=await g.channels.fetch(old.channel).catch((e:unknown)=>{if(e&&typeof e==='object'&&'code' in e&&e.code===10003)return null;throw e;});if(existing?.type===ChannelType.GuildVoice&&existing.parentId===c.id&&existing.permissionsFor(m)?.has([P.ViewChannel,P.Connect])){await m.voice.setChannel(existing,'Nyvox • sala existente');return;}if(existing)return;this.store.remove(g.id,old.channel);}
    if(this.store.rooms(g.id).length>=25)return;
    const room=await g.channels.create({name:('Call de '+m.displayName).slice(0,95),type:ChannelType.GuildVoice,parent:c.id,permissionOverwrites:[...c.permissionOverwrites.cache.values()].map(o=>({id:o.id,type:o.type,allow:o.allow,deny:o.deny})),reason:'Nyvox • sala temporária'});
    try{this.store.create(g.id,room.id,m.id);await room.permissionOverwrites.edit(me,{ViewChannel:true,Connect:true,ManageChannels:true,ManageRoles:true,MoveMembers:true});if(m.voice.channelId!==cfg.lobby)throw new Error('membro saiu');await m.voice.setChannel(room,'Nyvox • sala temporária');}
@@ -97,9 +106,9 @@ export class VoicePanels{
    if(!actor.permissions.has(P.ManageGuild)||c.type!==ChannelType.GuildText||this.blocked(g.id,c.id)||!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ManageMessages,P.ReadMessageHistory])||!m.deletable)throw new RuleError('Gerenciar servidor e permissões de mensagens do Nyvox são necessários.');
    if(!c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))throw new RuleError('Publique em um canal público de texto.');
    const cfg=this.store.config(g.id);
-   if(name.includes('rankvoice')){if(args.length)throw new RuleError('Use .painel rankvoice.');
-    const payload=rankPanel(await this.rankRows(g));const old=cfg?.rankChannel===c.id?await c.messages.fetch(cfg.rankMessage).catch(()=>null):null;
-    const posted=old?.author.id===me.id?await old.edit(payload):await c.send(payload);this.store.rank(g.id,c.id,posted.id);
+   if(name.includes('rankvoice')){if(args.length===1&&args[0]==='desativar'){for(const [k,s] of this.sessions)if(s.guild===g.id)this.sessions.delete(k);this.store.rank(g.id,'','');await removeInvocation(m);await c.send({content:'Ranking de voz desativado. O tempo já salvo permanece disponível; cada membro pode apagá-lo com .rankvoice sair.',allowedMentions:noMentions});return true;}if(args.length)throw new RuleError('Use .painel rankvoice ou .rankvoice desativar.');
+    const payload=rankPanel(await this.rankRows(g),Date.now(),c.permissionsFor(me)?.has(P.AttachFiles)??false);const old=cfg?.rankChannel===c.id?await c.messages.fetch(cfg.rankMessage).catch(()=>null):null;
+    const posted=old?.author.id===me.id?await old.edit({...payload,attachments:[]}):await c.send(payload);this.store.rank(g.id,c.id,posted.id);
     for(const v of g.voiceStates.cache.values())this.sync(v);
    }else{
     const lobby=args.length===2?idOf(args[0]):cfg?.lobby,category=args.length===2?idOf(args[1]):cfg?.category;
@@ -138,7 +147,7 @@ export class VoicePanels{
    }else if(['kick','transfer','allow','deny'].includes(action)){
     if(!snow.test(value)||value===member.id)throw new RuleError('Informe o ID de outro membro.');
     const target=await g.members.fetch({user:value,force:true});
-    if(target.user.bot||target.id===g.ownerId||target.permissions.has(P.Administrator))throw new RuleError('Este membro está protegido.');
+    if(target.user.bot||target.id===g.ownerId||target.permissions.any([P.Administrator,P.ManageGuild,P.ModerateMembers,P.ManageChannels,P.MoveMembers]))throw new RuleError('Este membro está protegido.');
     if(action==='kick'||action==='transfer'){if(target.voice.channelId!==id)throw new RuleError('O membro precisa estar na sua sala.');}
     if(action==='kick')await target.voice.disconnect(reason);
     else if(action==='transfer'){if(!c.permissionsFor(target)?.has([P.ViewChannel,P.Connect]))throw new RuleError('O membro não possui acesso à categoria.');if(this.store.owned(g.id,target.id))throw new RuleError('O membro já possui uma sala.');await room.permissionOverwrites.edit(target,{ViewChannel:true,Connect:true},{reason});await room.permissionOverwrites.delete(member,reason);this.store.transfer(g.id,id,target.id);}
