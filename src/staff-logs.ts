@@ -6,7 +6,7 @@ import type {Client,Guild,ChatInputCommandInteraction,TextChannel,Message,VoiceS
 import {embed} from './views.ts';
 import {RuleError} from './economy.ts';
 import {removeInvocation} from './command-cleanup.ts';
-import {messageLogView,canLogMessage,messageChanged} from './message-logs.ts';
+import {messageLogView,canLogMessage,messageChanged,messageLogImage} from './message-logs.ts';
 import type {Ticket} from './ticket-store.ts';
 import {topicFor} from './ticket-store.ts';
 export const LOG_TYPES=['punicoes','registro-de-tickets','call','auto-mod','logs','avaliacao','editados','deletados'] as const;
@@ -106,7 +106,7 @@ export class StaffLogs{
  store:StaffLogStore;
  private voiceSessions=new VoiceSessions();
  constructor(store:StaffLogStore){this.store=store;}
- async emit(g:Guild,k:LogType,title:string,fields:ReadonlyArray<{name:string;value:string}>,view?:ReturnType<typeof logView>){
+ async emit(g:Guild,k:LogType,title:string,fields:ReadonlyArray<{name:string;value:string}>,view?:ReturnType<typeof logView>,image?:()=>Promise<Buffer|undefined>){
   const cfg=this.store.get(g.id,k);if(!cfg)return;
   const count=pending.get(g.id)??0;if(count>=20)return;
   pending.set(g.id,count+1);
@@ -114,7 +114,13 @@ export class StaffLogs{
    const c=await g.channels.fetch(cfg.channel,{force:true});
    const current=this.store.get(g.id,k);
    if(!current||current.channel!==cfg.channel||c?.type!==ChannelType.GuildText||!privateDestination(c))return;
-   await c.send({embeds:[view??logView(title,fields)],allowedMentions:noMentions});
+   const e=view??logView(title,fields),files:{name:string;attachment:Buffer}[]=[];
+   if(image&&c.guild.members.me&&c.permissionsFor(c.guild.members.me)?.has(P.AttachFiles)){
+    const png=await image().catch(()=>undefined);
+    if(png){files.push({name:'nyvox-registro.png',attachment:png});e.setImage('attachment://nyvox-registro.png');}
+   }
+   if(this.store.get(g.id,k)?.channel!==c.id||!privateDestination(c))return;
+   await c.send({embeds:[e],files,allowedMentions:noMentions});
   }catch{console.warn('Nyvox: falha ao publicar registro '+k);}
   finally{const n=(pending.get(g.id)??1)-1;if(n)pending.set(g.id,n);else pending.delete(g.id);}
  }
@@ -128,17 +134,17 @@ export class StaffLogs{
   const eligible=(m:import('discord.js').Message|import('discord.js').PartialMessage,k:'editados'|'deletados')=>Boolean(m.guild&&this.store.get(m.guild.id,k)&&!blocked(m.guild.id,m.channelId)&&!this.store.list(m.guild.id).some(c=>c.channel===m.channelId)&&canLogMessage(m));
   client.on(Events.MessageUpdate,(before,after)=>{
    if(!eligible(before,'editados')||!eligible(after,'editados')||!messageChanged(before,after)||!after.guild)return;
-   void this.emit(after.guild,'editados','Mensagem editada',[],messageLogView('editados',before,after));
+   void this.emit(after.guild,'editados','Mensagem editada',[],messageLogView('editados',before,after),()=>eligible(before,'editados')&&eligible(after,'editados')?messageLogImage('editados',before,after):Promise.resolve(undefined));
   });
   client.on(Events.MessageDelete,m=>{
    if(!eligible(m,'deletados')||!m.guild)return;
-   void this.emit(m.guild,'deletados','Mensagem apagada',[],messageLogView('deletados',m));
+   void this.emit(m.guild,'deletados','Mensagem apagada',[],messageLogView('deletados',m),()=>eligible(m,'deletados')?messageLogImage('deletados',m):Promise.resolve(undefined));
   });
   client.on(Events.MessageBulkDelete,(messages,c)=>{
    if(!c.guild)return;
    const items=[...messages.values()].filter(m=>eligible(m,'deletados'));
    if(!items.length)return;
-   void (async()=>{for(const m of items.slice(0,10)){if(!m.guild||!eligible(m,'deletados'))continue;await this.emit(m.guild,'deletados','Mensagem apagada',[],messageLogView('deletados',m));}if(items.length>10&&c.guild)await this.emit(c.guild,'deletados','🗑️ Exclusão em massa',[{name:'Canal',value:channel(c.id)},{name:'Mensagens públicas elegíveis',value:String(items.length)},{name:'Detalhes',value:'Foram exibidos até 10 registros individuais para evitar flood.'}]);})().catch(()=>{});
+   void (async()=>{for(const m of items.slice(0,10)){if(!m.guild||!eligible(m,'deletados'))continue;await this.emit(m.guild,'deletados','Mensagem apagada',[],messageLogView('deletados',m),()=>eligible(m,'deletados')?messageLogImage('deletados',m):Promise.resolve(undefined));}if(items.length>10&&c.guild)await this.emit(c.guild,'deletados','🗑️ Exclusão em massa',[{name:'Canal',value:channel(c.id)},{name:'Mensagens públicas elegíveis',value:String(items.length)},{name:'Detalhes',value:'Foram exibidos até 10 registros individuais para evitar flood.'}]);})().catch(()=>{});
   });
   client.on(Events.ShardDisconnect,()=>this.voiceSessions.clear());
   client.on(Events.GuildDelete,g=>this.voiceSessions.clear(g.id));
