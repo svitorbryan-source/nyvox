@@ -7,7 +7,7 @@ import {helpInteraction} from './help.ts';
 import {publishBioxPromo} from './biox-promo.ts';
 import {publishSay} from './say.ts';
 import {StaffLogStore,StaffLogs} from './staff-logs.ts';
-import {ModerationStore,moderationCommand} from './moderation.ts';
+import {ModerationStore,moderationCommand,banInteraction,quickPunishmentCommand} from './moderation.ts';
 import {VoicePanelStore,VoicePanels} from './voice-panels.ts';
 import {ChannelModStore,extraModeration} from './moderation-extra.ts';
 import { Economy, RuleError } from './economy.ts';
@@ -83,6 +83,7 @@ client.once(Events.ClientReady,async c=>{
 });
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
+  if(i.isButton()&&await banInteraction(i,moderation,staffLogs))return;
   if((i.isButton()||i.isModalSubmit()||i.isStringSelectMenu())&&await voicePanels.interaction(i))return;
   if((i.isButton()||i.isModalSubmit())&&await eventRequestInteraction(i,requests,community,db,communityBlocked))return;
   if((i.isButton()||i.isModalSubmit())&&await communityInteraction(i,community,db,communityBlocked))return;
@@ -255,8 +256,10 @@ client.on(Events.MessageCreate,async m=>{
   try {
     if(await eventReviewCommand(m,requests,community,db,communityBlocked))return;
     if(await staffLogs.prefix(m))return;
+    if(/^\.\s*ping\s*$/i.test(m.content)){if(m.channel.isSendable()){const start=Date.now();const sent=await m.channel.send({content:'🏓 Calculando latência…',allowedMentions:{parse:[]}});const elapsed=Math.max(0,Date.now()-start);await sent.edit({content:'🏓 Pong! **'+elapsed+'ms**',allowedMentions:{parse:[]}}).catch(()=>{});}return;}
     if(await voicePanels.command(m))return;
     if(await extraModeration(m,channelMod,moderation,staffLogs,communityBlocked))return;
+    if(await quickPunishmentCommand(m,moderation))return;
     if(await moderationCommand(m,moderation,staffLogs))return;
     if(await welcomeCommand(m,welcome,communityBlocked))return;
     if(await serverPanelCommand(m,communityBlocked,recruitment))return;

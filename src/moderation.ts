@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
-import {PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
-import type {Message,GuildMember,Role} from 'discord.js';
+import {PermissionFlagsBits as P,escapeMarkdown,ActionRowBuilder,ButtonBuilder,ButtonStyle,EmbedBuilder,MessageFlags} from 'discord.js';
+import type {Message,GuildMember,Role,ButtonInteraction} from 'discord.js';
 import {RuleError} from './economy.ts';
 import {ownerFor} from './owners.ts';
 import {removeInvocation} from './command-cleanup.ts';
@@ -57,8 +57,10 @@ export function authorizeAction(action:Action,actor:GuildMember,target:GuildMemb
 }
 export class ModerationStore{
  private db:DatabaseSync;
- constructor(path:string){this.db=new DatabaseSync(path);this.db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_mod_cases(id TEXT PRIMARY KEY,guild TEXT NOT NULL,actor TEXT NOT NULL,target TEXT NOT NULL,action TEXT NOT NULL,reason TEXT NOT NULL,role TEXT NOT NULL,created INTEGER NOT NULL,status TEXT NOT NULL); CREATE INDEX IF NOT EXISTS nyvox_mod_target ON nyvox_mod_cases(guild,target,action,status);");}
+ constructor(path:string){this.db=new DatabaseSync(path);this.db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_mod_cases(id TEXT PRIMARY KEY,guild TEXT NOT NULL,actor TEXT NOT NULL,target TEXT NOT NULL,action TEXT NOT NULL,reason TEXT NOT NULL,role TEXT NOT NULL,created INTEGER NOT NULL,status TEXT NOT NULL); CREATE INDEX IF NOT EXISTS nyvox_mod_target ON nyvox_mod_cases(guild,target,action,status); CREATE TABLE IF NOT EXISTS nyvox_quick_punishment(guild TEXT NOT NULL,actor TEXT NOT NULL,PRIMARY KEY(guild,actor));");}
  close(){this.db.close();}
+ quick(g:string,a:string){return Boolean(this.db.prepare('SELECT 1 FROM nyvox_quick_punishment WHERE guild=? AND actor=?').get(g,a));}
+ toggleQuick(g:string,a:string){this.db.exec('BEGIN IMMEDIATE');try{const enabled=!this.quick(g,a);if(enabled)this.db.prepare('INSERT INTO nyvox_quick_punishment VALUES(?,?)').run(g,a);else this.db.prepare('DELETE FROM nyvox_quick_punishment WHERE guild=? AND actor=?').run(g,a);this.db.exec('COMMIT');return enabled;}catch(e){this.db.exec('ROLLBACK');throw e;}}
  create(g:string,actor:string,target:string,action:Action,reason:string,role='',now=Date.now()){const id=randomBytes(8).toString('hex');this.db.prepare("INSERT INTO nyvox_mod_cases VALUES (?,?,?,?,?,?,?,?,'pending')").run(id,g,actor,target,action,reason,role,now);return id;}
  finish(g:string,id:string,ok:boolean){this.db.prepare("UPDATE nyvox_mod_cases SET status=? WHERE guild=? AND id=? AND status='pending'").run(ok?'success':'failed',g,id);}
  get(g:string,id:string){return this.db.prepare('SELECT * FROM nyvox_mod_cases WHERE guild=? AND id=?').get(g,id) as Case|undefined;}
@@ -67,10 +69,66 @@ export class ModerationStore{
 export function moderationNotice(action:Action,id:string,reason:string,duration?:string,roleId?:string){
  const who='<@'+id+'>';
  const why=escapeMarkdown(reason).replace(/@/g,'@\u200b');
- const labels={ban:'🔨 '+who+' foi banido',kick:'🚪 '+who+' foi expulso',warn:'⚠️ '+who+' recebeu uma advertência',mute:'🔇 '+who+' foi silenciado'+(duration?' por **'+duration+'**':''),unmute:'🔊 '+who+' foi dessilenciado',fakeban:'🎭 Simulação: '+who+' não foi banido',up:'⬆️ '+who+' recebeu o cargo <@&'+roleId+'>'};
+ const labels={ban:'🔨 '+who+' tomou ban',kick:'🚪 '+who+' tomou kick',warn:'⚠️ '+who+' tomou warn',mute:'🔇 '+who+' tomou mute'+(duration?' por **'+duration+'**':''),unmute:'🔊 '+who+' teve o mute removido',fakeban:'🎭 Simulação: '+who+' não foi banido',up:'⬆️ '+who+' recebeu o cargo <@&'+roleId+'>'};
  return labels[action]+(action==='up'?'.':' — **Motivo:** '+why);
 }
 const busy=new Set<string>(),noMentions={parse:[] as []};
+const banPrefix='nyvox:ban:';
+type PendingBan={guild:string;channel:string;message:string;actor:string;target:string;reason:string;expires:number;timer:ReturnType<typeof setTimeout>};
+const pendingBans=new Map<string,PendingBan>();
+export function banConfirmation(id:string,actor:string,target:string,reason:string){
+ return {embeds:[new EmbedBuilder().setColor(0xed4245).setTitle('⚠️ Confirmação de banimento').setDescription('Tem certeza que deseja banir essa pessoa?').addFields({name:'Membro',value:'<@'+target+'>'},{name:'Motivo',value:escapeMarkdown(reason).replace(/@/g,'@\u200b')},{name:'Solicitado por',value:'<@'+actor+'>'}).setFooter({text:'Você tem 60 segundos para confirmar.'})],components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(banPrefix+'confirm:'+id).setLabel('Confirmar').setEmoji('✔️').setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId(banPrefix+'cancel:'+id).setLabel('Cancelar').setEmoji('✖️').setStyle(ButtonStyle.Secondary))],allowedMentions:noMentions};
+}
+async function requestBan(m:Message<true>,actor:GuildMember,target:GuildMember,reason:string){
+ if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
+ if(pendingBans.size>=200||[...pendingBans.values()].some(p=>p.guild===m.guildId&&(p.target===target.id||p.actor===actor.id)))throw new RuleError('Já existe um banimento aguardando confirmação. Confirme ou cancele primeiro.');
+ const id=randomBytes(16).toString('hex');
+ const sent=await m.channel.send(banConfirmation(id,actor.id,target.id,reason));
+ const expires=Date.now()+60000;
+ const timer=setTimeout(()=>{if(!pendingBans.delete(id))return;void sent.edit({content:'⌛ Confirmação expirada. Nenhum banimento aplicado.',embeds:[],components:[],allowedMentions:noMentions}).catch(()=>{});},60000);timer.unref();
+ pendingBans.set(id,{guild:m.guildId,channel:m.channelId,message:sent.id,actor:actor.id,target:target.id,reason,expires,timer});
+}
+export async function banInteraction(i:ButtonInteraction,store:ModerationStore,logs:StaffLogs){
+ if(!i.customId.startsWith(banPrefix))return false;
+ const reply=async(content:string)=>{await i.reply({content,flags:MessageFlags.Ephemeral,allowedMentions:noMentions}).catch(()=>{});};
+ const parts=/^nyvox:ban:(confirm|cancel):([0-9a-f]{32})$/.exec(i.customId),p=parts&&pendingBans.get(parts[2]);
+ if(!parts||!p||!i.guild||p.guild!==i.guild.id||p.channel!==i.channelId||p.message!==i.message.id||i.message.author.id!==i.client.user.id||p.expires<=Date.now()){await reply('⚠️ Confirmação inválida ou expirada.');return true;}
+ if(i.user.id!==p.actor){await reply('⚠️ Somente quem executou o comando pode confirmar ou cancelar.');return true;}
+ const key=p.guild+':'+p.target;
+ if(parts[1]==='confirm'&&busy.has(key)){await reply('⚠️ Há uma ação em andamento para esse membro.');return true;}
+ pendingBans.delete(parts[2]);clearTimeout(p.timer);
+ if(parts[1]==='cancel'){await i.update({content:'❌ Banimento cancelado.',embeds:[],components:[],allowedMentions:noMentions}).catch(()=>{});return true;}
+ busy.add(key);
+ let applied=false;
+ try{
+  await i.deferUpdate();
+  const guild=i.guild,actor=await guild.members.fetch({user:p.actor,force:true}),target=await guild.members.fetch({user:p.target,force:true}).catch(()=>null),me=await guild.members.fetchMe({force:true});
+  if(!target)throw new RuleError('Membro não encontrado neste servidor.');
+  authorizeAction('ban',actor,target,me);
+  const id=store.create(guild.id,actor.id,target.id,'ban',p.reason);
+  try{await target.ban({reason:'Nyvox mod #'+id+' por '+actor.id+': '+p.reason,deleteMessageSeconds:0});applied=true;store.finish(guild.id,id,true);}
+  catch(e){if(!applied)store.finish(guild.id,id,false);throw e;}
+  const fields=[{name:'Membro',value:'<@'+target.id+'>'},{name:'Responsável',value:'<@'+actor.id+'>'},{name:'Motivo',value:escapeMarkdown(p.reason)},{name:'Caso',value:id}];
+  const {logView}=await import('./staff-logs.ts');
+  await logs.emit(guild,'punicoes',names.ban,fields,logView(names.ban,fields).setDescription('Registro de moderação').setThumbnail(target.displayAvatarURL({size:128})));
+  await i.editReply({content:moderationNotice('ban',target.id,p.reason),embeds:[],components:[],allowedMentions:{parse:[],users:[target.id]}});
+ }catch(e){const content=applied?'✅ Banimento aplicado. Não foi possível atualizar todos os registros.':e instanceof RuleError?'⚠️ '+e.message:'❌ Não foi possível confirmar o banimento.';if(i.deferred||i.replied)await i.editReply({content,embeds:[],components:[],allowedMentions:noMentions}).catch(()=>{});else await reply(content);}
+ finally{busy.delete(key);}
+ return true;
+}
+export async function quickPunishmentCommand(m:Message<true>,store:ModerationStore){
+ if(!/^\.\s*punicaorapida(?:\s|$)/i.test(m.content))return false;
+ if(!m.channel.isSendable())return true;
+ try{
+  const a=await m.guild.members.fetch({user:m.author.id,force:true});
+  if(!a.permissions.has(P.BanMembers))throw new RuleError('Você precisa da permissão Banir membros.');
+  if(!/^\.\s*punicaorapida\s*$/i.test(m.content))throw new RuleError('Use .punicaorapida sem argumentos.');
+  if(!await removeInvocation(m))throw new RuleError('Conceda Gerenciar mensagens ao Nyvox.');
+  const enabled=store.toggleQuick(m.guildId,a.id);
+  await m.channel.send({content:enabled?'✅ **Punição rápida ativada.**\nOs seus banimentos não solicitarão confirmação.':'❌ **Punição rápida desativada.**\nOs seus banimentos voltarão a solicitar confirmação.',allowedMentions:noMentions});
+ }catch(e){await m.channel.send({content:e instanceof RuleError?'⚠️ '+e.message:'❌ Não foi possível alterar a punição rápida.',allowedMentions:noMentions}).catch(()=>{});}
+ return true;
+}
 export async function moderationCommand(m:Message<true>,store:ModerationStore,logs:StaffLogs){
  if(!/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute|timeout|untimeout)(?:\s|$)/i.test(m.content))return false;
  const fail=async(text:string)=>{if(m.channel.isSendable())await m.channel.send({content:text,allowedMentions:noMentions}).catch(()=>{});};
@@ -91,6 +149,7 @@ export async function moderationCommand(m:Message<true>,store:ModerationStore,lo
   const duration=p.action==='mute'?parseMuteDuration(p.rest):undefined;
   if(p.action==='unmute'&&!(target.communicationDisabledUntilTimestamp&&target.communicationDisabledUntilTimestamp>Date.now()))throw new RuleError('Este membro não está silenciado.');
   const reason=duration?.reason??(p.action==='up'?'Atribuição de cargo':p.rest||'Não informado');
+  if(p.action==='ban'&&!store.quick(m.guildId,actor.id)){await requestBan(m,actor,target,reason);return true;}
   caseId=store.create(m.guildId,actor.id,target.id,p.action,duration?duration.label+' — '+reason:reason,role?.id??'');
   const auditReason='Nyvox mod #'+caseId+' por '+actor.id+': '+reason;
   try{
@@ -110,7 +169,7 @@ export async function moderationCommand(m:Message<true>,store:ModerationStore,lo
   const view=logView(names[p.action],fields).setDescription('Registro de moderação').setThumbnail(target.displayAvatarURL({size:128}));
   await logs.emit(m.guild,p.action==='up'||p.action==='fakeban'?'logs':'punicoes',names[p.action],fields,view);
   await channel.send({content:moderationNotice(p.action,target.id,reason,duration?.label,role?.id),allowedMentions:{parse:[],users:[target.id]}}).catch(()=>fail('A ação foi registrada, mas não consegui publicar a confirmação. Caso '+caseId+'.'));
- }catch(e){await fail(e instanceof RuleError?e.message:'Não foi possível concluir o comando.');}
+ }catch(e){await fail(e instanceof RuleError?'⚠️ '+e.message:'❌ Não foi possível concluir o comando.');}
  finally{if(key)busy.delete(key);}
  return true;
 }

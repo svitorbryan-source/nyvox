@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {RULES,rulesPanel,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
+import {RULES,rulesPanel,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,recruitmentSecondModal,HELPER_QUESTIONS,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
  const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
@@ -12,7 +12,7 @@ test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
 test('vagas usa destino privado configurado e modal sem dados pessoais',()=>{
  const id='123456789012345678',panel='223456789012345678';
  const p=recruitmentPanel(id),s=JSON.stringify(p.components[0].toJSON());assert(s.includes('nyvox:recruit:open:'+id));for(const part of ['RECRUTAMENTO | VEXORA™','Ter no mínimo 15 anos','Não possuir punições graves ativas','Requisitos Básicos','Vexora © 2026'])assert(s.includes(part));
- const m=recruitmentModal(id,panel).toJSON();assert.equal(m.custom_id,'nyvox:recruit:submit:'+id+':'+panel);assert.equal(m.components.length,5);assert(JSON.stringify(m).includes('Como lidaria com uma briga no chat?'));assert(!JSON.stringify(m).includes('Scripts'));
+ const m=recruitmentModal(id,panel).toJSON(),second=recruitmentSecondModal('abc').toJSON();assert.equal(m.custom_id,'nyvox:recruit:helper1:'+id+':'+panel);assert.equal(m.components.length,5);assert.equal(second.components.length,2);assert.equal(HELPER_QUESTIONS.length,7);const modal=JSON.stringify(m)+JSON.stringify(second);for(const question of HELPER_QUESTIONS)assert(modal.includes(question.label));assert(!modal.includes('briga no chat'));assert(s.includes('Helper'));assert(!JSON.stringify(m).includes('Scripts'));
  assert(isKnownPrefixCommand('.vagas #canal'));
 });
 
@@ -30,7 +30,7 @@ test('decisão única, motivo obrigatório, sem autoavaliação e sem acesso a r
  assert.throws(()=>d.decide('g','a','c','m','u',true));assert.throws(()=>d.decide('other','a','c','m','staff',true));assert.throws(()=>d.decide('g','a','c','wrong','staff',true));
  assert.throws(()=>d.decide('g','a','c','m','staff',false));assert.equal(d.decide('g','a','c','m','staff',false,'Melhorar respostas').reason,'Melhorar respostas');assert.throws(()=>d.decide('g','a','c','m','staff',true));assert(!d.pending('g','u'));
  d.add('b','g','c','m2','u');assert.equal(d.decide('g','b','c','m2','staff',true).status,'approved');
- assert.equal(eligibility('SIM'),'Sim');assert.throws(()=>eligibility('Não'));
+ assert.equal(eligibility('15'),'15 anos');assert.equal(eligibility('17 anos'),'17 anos');for(const age of ['14','sim','121','-15','15.5'])assert.throws(()=>eligibility(age));
  assert(JSON.stringify(reviewButtons('a',true).toJSON()).includes('"disabled":true'));assert.equal(rejectionModal('a','staff').toJSON().custom_id,'nyvox:recruit:reason:a:staff');
  }finally{d.close();}
 });
