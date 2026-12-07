@@ -3,12 +3,12 @@ export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',im
 // Public release notes only: describe actual user-visible changes, not work performed.
 // Do not list unchanged features, preserved files, GitHub, CI, tests or deployment details.
 // One concise line per change, with matching translations.
-export const RELEASE={version:'2.8.4',pt:[
- "Tickets: convite automático de avaliação no privado após o encerramento.",
- "Formulário com nota de 1 a 5 e comentário opcional, enviado aos registros de avaliação."
+export const RELEASE={version:'2.8.5',pt:[
+ "Logs de voz renovados: foto de perfil, menção, canal e ocupação.",
+ "Status de microfone, áudio, câmera e transmissão; tempo em call."
 ],en:[
- "Tickets: automatic private feedback invitation after closing.",
- "Rating form with a 1–5 score and optional comment sent to feedback logs."
+ "Redesigned voice logs: profile picture, mention, channel and occupancy.",
+ "Microphone, audio, camera and streaming status; time spent in voice."
 ]} as const;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
  return notes.pt.length>0&&notes.pt.length<=5&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)));

@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-import {StaffLogStore,LOG_TYPES,logType,logsDefinition,logView,logColor,logDuration,destinationIssue,privateDestination} from '../src/staff-logs.ts';
+import {StaffLogStore,LOG_TYPES,logType,logsDefinition,logView,logColor,logDuration,VoiceSessions,voiceStatus,voiceLogView,destinationIssue,privateDestination} from '../src/staff-logs.ts';
 import {PermissionFlagsBits as P,PermissionsBitField,OverwriteType,Collection} from 'discord.js';
 import type {TextChannel} from 'discord.js';
 import {TicketStore} from '../src/ticket-store.ts';
@@ -54,4 +54,28 @@ test('logs use event colors, compact fields and precise durations',()=>{
  assert.equal(logDuration(15000),'15s');assert.equal(logDuration(65000),'1min 5s');
  const e=logView('📋 Canal criado',[{name:'Responsável',value:'<@123456789012345678>'},{name:'Motivo',value:'Teste'}]).toJSON();
  assert.equal(e.fields?.[0].inline,true);assert.equal(e.fields?.[1].inline,false);
+});
+
+test('sessões públicas são isoladas por servidor e membro, reiniciadas em troca e desconhecidas após reinício',()=>{
+ const s=new VoiceSessions();
+ assert.equal(s.transition('g','u',null,'a',1000),undefined);
+ assert.equal(s.transition('h','u','a',null,2000),undefined);
+ assert.equal(s.transition('g','v','a',null,2000),undefined);
+ assert.equal(s.transition('g','u','a','b',61000),60000);
+ assert.equal(s.transition('g','u','b',null,65000),4000);
+ assert.equal(s.transition('g','u','b',null,66000),undefined);
+ s.transition('g','u',null,'a',70000);s.clear('g');assert.equal(s.transition('g','u','a',null,80000),undefined);
+});
+test('registro de voz usa avatar, menção, status real, duração e somente canais disponíveis',()=>{
+ const profile={id:'123456789012345678',name:'hz',avatar:'https://cdn.discordapp.com/embed/avatars/0.png'};
+ const state={selfMute:true,serverMute:false,selfDeaf:false,serverDeaf:false,selfVideo:false,streaming:true};
+ assert(voiceStatus(state).includes('Silenciado pelo membro'));assert(voiceStatus(state).includes('Ao vivo'));
+ const e=voiceLogView(profile,null,'111111111111111111',state,undefined,{members:3,limit:99},1000).toJSON();
+ assert.equal(e.color,0x57f287);assert.equal(e.thumbnail?.url,profile.avatar);assert.equal(e.footer?.text,'Nyvox • Voz');
+ assert(e.fields?.some(f=>f.value.includes('<@'+profile.id+'>')));assert(e.fields?.some(f=>f.name==='Ocupação'&&f.value.includes('3 pessoas')));
+ assert(!e.fields?.some(f=>f.name==='Saiu de'||f.name==='Tempo na call'));
+ const leave=voiceLogView(profile,'111111111111111111',null,state,65000).toJSON();
+ assert.equal(leave.color,0xed4245);assert(leave.fields?.some(f=>f.name==='Tempo na call'&&f.value==='1min 5s'));assert(!leave.fields?.some(f=>f.name==='Ocupação'||f.name==='Entrou em'));
+ const unknown=voiceLogView(profile,'111111111111111111',null,state).toJSON();assert(unknown.fields?.some(f=>f.value.includes('entrada não registrada')));
+ const move=voiceLogView(profile,'111111111111111111','222222222222222222',state,1000).toJSON();assert.equal(move.color,0x8b5cf6);assert(move.fields?.some(f=>f.name==='Entrou em'));
 });

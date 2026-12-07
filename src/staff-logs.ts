@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync} from 'node:fs';
 import {dirname} from 'node:path';
 import {AuditLogEvent,ChannelType,Events,MessageFlags,PermissionFlagsBits as P,SlashCommandBuilder,escapeMarkdown} from 'discord.js';
-import type {Client,Guild,ChatInputCommandInteraction,TextChannel,Message} from 'discord.js';
+import type {Client,Guild,ChatInputCommandInteraction,TextChannel,Message,VoiceState} from 'discord.js';
 import {embed} from './views.ts';
 import {RuleError} from './economy.ts';
 import {removeInvocation} from './command-cleanup.ts';
@@ -67,11 +67,45 @@ export function logView(title:string,fields:ReadonlyArray<{name:string;value:str
 }
 const user=(id:string|null|undefined)=>id&&/^\d{17,20}$/.test(id)?'<@'+id+'>':'Não identificado';
 const channel=(id:string|null|undefined)=>id?'<#'+id+'>':'Não disponível';
+type VoiceStatus=Pick<VoiceState,'selfMute'|'serverMute'|'selfDeaf'|'serverDeaf'|'selfVideo'|'streaming'>;
+type VoiceProfile={id:string;name?:string;avatar?:string};
+export class VoiceSessions{
+ private sessions=new Map<string,{channel:string;since:number}>();
+ transition(guild:string,id:string,from:string|null,to:string|null,now=Date.now()){
+  const key=guild+':'+id,session=this.sessions.get(key);
+  const duration=from&&session?.channel===from?Math.max(0,now-session.since):undefined;
+  this.sessions.delete(key);
+  if(to)this.sessions.set(key,{channel:to,since:now});
+  return duration;
+ }
+ clear(guild?:string){if(!guild){this.sessions.clear();return;}for(const key of this.sessions.keys())if(key.startsWith(guild+':'))this.sessions.delete(key);}
+}
+export function voiceStatus(state:VoiceStatus){
+ const mic=state.serverMute?'Silenciado pela equipe':state.selfMute?'Silenciado pelo membro':state.selfMute===false&&state.serverMute===false?'Ativo':'Não disponível';
+ const audio=state.serverDeaf?'Áudio desativado pela equipe':state.selfDeaf?'Áudio desativado pelo membro':state.selfDeaf===false&&state.serverDeaf===false?'Ativo':'Não disponível';
+ const camera=state.selfVideo===true?'Ligada':state.selfVideo===false?'Desligada':'Não disponível';
+ const stream=state.streaming===true?'Ao vivo':state.streaming===false?'Sem transmissão':'Não disponível';
+ return '🎤 Microfone: **'+mic+'**\n🎧 Áudio: **'+audio+'**\n📷 Câmera: **'+camera+'**\n📺 Transmissão: **'+stream+'**';
+}
+export function voiceLogView(profile:VoiceProfile,from:string|null,to:string|null,state:VoiceStatus,duration?:number,occupancy?:{members:number;limit:number},time=Date.now()){
+ const move=Boolean(from&&to),entry=Boolean(to&&!from);
+ const title=move?'🔄 Mudança de canal de voz':entry?'🎙️ Entrou na call':'🔇 Saiu da call';
+ const fields=[{name:'Membro',value:(profile.name?'**'+escapeMarkdown(profile.name).replace(/@/g,'@\u200b')+'**\n':'')+user(profile.id)+' · `'+profile.id+'`',inline:false}];
+ if(move){fields.push({name:'Saiu de',value:channel(from),inline:true},{name:'Entrou em',value:channel(to),inline:true});}
+ else fields.push({name:'Canal',value:channel(to??from),inline:false});
+ if(from)fields.push({name:move?'Tempo no canal anterior':'Tempo na call',value:duration===undefined?'Não disponível (entrada não registrada)':logDuration(duration),inline:false});
+ if(to&&occupancy)fields.push({name:'Ocupação',value:occupancy.members+' '+(occupancy.members===1?'pessoa':'pessoas')+(occupancy.limit?' • limite de '+occupancy.limit:''),inline:false});
+ fields.push({name:to?'Status na call':'Status ao sair',value:voiceStatus(state),inline:false});
+ const view=embed(title,'Registro de voz').setColor(move?0x8b5cf6:entry?0x57f287:0xed4245).addFields(fields).setTimestamp(time).setFooter({text:'Nyvox • Voz'});
+ if(profile.avatar)view.setThumbnail(profile.avatar);
+ return view;
+}
 const pending=new Map<string,number>();
 export class StaffLogs{
  store:StaffLogStore;
+ private voiceSessions=new VoiceSessions();
  constructor(store:StaffLogStore){this.store=store;}
- async emit(g:Guild,k:LogType,title:string,fields:ReadonlyArray<{name:string;value:string}>){
+ async emit(g:Guild,k:LogType,title:string,fields:ReadonlyArray<{name:string;value:string}>,view?:ReturnType<typeof logView>){
   const cfg=this.store.get(g.id,k);if(!cfg)return;
   const count=pending.get(g.id)??0;if(count>=20)return;
   pending.set(g.id,count+1);
@@ -79,7 +113,7 @@ export class StaffLogs{
    const c=await g.channels.fetch(cfg.channel,{force:true});
    const current=this.store.get(g.id,k);
    if(!current||current.channel!==cfg.channel||c?.type!==ChannelType.GuildText||!privateDestination(c))return;
-   await c.send({embeds:[logView(title,fields)],allowedMentions:noMentions});
+   await c.send({embeds:[view??logView(title,fields)],allowedMentions:noMentions});
   }catch{console.warn('Nyvox: falha ao publicar registro '+k);}
   finally{const n=(pending.get(g.id)??1)-1;if(n)pending.set(g.id,n);else pending.delete(g.id);}
  }
@@ -90,11 +124,22 @@ export class StaffLogs{
   return this.emit(g,event==='avaliado'?'avaliacao':'registro-de-tickets','🎫 Ticket '+event,fields);
  }
  attach(client:Client){
+  client.on(Events.ShardDisconnect,()=>this.voiceSessions.clear());
+  client.on(Events.GuildDelete,g=>this.voiceSessions.clear(g.id));
   client.on(Events.VoiceStateUpdate,(a,b)=>{
-   if(a.channelId===b.channelId||b.member?.user.bot)return;
-   const from=publicSource(b.guild,a.channelId),to=publicSource(b.guild,b.channelId);
+   if(a.channelId===b.channelId||b.member?.user.bot||a.member?.user.bot)return;
+   if(!this.store.get(b.guild.id,'call')){this.voiceSessions.clear(b.guild.id);return;}
+   // Never expose private channels or their voice status, including moves across the public/private boundary.
+   const from=publicSource(b.guild,a.channelId)?a.channelId:null,to=publicSource(b.guild,b.channelId)?b.channelId:null;
+   const now=Date.now(),duration=this.voiceSessions.transition(b.guild.id,b.id,from,to,now);
    if(!from&&!to)return;
-   void this.emit(b.guild,'call',from&&to?'🔊 Mudança de call':to?'🔊 Entrada em call':'🔇 Saída de call',[{name:'Membro',value:user(b.id)},{name:'Origem pública',value:from?channel(a.channelId):'—'},{name:'Destino público',value:to?channel(b.channelId):'—'}]);
+   const member=b.member??a.member,account=member?.user??client.users.cache.get(b.id);
+   if(account?.bot)return;
+   const profile={id:b.id,name:member?.displayName??account?.username,avatar:member?.displayAvatarURL({size:128})??account?.displayAvatarURL({size:128})};
+   const destination=to?b.channel:null;
+   const occupancy=destination?{members:destination.members.size,limit:destination.userLimit}:undefined;
+   const view=voiceLogView(profile,from,to,to?b:a,duration,occupancy,now);
+   void this.emit(b.guild,'call','Registro de voz',[],view);
   });
   client.on(Events.AutoModerationActionExecution,e=>{
    if(e.channelId&&!publicSource(e.guild,e.channelId))return;
@@ -140,6 +185,7 @@ export class StaffLogs{
     mapped[k]=matches[0].id;
    }
    if(!Object.keys(mapped).length)throw new RuleError('Nenhum canal válido:\n'+issues.join('\n').slice(0,1500)+'\nConfira as permissões do Nyvox e de @everyone.');
+   if(this.store.get(g.id,'call')?.channel!==mapped.call)this.voiceSessions.clear(g.id);
    this.store.configure(g.id,[],mapped);
    return '✅ Logs configurados:\n'+Object.entries(mapped).map(([k,c])=>k+': '+channel(c)).join('\n')+(issues.length?'\nNão vinculados (ausentes, duplicados ou permissões incompatíveis): '+issues.join('\n').slice(0,900):'')+'\nPara punições e auditoria, conceda Ver registro de auditoria ao Nyvox. AutoMod depende das regras nativas do Discord.';
  }
@@ -149,6 +195,7 @@ export class StaffLogs{
    const c=await g.channels.fetch(id,{force:true});
    if(c?.type!==ChannelType.GuildText||c.guild.id!==g.id)throw new RuleError('Escolha um canal de texto deste servidor.');
    const issue=destinationIssue(c);if(issue)throw new RuleError(issue);
+   if(k==='call'&&this.store.get(g.id,k)?.channel!==c.id)this.voiceSessions.clear(g.id);
    this.store.link(g.id,k,c.id);
    return '✅ '+k+': '+channel(c.id);
  }
@@ -162,7 +209,7 @@ export class StaffLogs{
    if(!await removeInvocation(m))throw new RuleError('Conceda Gerenciar mensagens ao Nyvox neste canal.');
    const raw=(match[1]??'status').trim(),g=m.guild;
    if(/^status$/i.test(raw)){await send(this.status(g.id));return true;}
-   if(/^desativar$/i.test(raw)){this.store.disable(g.id);await send('Registros desativados.');return true;}
+   if(/^desativar$/i.test(raw)){this.store.disable(g.id);this.voiceSessions.clear(g.id);await send('Registros desativados.');return true;}
    const link=/^vincular\s+(\S+)\s+(?:<#(\d{17,20})>|(\d{17,20}))$/i.exec(raw);
    if(link){await send(await this.linkGuild(g,link[1],link[2]??link[3]));return true;}
    if(!/^configurar(?:\s+[\s\S]+)?$/i.test(raw))throw new RuleError('Use .logs configurar, .logs vincular tipo #canal, .logs status ou .logs desativar.');
@@ -175,7 +222,7 @@ export class StaffLogs{
   try{
    if(!i.guild||!i.memberPermissions?.has(P.ManageGuild))throw new RuleError('Somente quem pode gerenciar o servidor pode configurar logs.');
    const g=i.guild,sub=i.options.getSubcommand();
-   if(sub==='desativar'){this.store.disable(g.id);await i.reply({content:'Registros desativados.',flags:MessageFlags.Ephemeral});return true;}
+   if(sub==='desativar'){this.store.disable(g.id);this.voiceSessions.clear(g.id);await i.reply({content:'Registros desativados.',flags:MessageFlags.Ephemeral});return true;}
    if(sub==='status'){await i.reply({content:this.status(g.id),flags:MessageFlags.Ephemeral,allowedMentions:noMentions});return true;}
    if(sub!=='configurar'&&sub!=='vincular')throw new RuleError('Comando inválido.');
    await i.deferReply({flags:MessageFlags.Ephemeral});
