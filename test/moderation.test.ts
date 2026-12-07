@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PermissionFlagsBits as P,PermissionsBitField} from 'discord.js';
 import type {GuildMember,Message,Role} from 'discord.js';
-import {ModerationStore,parseModeration,parseMuteDuration,resolveRole,authorizeAction,moderationCommand} from '../src/moderation.ts';
+import {ModerationStore,parseModeration,parseMuteDuration,resolveRole,authorizeAction,moderationCommand,moderationNotice} from '../src/moderation.ts';
 import {StaffLogs,StaffLogStore,resolveLogRoles} from '../src/staff-logs.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 const g='111111111111111111',owner='222222222222222222',actorId='333333333333333333',targetId='444444444444444444',bot='555555555555555555',roleId='666666666666666666',other='777777777777777777';
@@ -47,7 +47,7 @@ test('authorized prefix commands delete before execution, send standalone respon
  const guild={id:g,ownerId:owner,members:{fetch:async({user}:{user:string})=>user===actorId?a:t,fetchMe:async()=>me},roles:{fetch:async()=>new Map([[roleId,role(roleId,'Membro',3)]])}};
  const logger={emit:async(_g:unknown,k:string,title:string)=>{logs.push(k+':'+title);}} as unknown as StaffLogs;
  function msg(content:string,deletable=true){return {content,guild,guildId:g,author:{id:actorId,send:async(x:{content:string})=>{dm.push(x.content);}},deletable,delete:async()=>{events.push('delete');},channel:{isSendable:()=>true,send:async(x:unknown)=>{events.push('send');posts.push(JSON.stringify(x));}}} as unknown as Message<true>;}
- await moderationCommand(msg('.fakeban '+targetId),s,logger);assert.deepEqual(events,['delete','send']);assert(posts[0].includes('Simulação'));assert(logs[0].startsWith('logs:'));
+ await moderationCommand(msg('.fakeban '+targetId),s,logger);assert.deepEqual(events,['delete','send']);assert(posts[0].includes('Simulação'));assert.deepEqual(JSON.parse(posts[0]).allowedMentions,{parse:[],users:[targetId]});assert(!JSON.parse(posts[0]).embeds);assert(logs[0].startsWith('logs:'));
  events.length=0;await moderationCommand(msg('.kick '+targetId+' Spam'),s,logger);assert.deepEqual(events,['delete','kick','send']);assert(logs[1].startsWith('punicoes:'));
  events.length=0;await moderationCommand(msg('.ban '+targetId,false),s,logger);assert.deepEqual(events,['send']);assert(JSON.parse(posts.at(-1)!).content.includes('Gerenciar mensagens'));assert.equal(dm.length,0);
  await moderationCommand(msg('.warn '+targetId+' Flood'),s,logger);assert.equal(s.warnings(g,targetId),1);
@@ -80,4 +80,11 @@ test('mute duration has bounded native timeout units and requires a valid durati
  assert.throws(()=>authorizeAction('mute',member(actorId,10,0n),t,me));
  assert.throws(()=>authorizeAction('mute',a,t,member(bot,20,0n)));
  assert.throws(()=>authorizeAction('mute',a,{...t,moderatable:false} as GuildMember,me));
+});
+
+test('public moderation notices are compact, mention only the target and label simulated bans',()=>{
+ assert.equal(moderationNotice('mute',targetId,'Spam','1d'),'🔇 <@'+targetId+'> foi silenciado por **1d** — **Motivo:** Spam');
+ assert(moderationNotice('ban',targetId,'@everyone').includes('@\u200beveryone'));
+ assert(moderationNotice('fakeban',targetId,'Teste').includes('não foi banido'));
+ assert(moderationNotice('up',targetId,'Atribuição',undefined,roleId).includes('<@&'+roleId+'>'));
 });

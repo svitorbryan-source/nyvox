@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-import {StaffLogStore,LOG_TYPES,logType,logsDefinition,logView,destinationIssue,privateDestination} from '../src/staff-logs.ts';
+import {StaffLogStore,LOG_TYPES,logType,logsDefinition,logView,logColor,logDuration,destinationIssue,privateDestination} from '../src/staff-logs.ts';
 import {PermissionFlagsBits as P,PermissionsBitField,OverwriteType,Collection} from 'discord.js';
 import type {TextChannel} from 'discord.js';
 import {TicketStore} from '../src/ticket-store.ts';
@@ -44,4 +44,14 @@ test('migração remove somente os vínculos antigos de mensagens editadas e exc
   const db=new DatabaseSync(path);db.prepare('INSERT INTO nyvox_staff_logs VALUES (?,?,?,?)').run('g','editado','e','staff');db.prepare('INSERT INTO nyvox_staff_logs VALUES (?,?,?,?)').run('other','deletados','d','staff');db.close();
   const next=new StaffLogStore(path);try{assert.deepEqual(next.list('g').map(x=>x.kind).sort(),['call','punicoes']);assert.equal(next.list('other').length,0);}finally{next.close();}
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('logs use event colors, compact fields and precise durations',()=>{
+ assert.equal(logColor('📋 Canal criado'),0x57f287);
+ assert.equal(logColor('📋 Canal excluído'),0xed4245);
+ assert.equal(logColor('⚖️ Desbanimento'),0x57f287);
+ assert.equal(logColor('🎫 Ticket avaliado'),0xf0b232);
+ assert.equal(logDuration(15000),'15s');assert.equal(logDuration(65000),'1min 5s');
+ const e=logView('📋 Canal criado',[{name:'Responsável',value:'<@123456789012345678>'},{name:'Motivo',value:'Teste'}]).toJSON();
+ assert.equal(e.fields?.[0].inline,true);assert.equal(e.fields?.[1].inline,false);
 });

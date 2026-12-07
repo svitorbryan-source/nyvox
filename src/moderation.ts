@@ -5,7 +5,6 @@ import type {Message,GuildMember,Role} from 'discord.js';
 import {RuleError} from './economy.ts';
 import {ownerFor} from './owners.ts';
 import {removeInvocation} from './command-cleanup.ts';
-import {embed} from './views.ts';
 import type {StaffLogs} from './staff-logs.ts';
 
 export type Action='up'|'ban'|'kick'|'warn'|'fakeban'|'mute'|'unmute';
@@ -65,6 +64,12 @@ export class ModerationStore{
  get(g:string,id:string){return this.db.prepare('SELECT * FROM nyvox_mod_cases WHERE guild=? AND id=?').get(g,id) as Case|undefined;}
  warnings(g:string,u:string){return Number(this.db.prepare("SELECT COUNT(*) AS n FROM nyvox_mod_cases WHERE guild=? AND target=? AND action='warn' AND status='success'").get(g,u)?.n??0);}
 }
+export function moderationNotice(action:Action,id:string,reason:string,duration?:string,roleId?:string){
+ const who='<@'+id+'>';
+ const why=escapeMarkdown(reason).replace(/@/g,'@\u200b');
+ const labels={ban:'🔨 '+who+' foi banido',kick:'🚪 '+who+' foi expulso',warn:'⚠️ '+who+' recebeu uma advertência',mute:'🔇 '+who+' foi silenciado'+(duration?' por **'+duration+'**':''),unmute:'🔊 '+who+' foi dessilenciado',fakeban:'🎭 Simulação: '+who+' não foi banido',up:'⬆️ '+who+' recebeu o cargo <@&'+roleId+'>'};
+ return labels[action]+(action==='up'?'.':' — **Motivo:** '+why);
+}
 const busy=new Set<string>(),noMentions={parse:[] as []};
 export async function moderationCommand(m:Message<true>,store:ModerationStore,logs:StaffLogs){
  if(!/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute)(?:\s|$)/i.test(m.content))return false;
@@ -102,8 +107,7 @@ export async function moderationCommand(m:Message<true>,store:ModerationStore,lo
   if(p.action==='warn')fields.push({name:'Advertências registradas',value:String(store.warnings(m.guildId,target.id))});
   if(p.action==='fakeban')fields.push({name:'Status',value:'Simulação — nenhum banimento aplicado.'});
   await logs.emit(m.guild,p.action==='up'||p.action==='fakeban'?'logs':'punicoes',names[p.action],fields);
-  const e=embed(names[p.action],p.action==='fakeban'?'**Simulação:** <@'+target.id+'> não foi banido.':'Ação concluída com sucesso.').addFields(fields).setTimestamp();
-  await channel.send({embeds:[e],allowedMentions:noMentions}).catch(()=>fail('A ação foi registrada, mas não consegui publicar a confirmação. Caso '+caseId+'.'));
+  await channel.send({content:moderationNotice(p.action,target.id,reason,duration?.label,role?.id),allowedMentions:{parse:[],users:[target.id]}}).catch(()=>fail('A ação foi registrada, mas não consegui publicar a confirmação. Caso '+caseId+'.'));
  }catch(e){await fail(e instanceof RuleError?e.message:'Não foi possível concluir o comando.');}
  finally{if(key)busy.delete(key);}
  return true;
