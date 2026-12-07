@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {RULES,rulesPanel,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,recruitmentSecondModal,HELPER_QUESTIONS,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
+import {MessageFlags,MessageFlagsBitField} from 'discord.js';
+import type {ButtonInteraction} from 'discord.js';
+import {recruitmentInteraction,recruitmentStartId,RULES,rulesPanel,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,recruitmentSecondModal,HELPER_QUESTIONS,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
  const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
@@ -19,7 +21,7 @@ test('vagas usa destino privado configurado e modal sem dados pessoais',()=>{
 test('vagas persistem configuração, fecham formulário e isolam painéis antigos',()=>{
  const d=new RecruitmentStore(':memory:');try{
  d.configure('g','c','m','d');assert(d.requireOpen('g','c','m','d').enabled);d.toggle('g',false);
- assert.throws(()=>d.requireOpen('g','c','m','d'),/fechadas/);assert(JSON.stringify(recruitmentPanel('d',false).components[0].toJSON()).includes('"disabled":true'));
+ assert.throws(()=>d.requireOpen('g','c','m','d'),/fechadas/);assert.deepEqual(recruitmentPanel('d',false).components[0].toJSON(),recruitmentPanel('d',true).components[0].toJSON());
  d.toggle('g',true);assert(d.requireOpen('g','c','m','d').enabled);d.configure('g','c','new','d');assert.throws(()=>d.requireOpen('g','c','m','d'));
  assert(isKnownPrefixCommand('.abrir vagas'));assert(isKnownPrefixCommand('.fechar vagas'));
  }finally{d.close();}
@@ -50,5 +52,24 @@ test('GIF do recrutamento é mantido no banco e no painel aberto ou fechado',()=
  const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64'),d=new RecruitmentStore(':memory:');try{
  d.saveBanner('g',gif);assert.deepEqual(d.banner('g'),gif);assert.equal(d.banner('other'),undefined);
  for(const open of [true,false]){const p=recruitmentPanel('123456789012345678',open,d.banner('g'));assert.equal(p.files[0].attachment.toString('base64'),gif.toString('base64'));assert(JSON.stringify(p.components[0].toJSON()).includes('attachment://recrutamento-vexora.gif'));}
+ }finally{d.close();}
+});
+
+test('painel não mostra status e botão permanece ativo; aviso é privado e abertura é revalidada',async()=>{
+ const d=new RecruitmentStore(':memory:'),g='123456789012345678',c='223456789012345678',m='323456789012345678',dest='423456789012345678',u='523456789012345678',bot='623456789012345678';
+ try{
+  const open=recruitmentPanel(dest,true),closed=recruitmentPanel(dest,false),json=JSON.stringify(open.components);
+  assert.deepEqual(open.components[0].toJSON(),closed.components[0].toJSON());assert(json.includes('Fazer candidatura'));assert(!json.includes('Status:'));assert(!json.includes('Vagas fechadas'));assert(!json.includes('"disabled":true'));
+  d.configure(g,c,m,dest,false);
+  let replies:any[]=[],modals:any[]=[];
+  const mock={customId:'nyvox:recruit:open:'+dest,isButton:()=>true,isModalSubmit:()=>false,guild:{id:g},channelId:c,user:{id:u,bot:false},client:{user:{id:bot}},message:{id:m,author:{id:bot},flags:new MessageFlagsBitField()},deferred:false,replied:false,reply:async(p:unknown)=>{replies.push(p);},showModal:async(p:unknown)=>{modals.push(p);}};
+  assert(await recruitmentInteraction(mock as unknown as ButtonInteraction,()=>false,d));assert.equal(replies[0].flags,MessageFlags.Ephemeral);assert.match(replies[0].content,/fechadas/);assert.equal(modals.length,0);
+  d.toggle(g,true);await recruitmentInteraction(mock as unknown as ButtonInteraction,()=>false,d);assert.equal(replies[1].flags,MessageFlags.Ephemeral);assert.match(replies[1].content,/abertas/);assert.equal(modals.length,0);
+  const id=recruitmentStartId(dest,m,u);assert(id.length<=100);assert(JSON.stringify(replies[1].components).includes(id));
+  const start={...mock,customId:id,message:{id:'private',author:{id:bot},flags:new MessageFlagsBitField(MessageFlags.Ephemeral)}};
+  await recruitmentInteraction({...start,user:{id:'other',bot:false}} as unknown as ButtonInteraction,()=>false,d);assert.equal(modals.length,0);
+  d.toggle(g,false);await recruitmentInteraction(start as unknown as ButtonInteraction,()=>false,d);assert.match(replies.at(-1).content,/fechadas/);assert.equal(modals.length,0);
+  d.toggle(g,true);await recruitmentInteraction(start as unknown as ButtonInteraction,()=>false,d);assert.equal(modals.length,1);assert.equal(modals[0].toJSON().custom_id,'nyvox:recruit:helper1:'+dest+':'+m);
+  d.configure(g,c,'new',dest,true);await recruitmentInteraction(start as unknown as ButtonInteraction,()=>false,d);assert.equal(modals.length,1);
  }finally{d.close();}
 });

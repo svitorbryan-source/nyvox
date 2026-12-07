@@ -85,15 +85,15 @@ export class RecruitmentStore{
  reviewTarget(guild:string,id:string,channel:string,message:string,reviewer:string){const a=this.application(guild,id);if(!a||a.channel!==channel||a.message!==message||a.status!=='pending')throw new RuleError('Candidatura indisponível ou já analisada.');if(a.candidate===reviewer)throw new RuleError('Você não pode analisar sua própria candidatura.');return a;}
  decide(guild:string,id:string,channel:string,message:string,reviewer:string,approved:boolean,reason=''){this.reviewTarget(guild,id,channel,message,reviewer);reason=reason.trim();if(!approved&&(!reason||reason.length>500))throw new RuleError('Informe um motivo de até 500 caracteres.');if(!this.db.prepare("UPDATE nyvox_recruit_apps SET status=?,reviewer=?,reason=? WHERE guild=? AND id=? AND status='pending'").run(approved?'approved':'rejected',reviewer,approved?'':reason,guild,id).changes)throw new RuleError('Candidatura já analisada.');return this.application(guild,id)!;}
 }
-export function recruitmentPanel(destination:string,enabled=true,gif?:Buffer){
+export function recruitmentPanel(destination:string,_enabled=true,gif?:Buffer){
  const c=new ContainerBuilder();
  const files=gif&&isRulesGif(gif)?[{name:'recrutamento-vexora.gif',attachment:gif}]:[];
  if(files.length)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://recrutamento-vexora.gif').setDescription('GIF animado de pássaros em preto e branco')));
- c.addTextDisplayComponents(panelText('# RECRUTAMENTO | VEXORA™\n**Deseja fazer parte da nossa equipe como Helper?**\n\n**Status:** '+(enabled?'🟢 Vagas abertas':'🔴 Vagas fechadas'))).addSeparatorComponents(panelSeparator())
+ c.addTextDisplayComponents(panelText('# RECRUTAMENTO | VEXORA™\n**Deseja fazer parte da nossa equipe como Helper?**')).addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('### Requisitos Básicos:\n• Ter no mínimo 15 anos.\n• Ter maturidade e ser ativo no servidor.\n• Conhecer as regras e ter vontade de aprender.\n• Ter disponibilidade de horário para ajudar a equipe.\n• Não possuir punições graves ativas no servidor.'))
  .addSeparatorComponents(panelSeparator())
- .addTextDisplayComponents(panelText((enabled?'**Clique no botão abaixo para preencher seu formulário!**':'**As candidaturas estão fechadas no momento.**')))
- .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(prefix+'open:'+destination).setLabel(enabled?'Quero me candidatar':'Vagas fechadas').setEmoji('📋').setStyle(ButtonStyle.Primary).setDisabled(!enabled)));
+ .addTextDisplayComponents(panelText('**Clique no botão abaixo para fazer sua candidatura.**'))
+ .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(prefix+'open:'+destination).setLabel('Fazer candidatura').setEmoji('📋').setStyle(ButtonStyle.Primary)));
  return {components:[c],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export const HELPER_QUESTIONS=[
@@ -193,7 +193,7 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
    }
    const posted=await c.send({...recruitmentPanel(dest.id,enabled,gif),nonce:m.id,enforceNonce:true});
    store.configure(m.guildId,c.id,posted.id,dest.id,enabled);if(uploaded)store.saveBanner(m.guildId,uploaded);
-   if(cfg){const previous=await m.guild.channels.fetch(cfg.channel).catch(()=>null);if(previous?.type===ChannelType.GuildText){const old=await previous.messages.fetch(cfg.message).catch(()=>null);if(old?.author.id===me.id)await old.edit({...recruitmentPanel(cfg.destination,false),attachments:[]}).catch(()=>{});}}
+   if(cfg){const previous=await m.guild.channels.fetch(cfg.channel).catch(()=>null);if(previous?.type===ChannelType.GuildText){const old=await previous.messages.fetch(cfg.message).catch(()=>null);if(old?.author.id===me.id)await old.edit({...containerPayload([embed('Recrutamento | Vexora','Este painel foi substituído. Utilize o painel atual de vagas.')]),attachments:[]}).catch(()=>{});}}
   }
   await removeInvocation(m);
  }catch(e){if(m.channel.isSendable())await m.channel.send({content:e instanceof RuleError?e.message:'Não foi possível publicar o painel.',allowedMentions:noMentions}).catch(()=>{});}finally{if(locked)publishing.delete(m.guildId);}
@@ -261,6 +261,7 @@ async function reviewInteraction(i:ButtonInteraction|ModalSubmitInteraction,stor
   await i.editReply({content:(approved?'✅ Candidatura aprovada. Cargo Helper atribuído.':'Candidatura recusada.')+(notified?' Candidato notificado no privado.':' Não foi possível enviar a DM.')+(edited?'':' Não foi possível atualizar o cartão; a decisão foi salva e não pode ser repetida.'),allowedMentions:noMentions});
  }finally{reviewing.delete(key);}
 }
+export function recruitmentStartId(destination:string,panel:string,user:string){return prefix+'start:'+destination+':'+panel+':'+user;}
 export async function recruitmentInteraction(i:ButtonInteraction|ModalSubmitInteraction,blocked:(g:string,c:string)=>boolean,store:RecruitmentStore){
  if(!i.customId.startsWith(prefix))return false;
  try{
@@ -268,11 +269,25 @@ export async function recruitmentInteraction(i:ButtonInteraction|ModalSubmitInte
   if(/^(approve|reject|reason):/.test(i.customId.slice(prefix.length))){await reviewInteraction(i,store,blocked);return true;}
   pruneDrafts();
   const [action,first,panel,...rest]=i.customId.slice(prefix.length).split(':');
+  if(action==='start'){
+   if(!i.isButton()||rest.length!==1||rest[0]!==i.user.id||!snow.test(first)||!snow.test(panel)||i.message.author.id!==i.client.user.id||!i.message.flags.has(MessageFlags.Ephemeral))throw new RuleError('Use sua própria candidatura pelo painel.');
+   store.requireOpen(i.guild.id,i.channelId,panel,first);
+   if(store.pending(i.guild.id,i.user.id))throw new RuleError('Você já tem uma candidatura aguardando análise.');
+   await i.showModal(recruitmentModal(first,panel));return true;
+  }
   if(rest.length)throw new RuleError('Painel inválido.');
-  if(i.isButton()&&action==='open'&&!panel&&snow.test(first)&&i.message.author.id===i.client.user.id){store.requireOpen(i.guild.id,i.channelId,i.message.id,first);await i.showModal(recruitmentModal(first,i.message.id));return true;}
+  if(i.isButton()&&action==='open'&&!panel&&snow.test(first)&&i.message.author.id===i.client.user.id){
+   store.requireOpen(i.guild.id,i.channelId,i.message.id,first);
+   if(store.pending(i.guild.id,i.user.id))throw new RuleError('Você já tem uma candidatura aguardando análise.');
+   await i.reply({content:'🟢 As vagas estão abertas! Clique abaixo para preencher sua candidatura.',flags:MessageFlags.Ephemeral,components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(recruitmentStartId(first,i.message.id,i.user.id)).setLabel('Preencher formulário').setEmoji('📋').setStyle(ButtonStyle.Primary))],allowedMentions:noMentions});return true;
+  }
   if(i.isModalSubmit()&&['submit','helper'].includes(action))throw new RuleError('O formulário foi atualizado. Abra o painel novamente.');
   if(i.isModalSubmit()&&action==='helper1'){
-   if(!snow.test(first)||!snow.test(panel)||!i.isFromMessage()||i.message.id!==panel||i.message.author.id!==i.client.user.id||!JSON.stringify(i.message.components.map(c=>c.toJSON())).includes(prefix+'open:'+first))throw new RuleError('Formulário inválido ou desatualizado.');
+   if(!snow.test(first)||!snow.test(panel)||!i.isFromMessage()||i.message.author.id!==i.client.user.id)throw new RuleError('Formulário inválido ou desatualizado.');
+   const controls=JSON.stringify(i.message.components.map(c=>c.toJSON()));
+   const fromPublic=i.message.id===panel&&controls.includes('"custom_id":"'+prefix+'open:'+first+'"');
+   const fromPrivate=i.message.flags.has(MessageFlags.Ephemeral)&&controls.includes('"custom_id":"'+recruitmentStartId(first,panel,i.user.id)+'"');
+   if(!fromPublic&&!fromPrivate)throw new RuleError('Formulário inválido ou desatualizado.');
    store.requireOpen(i.guild.id,i.channelId,panel,first);
    if(store.pending(i.guild.id,i.user.id))throw new RuleError('Você já tem uma candidatura aguardando análise.');
    const answers=helperAnswers(i,1);
