@@ -6,7 +6,7 @@ import {parsePrefix} from './prefix.ts';
 export function silentCommandOwner(userId:string){return ownerFor(userId)?.name==='Hz';}
 export function isKnownPrefixCommand(content:string){
  if(!content.startsWith('.'))return false;
- if(/^\.\s*(?:say|changeatualizar|microbit|criarservidor|automation|cloud|rich|appbuilder|showcase|sugestoes|eventos|regras|vagas|abrir\s+vagas|fechar\s+vagas|up|ban|kick|warn|fakeban|mute|unmute|logs?)(?:\s|$)/i.test(content)||/^\.(?:parceriabiox|antiscam)(?:\s|$)/i.test(content))return true;
+ if(/^\.\s*(?:say|changeatualizar|microbit|criarservidor|automation|cloud|rich|appbuilder|showcase|sugestoes|eventos|regras|painel\s+vagas|vagas|abrir\s+vagas|fechar\s+vagas|up|ban|kick|warn|fakeban|mute|unmute|logs?)(?:\s|$)/i.test(content)||/^\.(?:parceriabiox|antiscam)(?:\s|$)/i.test(content))return true;
  try{return parsePrefix(content)!==null;}catch{return true;} // recognized command with invalid arguments
 }
 const deleted=new WeakSet<Message>();

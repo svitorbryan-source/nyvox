@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {RULES,rulesPanel,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,reviewButtons,rejectionModal,eligibility} from '../src/server-panels.ts';
+import {RULES,rulesPanel,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
  const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
@@ -33,4 +33,15 @@ test('decisão única, motivo obrigatório, sem autoavaliação e sem acesso a r
  assert.equal(eligibility('SIM'),'Sim');assert.throws(()=>eligibility('Não'));
  assert(JSON.stringify(reviewButtons('a',true).toJSON()).includes('"disabled":true'));assert.equal(rejectionModal('a','staff').toJSON().custom_id,'nyvox:recruit:reason:a:staff');
  }finally{d.close();}
+});
+
+test('painel vagas aceita destino explícito ou salvo e mantém o comando anterior como alias',()=>{
+ const id='123456789012345678';
+ assert.deepEqual(parseServerPanelCommand('.painel vagas'),{command:'painel vagas',args:''});
+ assert.deepEqual(parseServerPanelCommand('.PAINEL  VAGAS <#'+id+'>'),{command:'painel vagas',args:'<#'+id+'>'});
+ assert.deepEqual(parseServerPanelCommand('.vagas'),{command:'painel vagas',args:''});
+ assert.equal(parseServerPanelCommand('.painel outro'),null);
+ assert.equal(recruitmentDestination('',id),id);assert.equal(recruitmentDestination('<#'+id+'>'),id);assert.equal(recruitmentDestination(''),undefined);
+ assert.throws(()=>recruitmentDestination('canal-invalido',id));assert(isKnownPrefixCommand('.painel vagas'));
+ const d=new RecruitmentStore(':memory:');try{d.configure('g','c','m',id);d.toggle('g',false);d.configure('g','c','new',id,false);assert.equal(d.get('g')?.enabled,0);assert.throws(()=>d.requireOpen('g','c','new',id),/fechadas/);}finally{d.close();}
 });
