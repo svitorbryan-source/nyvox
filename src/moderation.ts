@@ -67,7 +67,7 @@ export class ModerationStore{
 export function moderationNotice(action:Action,id:string,reason:string,duration?:string,roleId?:string){
  const who='<@'+id+'>';
  const why=escapeMarkdown(reason).replace(/@/g,'@\u200b');
- const labels={ban:'🔨 '+who+' foi banido',kick:'🚪 '+who+' foi expulso',warn:'⚠️ '+who+' recebeu uma advertência',mute:'🔇 '+who+' foi silenciado'+(duration?' por **'+duration+'**':''),unmute:'🔊 '+who+' foi dessilenciado',fakeban:'🎭 Simulação: '+who+' não foi banido',up:'⬆️ '+who+' recebeu o cargo <@&'+roleId+'>'};
+ const labels={ban:'🔨 '+who+' tomou ban',kick:'🚪 '+who+' tomou kick',warn:'⚠️ '+who+' tomou warn',mute:'🔇 '+who+' tomou mute'+(duration?' por **'+duration+'**':''),unmute:'🔊 '+who+' teve o mute removido',fakeban:'🎭 Simulação: '+who+' não foi banido',up:'⬆️ '+who+' recebeu o cargo <@&'+roleId+'>'};
  return labels[action]+(action==='up'?'.':' — **Motivo:** '+why);
 }
 const busy=new Set<string>(),noMentions={parse:[] as []};
@@ -110,7 +110,7 @@ export async function moderationCommand(m:Message<true>,store:ModerationStore,lo
   const view=logView(names[p.action],fields).setDescription('Registro de moderação').setThumbnail(target.displayAvatarURL({size:128}));
   await logs.emit(m.guild,p.action==='up'||p.action==='fakeban'?'logs':'punicoes',names[p.action],fields,view);
   await channel.send({content:moderationNotice(p.action,target.id,reason,duration?.label,role?.id),allowedMentions:{parse:[],users:[target.id]}}).catch(()=>fail('A ação foi registrada, mas não consegui publicar a confirmação. Caso '+caseId+'.'));
- }catch(e){await fail(e instanceof RuleError?e.message:'Não foi possível concluir o comando.');}
+ }catch(e){await fail(e instanceof RuleError?'⚠️ '+e.message:'❌ Não foi possível concluir o comando.');}
  finally{if(key)busy.delete(key);}
  return true;
 }

@@ -85,8 +85,8 @@ export function recruitmentPanel(destination:string,enabled=true,gif?:Buffer){
  const c=new ContainerBuilder().setAccentColor(enabled?color:0x747f8d);
  const files=gif&&isRulesGif(gif)?[{name:'recrutamento-vexora.gif',attachment:gif}]:[];
  if(files.length)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://recrutamento-vexora.gif').setDescription('GIF animado de pássaros em preto e branco')));
- c.addTextDisplayComponents(panelText('# RECRUTAMENTO | VEXORA™\n**Deseja fazer parte da nossa staff de moderação?**\n\n**Status:** '+(enabled?'🟢 Vagas abertas':'🔴 Vagas fechadas'))).addSeparatorComponents(panelSeparator())
- .addTextDisplayComponents(panelText('### Requisitos Básicos:\n• Ter no mínimo 15 anos.\n• Ter maturidade e ser ativo no servidor.\n• Conhecer profundamente as regras.\n• Ter disponibilidade de horário para ajudar a equipe.\n• Não possuir punições graves ativas no servidor.'))
+ c.addTextDisplayComponents(panelText('# RECRUTAMENTO | VEXORA™\n**Deseja fazer parte da nossa equipe como Helper?**\n\n**Status:** '+(enabled?'🟢 Vagas abertas':'🔴 Vagas fechadas'))).addSeparatorComponents(panelSeparator())
+ .addTextDisplayComponents(panelText('### Requisitos Básicos:\n• Ter no mínimo 15 anos.\n• Ter maturidade e ser ativo no servidor.\n• Conhecer as regras e ter vontade de aprender.\n• Ter disponibilidade de horário para ajudar a equipe.\n• Não possuir punições graves ativas no servidor.'))
  .addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText((enabled?'**Clique no botão abaixo para preencher seu formulário!**':'**As candidaturas estão fechadas no momento.**')+'\n-# Vexora © 2026 - Todos os direitos reservados'))
  .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(prefix+'open:'+destination).setLabel(enabled?'Quero me candidatar':'Vagas fechadas').setEmoji('📋').setStyle(ButtonStyle.Primary).setDisabled(!enabled)));
@@ -94,7 +94,7 @@ export function recruitmentPanel(destination:string,enabled=true,gif?:Buffer){
 }
 export function recruitmentModal(destination:string,panel:string){
  const field=(id:string,label:string,max:number,style=TextInputStyle.Paragraph)=>new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(true).setMinLength(2).setMaxLength(max));
- return new ModalBuilder().setCustomId(prefix+'submit:'+destination+':'+panel).setTitle('Candidatura • Vexora').addComponents(field('idade','Você tem 15 anos ou mais? (Sim/Não)',3,TextInputStyle.Short),field('experiencia','Já foi staff? Em qual cargo?',400),field('situacao','Como lidaria com uma briga no chat?',500),field('motivo','Por que quer fazer parte da equipe?',500),field('disponibilidade','Quais dias e horários pode ajudar?',180));
+ return new ModalBuilder().setCustomId(prefix+'helper:'+destination+':'+panel).setTitle('Candidatura Helper • Vexora').addComponents(field('idade','Você tem 15 anos ou mais? (Sim/Não)',3,TextInputStyle.Short),field('apresentacao','Fale um pouco sobre você.',400),field('ajuda','Como você gosta de ajudar as pessoas?',500),field('motivo','Por que quer ser Helper na Vexora?',500),field('disponibilidade','Quais dias e horários pode ajudar?',180));
 }
 async function destinationFor(g:Guild,id:string,blocked:(g:string,c:string)=>boolean){
  const c=await g.channels.fetch(id,{force:true}).catch(()=>null);
@@ -218,7 +218,8 @@ export async function recruitmentInteraction(i:ButtonInteraction|ModalSubmitInte
   const [action,dest,panel,...rest]=i.customId.slice(prefix.length).split(':');
   if(!snow.test(dest)||rest.length)throw new RuleError('Painel inválido.');
   if(i.isButton()&&action==='open'&&!panel&&i.message.author.id===i.client.user.id){store.requireOpen(i.guild.id,i.channelId!,i.message.id,dest);await i.showModal(recruitmentModal(dest,i.message.id));return true;}
-  if(!i.isModalSubmit()||action!=='submit'||!snow.test(panel)||!i.isFromMessage()||i.message.id!==panel||i.message.author.id!==i.client.user.id||!JSON.stringify(i.message.components.map(c=>c.toJSON())).includes(prefix+'open:'+dest))throw new RuleError('Formulário inválido ou desatualizado.');
+  if(i.isModalSubmit()&&action==='submit')throw new RuleError('O formulário foi atualizado. Abra o painel e preencha novamente.');
+  if(!i.isModalSubmit()||action!=='helper'||!snow.test(panel)||!i.isFromMessage()||i.message.id!==panel||i.message.author.id!==i.client.user.id||!JSON.stringify(i.message.components.map(c=>c.toJSON())).includes(prefix+'open:'+dest))throw new RuleError('Formulário inválido ou desatualizado.');
   store.requireOpen(i.guild.id,i.channelId!,panel,dest);
   if(store.pending(i.guild.id,i.user.id))throw new RuleError('Você já tem uma candidatura aguardando análise.');
   const key=i.guild.id+':'+i.user.id,now=Date.now();
@@ -230,12 +231,12 @@ export async function recruitmentInteraction(i:ButtonInteraction|ModalSubmitInte
    await i.deferReply({flags:MessageFlags.Ephemeral});
    const d=await destinationFor(i.guild,dest,blocked);
    const member=await i.guild.members.fetch({user:i.user.id,force:true});
-   const fields=[{name:'Candidato',value:'<@'+i.user.id+'>'},{name:'ID do Discord',value:i.user.id},{name:'Conta criada em',value:'<t:'+Math.floor(i.user.createdTimestamp/1000)+':D>'},{name:'Entrou no servidor em',value:member.joinedTimestamp?'<t:'+Math.floor(member.joinedTimestamp/1000)+':D>':'Não disponível'},{name:'Tem 15 anos ou mais?',value:eligibility(i.fields.getTextInputValue('idade'))},{name:'Já foi staff? Em qual cargo?',value:clean(i.fields.getTextInputValue('experiencia'),400)},{name:'Como lidaria com uma briga no chat?',value:clean(i.fields.getTextInputValue('situacao'),500)},{name:'Por que quer fazer parte da equipe?',value:clean(i.fields.getTextInputValue('motivo'),500)},{name:'Quais dias e horários pode ajudar?',value:clean(i.fields.getTextInputValue('disponibilidade'),180)}];
+   const fields=[{name:'Candidato',value:'<@'+i.user.id+'>'},{name:'ID do Discord',value:i.user.id},{name:'Conta criada em',value:'<t:'+Math.floor(i.user.createdTimestamp/1000)+':D>'},{name:'Entrou no servidor em',value:member.joinedTimestamp?'<t:'+Math.floor(member.joinedTimestamp/1000)+':D>':'Não disponível'},{name:'Tem 15 anos ou mais?',value:eligibility(i.fields.getTextInputValue('idade'))},{name:'Sobre o candidato',value:clean(i.fields.getTextInputValue('apresentacao'),400)},{name:'Como gosta de ajudar as pessoas',value:clean(i.fields.getTextInputValue('ajuda'),500)},{name:'Por que quer ser Helper na Vexora?',value:clean(i.fields.getTextInputValue('motivo'),500)},{name:'Quais dias e horários pode ajudar?',value:clean(i.fields.getTextInputValue('disponibilidade'),180)}];
    store.requireOpen(i.guild.id,i.channelId!,panel,dest);
-   const posted=await d.send({embeds:[embed('📋 Nova candidatura','🟡 Aguardando análise da equipe.').setColor(color).setThumbnail(member.displayAvatarURL({size:128})).addFields(fields).setTimestamp()],components:[reviewButtons(i.id)],allowedMentions:noMentions,nonce:i.id,enforceNonce:true});
+   const posted=await d.send({embeds:[embed('📋 Nova candidatura • Helper','🟡 Aguardando análise da equipe.').setColor(color).setThumbnail(member.displayAvatarURL({size:128})).addFields(fields).setTimestamp()],components:[reviewButtons(i.id)],allowedMentions:noMentions,nonce:i.id,enforceNonce:true});
    try{store.add(i.id,i.guild.id,d.id,posted.id,i.user.id);}catch(e){await posted.delete().catch(()=>{});throw e;}
    recent.set(key,now+3600000);
-   await i.editReply({content:'💜 Candidatura enviada! Aguarde a análise da equipe.',allowedMentions:noMentions});
+   await i.editReply({content:'💜 Candidatura para Helper enviada! Aguarde a análise da equipe.',allowedMentions:noMentions});
   }finally{active.delete(key);}
  }catch(e){const content=e instanceof RuleError?e.message:'Não foi possível enviar a candidatura. Tente novamente.';if(i.deferred||i.replied)await i.editReply({content,allowedMentions:noMentions}).catch(()=>{});else await i.reply({content,flags:MessageFlags.Ephemeral,allowedMentions:noMentions}).catch(()=>{});}
  return true;

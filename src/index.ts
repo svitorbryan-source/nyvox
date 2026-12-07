@@ -255,6 +255,7 @@ client.on(Events.MessageCreate,async m=>{
   try {
     if(await eventReviewCommand(m,requests,community,db,communityBlocked))return;
     if(await staffLogs.prefix(m))return;
+    if(/^\.\s*ping\s*$/i.test(m.content)){if(m.channel.isSendable()){const start=Date.now();const sent=await m.channel.send({content:'🏓 Calculando latência…',allowedMentions:{parse:[]}});const elapsed=Math.max(0,Date.now()-start),gateway=client.ws.ping;await sent.edit({content:'🏓 **Pong!**\nDiscord: **'+(gateway>=0?Math.round(gateway)+' ms':'Indisponível')+'**\nResposta do bot: **'+elapsed+' ms**',allowedMentions:{parse:[]}}).catch(()=>{});}return;}
     if(await voicePanels.command(m))return;
     if(await extraModeration(m,channelMod,moderation,staffLogs,communityBlocked))return;
     if(await moderationCommand(m,moderation,staffLogs))return;

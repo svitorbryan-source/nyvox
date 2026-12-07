@@ -12,7 +12,7 @@ test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
 test('vagas usa destino privado configurado e modal sem dados pessoais',()=>{
  const id='123456789012345678',panel='223456789012345678';
  const p=recruitmentPanel(id),s=JSON.stringify(p.components[0].toJSON());assert(s.includes('nyvox:recruit:open:'+id));for(const part of ['RECRUTAMENTO | VEXORA™','Ter no mínimo 15 anos','Não possuir punições graves ativas','Requisitos Básicos','Vexora © 2026'])assert(s.includes(part));
- const m=recruitmentModal(id,panel).toJSON();assert.equal(m.custom_id,'nyvox:recruit:submit:'+id+':'+panel);assert.equal(m.components.length,5);assert(JSON.stringify(m).includes('Como lidaria com uma briga no chat?'));assert(!JSON.stringify(m).includes('Scripts'));
+ const m=recruitmentModal(id,panel).toJSON();assert.equal(m.custom_id,'nyvox:recruit:helper:'+id+':'+panel);assert.equal(m.components.length,5);const modal=JSON.stringify(m);for(const question of ['Fale um pouco sobre você.','Como você gosta de ajudar as pessoas?','Por que quer ser Helper na Vexora?','Quais dias e horários pode ajudar?'])assert(modal.includes(question));assert(!modal.includes('briga no chat'));assert(!modal.includes('Já foi staff'));assert(s.includes('Helper'));assert(!JSON.stringify(m).includes('Scripts'));
  assert(isKnownPrefixCommand('.vagas #canal'));
 });
 
