@@ -1,4 +1,5 @@
-import {containerPayload} from './container-view.ts';
+import {ComponentType} from 'discord.js';
+import {containerPayload,embedContainer} from './container-view.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,TextInputBuilder,TextInputStyle,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
 import type {Message,ButtonInteraction,ModalSubmitInteraction,Guild,TextChannel,GuildMember,Role} from 'discord.js';
 import {readFileSync} from 'node:fs';
@@ -246,12 +247,15 @@ async function reviewInteraction(i:ButtonInteraction|ModalSubmitInteraction,stor
   const dest=await destinationFor(i.guild,i.channelId,blocked);
   const member=await i.guild.members.fetch({user:i.user.id,force:true});
   if(!member.permissions.has(P.ManageGuild)||!dest.permissionsFor(member)?.has(P.ViewChannel))throw new RuleError('Sem permissão para analisar esta candidatura.');
-  const original=message.embeds[0];if(!original)throw new RuleError('Registro de candidatura indisponível.');
+  const v2=message.flags.has(MessageFlags.IsComponentsV2),details=message.components[1],original=message.embeds[0];if(v2?details?.type!==ComponentType.Container:!original)throw new RuleError('Registro de candidatura indisponível.');
   const pending=store.reviewTarget(i.guild.id,id,i.channelId,message.id,i.user.id);
   const helper=approved?await grantRecruitmentHelper(i.guild,member,pending.candidate,id):undefined;
   const record=store.decide(i.guild.id,id,i.channelId,message.id,i.user.id,approved,reason);
-  const result=EmbedBuilder.from(original).setColor(approved?0x57f287:0xed4245).setDescription(approved?'✅ Candidatura aprovada.':'❌ Candidatura recusada.').addFields({name:approved?'Aprovado por':'Recusado por',value:'<@'+i.user.id+'>'},...(approved&&helper?[{name:'Cargo atribuído',value:'<@&'+helper.id+'>'}]:[{name:'Motivo da recusa',value:reason}]));
-  const edited=await message.edit({embeds:[result],components:[reviewButtons(id,true)],allowedMentions:noMentions}).then(()=>true).catch(()=>false);
+  const status=embed('📋 Candidatura • Helper',approved?'✅ Candidatura aprovada.':'❌ Candidatura recusada.').addFields({name:approved?'Aprovado por':'Recusado por',value:'<@'+i.user.id+'>'},...(approved&&helper?[{name:'Cargo atribuído',value:'<@&'+helper.id+'>'}]:[{name:'Motivo da recusa',value:reason}]));
+  const result=v2&&details?.type===ComponentType.Container
+   ?{components:[embedContainer(status),details.toJSON(),reviewButtons(id,true)],allowedMentions:noMentions}
+   :{...containerPayload([status,EmbedBuilder.from(original).setTitle('Respostas da candidatura').setDescription('Informações enviadas pelo candidato.')],[reviewButtons(id,true)]),content:null,embeds:[]};
+  const edited=await message.edit(result).then(()=>true).catch(()=>false);
   let notified=false;
   try{const candidate=await i.client.users.fetch(record.candidate);await candidate.send({...containerPayload([embed(approved?'✅ Candidatura aprovada':'❌ Candidatura recusada','Sua candidatura para a equipe Vexora foi '+(approved?'aprovada! Você recebeu o cargo Helper. Bem-vindo à equipe! Aguarde as orientações.':'recusada.\n\n**Motivo:** '+reason)).setColor(approved?0x57f287:0xed4245)]),allowedMentions:noMentions});notified=true;}catch{}
   await i.editReply({content:(approved?'✅ Candidatura aprovada. Cargo Helper atribuído.':'Candidatura recusada.')+(notified?' Candidato notificado no privado.':' Não foi possível enviar a DM.')+(edited?'':' Não foi possível atualizar o cartão; a decisão foi salva e não pode ser repetida.'),allowedMentions:noMentions});
@@ -299,7 +303,7 @@ export async function recruitmentInteraction(i:ButtonInteraction|ModalSubmitInte
    const member=await i.guild.members.fetch({user:i.user.id,force:true});
    const fields=[{name:'Candidato',value:'<@'+i.user.id+'>'},{name:'ID do Discord',value:i.user.id},{name:'Conta criada em',value:'<t:'+Math.floor(i.user.createdTimestamp/1000)+':D>'},{name:'Entrou no servidor em',value:member.joinedTimestamp?'<t:'+Math.floor(member.joinedTimestamp/1000)+':D>':'Não disponível'},...answers];
    store.requireOpen(i.guild.id,i.channelId,d.panel,d.destination);
-   const posted=await dest.send({embeds:[embed('📋 Nova candidatura • Helper','🟡 Aguardando análise da equipe.').setColor(color).setThumbnail(member.displayAvatarURL({size:128})).addFields(fields).setTimestamp()],components:[reviewButtons(i.id)],allowedMentions:noMentions,nonce:i.id,enforceNonce:true});
+   const posted=await dest.send({...containerPayload([embed('📋 Nova candidatura • Helper','🟡 Aguardando análise da equipe.'),embed('Respostas da candidatura','Informações enviadas pelo candidato.').setThumbnail(member.displayAvatarURL({size:128})).addFields(fields)],[reviewButtons(i.id)]),allowedMentions:noMentions,nonce:i.id,enforceNonce:true});
    try{store.add(i.id,i.guild.id,dest.id,posted.id,i.user.id);}catch(e){await posted.delete().catch(()=>{});throw e;}
    recent.set(key,now+3600000);
    await i.editReply({content:'💜 Candidatura para Helper enviada! Aguarde a análise da equipe.',components:[],allowedMentions:noMentions});
