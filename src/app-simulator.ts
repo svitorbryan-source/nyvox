@@ -1,3 +1,4 @@
+import {containerPayload,v2Edit} from './container-view.ts';
 import {randomBytes} from 'node:crypto';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,EmbedBuilder,MessageFlags,ModalBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
 import type {ButtonInteraction,StringSelectMenuInteraction,ModalSubmitInteraction} from 'discord.js';
@@ -70,9 +71,9 @@ export async function simulatorInteraction(i:Interaction,store:AppStore){
    else if(action==='append'&&b.type==='tasks'&&text&&text.length<=100&&v.items.length<12)v.items.push({text,done:false});
    else throw new RuleError('Entrada inválida.');
   }else throw new RuleError('Ação inválida.');
-  s.version++;s.expires=Date.now()+ttl;const payload=simulatorView(s);
-  if(i.isModalSubmit()){if(i.isFromMessage())await i.update(payload);else await i.reply({...payload,flags:MessageFlags.Ephemeral});}
-  else await i.update(payload);
+  s.version++;s.expires=Date.now()+ttl;const raw=simulatorView(s),payload=containerPayload(raw.embeds,raw.components);
+  if(i.isModalSubmit()){if(i.isFromMessage())await i.update(v2Edit(payload));else await i.reply({...payload,flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2});}
+  else await i.update(v2Edit(payload));
  }catch(e){if(!i.replied&&!i.deferred)await i.reply({content:e instanceof RuleError?e.message:'Não foi possível atualizar a prévia.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}).catch(()=>{});}
  return true;
 }

@@ -1,3 +1,4 @@
+import {privateTextPanel,textPanelPayload,v2Edit} from './container-view.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,MessageFlags,ModalBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
 import type {ButtonInteraction,StringSelectMenuInteraction,ModalSubmitInteraction} from 'discord.js';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
@@ -64,8 +65,8 @@ export async function automationInteraction(i:ButtonInteraction|StringSelectMenu
   const [, ,action,actor,kind,...rest]=i.customId.split(':');
   if(rest.length)throw new RuleError('Ação inválida.');
   if(i.isButton()&&!actor&&!kind){
-   if(action==='examples'){await i.reply({content:'## Exemplos\n'+Object.values(AUTOMATION_TYPES).map(t=>'**'+t.label+'** — '+t.example).join('\n'),flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}
-   if(action==='create'||action==='models'){await i.reply({content:action==='models'?'Escolha um modelo para personalizar.':'Selecione o tipo de projeto.',components:[menu(i.user.id,action==='models')],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}
+   if(action==='examples'){await i.reply(privateTextPanel({content:'## Exemplos\n'+Object.values(AUTOMATION_TYPES).map(t=>'**'+t.label+'** — '+t.example).join('\n')}));return true;}
+   if(action==='create'||action==='models'){await i.reply(privateTextPanel({content:action==='models'?'Escolha um modelo para personalizar.':'Selecione o tipo de projeto.',components:[menu(i.user.id,action==='models')]}));return true;}
   }
   if(i.isStringSelectMenu()&&(action==='select'||action==='model')&&actor===i.user.id&&!kind&&i.values.length===1&&kindOf(i.values[0])){
    if(!aiAvailable())throw new RuleError('Geração temporariamente indisponível.');
@@ -77,7 +78,7 @@ export async function automationInteraction(i:ButtonInteraction|StringSelectMenu
    await i.editReply({content:'Gerando seu projeto…',allowedMentions:{parse:[]}});
    const prompt='Crie um projeto inicial funcional e compacto de '+AUTOMATION_TYPES[selected].label+'. '+AUTOMATION_TYPES[selected].stack+' Retorne SOMENTE JSON com title (até 100 caracteres), summary (português, até 200), files (array de objetos path e content, até 12 arquivos de texto). Inclua README.md com instruções de configuração e execução e requisitos; inclua .env.example apenas com placeholders quando necessário. Caminhos relativos ASCII, sem diretórios ocultos, sem arquivos binários. Priorize um MVP pequeno que caiba na resposta, com todos os arquivos necessários. Não gere credenciais reais, malware, phishing, roubo de tokens, invasão, spam, evasão de controles, cheats ou automações que abusem de serviços. Se a solicitação for insegura, retorne files vazio. Não use cercas markdown em arquivos de código. Não execute nada.';
    const p=parseAutomationProject(await projectJSON(i.user.id,prompt,i.fields.getTextInputValue('idea')));
-   await i.editReply(automationResult(p));return true;
+   await i.editReply(v2Edit(textPanelPayload(automationResult(p))));return true;
   }
   throw new RuleError('Ação inválida.');
  }catch(e){

@@ -32,7 +32,7 @@ test('BioX rejeita código expirado e parser inválido',async()=>{
  try{await db.begin(a,'teste',0);await assert.rejects(db.confirm(a,600000));assert.deepEqual(parsePrefix('.vincular teste'),{name:'vincular',bioxUsername:'teste'});assert.deepEqual(parsePrefix('.vincular'),{name:'vincular'});assert.throws(()=>parsePrefix('.vincular https://evil.example'));assert.deepEqual(parsePrefix('.desvincular'),{name:'desvincular'});}finally{db.close();}
 });
 
-import {bioxPanel,bioxAction,bioxModal,bioxCodePayload,bioxCopyCode} from '../src/biox-ui.ts';
+import {bioxPanel,bioxAction,bioxModal,bioxCodePayload,bioxCopyCode,bioxCodeView,bioxMessageCode} from '../src/biox-ui.ts';
 test('painel BioX funciona sem DM e restringe botões a quem iniciou',()=>{
  const panel=bioxPanel(a,'teste');
  const buttons=panel.row.toJSON().components;
@@ -48,4 +48,12 @@ test('painel BioX funciona sem DM e restringe botões a quem iniciou',()=>{
  assert.throws(()=>bioxAction('nyvox:biox:copy:'+a,b));
  assert.equal(bioxCopyCode(payload.embeds[0].toJSON().description),code);
  assert.throws(()=>bioxCopyCode('sem código'));
+});
+
+
+test('código de vinculação pode ser lido de mensagem V2 ou antiga',()=>{
+ const code='NYVOX-'+'a'.repeat(32),p=bioxCodeView('123',{username:'teste',code});
+ assert.equal(bioxMessageCode({embeds:[],components:p.components}),code);
+ assert.equal(bioxMessageCode({embeds:[{description:'Código: '+code}],components:[]}),code);
+ assert.throws(()=>bioxMessageCode({embeds:[],components:[]}));
 });

@@ -46,10 +46,10 @@ test('simulator opens an actual interactive Discord panel, respects member owner
   const updates:any[]=[],replies:any[]=[];
   const mock={guildId:'g',user:{id:'other'},customId:select.custom_id,values:['1'],isButton:()=>false,isStringSelectMenu:()=>true,isModalSubmit:()=>false,reply:async(x:unknown)=>{replies.push(x);},update:async(x:unknown)=>{updates.push(x);}};
   await simulatorInteraction(mock as unknown as import('discord.js').StringSelectMenuInteraction,store);assert.equal(replies.length,1);assert.equal(updates.length,0);
-  mock.user.id='u';await simulatorInteraction(mock as unknown as import('discord.js').StringSelectMenuInteraction,store);assert.equal(updates.length,1);assert(updates[0].embeds[0].toJSON().description.includes('Outros'));
-  const counter=updates[0].components[2].toJSON().components[1];assert.equal(counter.label,'+');
+  mock.user.id='u';await simulatorInteraction(mock as unknown as import('discord.js').StringSelectMenuInteraction,store);assert.equal(updates.length,1);assert(JSON.stringify(updates[0].components).includes('Outros'));
+  const counter=updates[0].components[3].toJSON().components[1];assert.equal(counter.label,'+');
   await simulatorInteraction({...mock,customId:counter.custom_id,isButton:()=>true,isStringSelectMenu:()=>false} as unknown as ButtonInteraction,store);
-  assert(updates[1].embeds[0].toJSON().description.includes('**1**'));
+  assert(JSON.stringify(updates[1].components).includes('**1**'));
   assert.equal(store.get('g','u',d.id)?.revision,1);
  }finally{store.close();}
 });

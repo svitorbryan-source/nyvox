@@ -1,4 +1,4 @@
-import {containerPayload} from './container-view.ts';
+import {containerPayload,v2Edit} from './container-view.ts';
 import { SlashCommandBuilder, escapeMarkdown, MessageFlags, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import type { ChatInputCommandInteraction, User, EmbedBuilder } from 'discord.js';
 import type { BioxLinks } from './biox.ts';
@@ -96,8 +96,8 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
     amount:i.options.getInteger('valor') ?? undefined,
     item:i.options.getString('item') ?? undefined,
     play:i.options.getString('jogada') ?? undefined,
-    reply:async (embed,components=[])=>{const attach=i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false;const legacy=['biox','vincular','desvincular'].includes(i.commandName)||(components.length>0&&!['ajuda','sorteio'].includes(i.commandName));const payload={...(legacy?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[] as []}};if(i.deferred)await i.editReply(payload);else await i.reply(payload);return i.fetchReply();},
-    privateReply:embed=>i.deferred?i.editReply({embeds:[embed],allowedMentions:{parse:[]}}):i.reply({...containerPayload([embed]),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2,allowedMentions:{parse:[]}}),
+    reply:async (embed,components=[])=>{const attach=i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false;const legacy=['encerrar','resortear'].includes(i.commandName);const payload={...(legacy?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[] as []}};if(i.deferred)await i.editReply(legacy?payload:v2Edit(brandedContainerPayload(embed,attach,components)));else await i.reply(payload);return i.fetchReply();},
+    privateReply:embed=>i.deferred?i.editReply(v2Edit(containerPayload([embed]))):i.reply({...containerPayload([embed]),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2,allowedMentions:{parse:[]}}),
     setupNotifications:()=>notificationChannel(i.guild),
     say:async body=>{
       if(!i.channel?.isSendable())throw new RuleError('Não é possível publicar neste canal.');

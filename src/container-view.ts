@@ -1,4 +1,4 @@
-import {ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,SectionBuilder,ThumbnailBuilder,TextDisplayBuilder,MessageFlags,escapeMarkdown} from 'discord.js';
+import {ContainerBuilder,FileBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,SectionBuilder,ThumbnailBuilder,TextDisplayBuilder,MessageFlags,escapeMarkdown} from 'discord.js';
 import type {APIEmbed,EmbedBuilder,MessageCreateOptions} from 'discord.js';
 import {panelSeparator} from './panel-style.ts';
 type Rows=NonNullable<MessageCreateOptions['components']>;
@@ -57,4 +57,33 @@ export function logPresentation(title:string){
  if(/editad|alterad|atualizad|renomead|mudou|movid/.test(normalized))return {title:'📝 '+clean};
  if(/warn|advertencia|silenciad|timeout|automod|bloquead|ocultad/.test(normalized))return {title:'⚠️ '+clean};
  return {title};
+}
+
+type TextPanelInput={content:string;components?:Rows;files?:{name:string;attachment:Buffer}[]};
+export function textPanelPayload(p:TextPanelInput){
+ const c=new ContainerBuilder();
+ for(const part of split(p.content))c.addTextDisplayComponents(text(part));
+ if(!p.content)c.addTextDisplayComponents(text('Informações indisponíveis.'));
+ for(const file of p.files??[])c.addFileComponents(new FileBuilder().setURL('attachment://'+file.name));
+ return {components:[c,...(p.components??[])],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []},...(p.files?{files:p.files}:{})};
+}
+export function privateTextPanel(p:TextPanelInput){
+ return {...textPanelPayload(p),flags:MessageFlags.IsComponentsV2|MessageFlags.Ephemeral};
+}
+/** Explicitly clear legacy message content when converting an existing reply. */
+export function v2Edit<T extends {components:Rows;flags:MessageFlags.IsComponentsV2}>(p:T){
+ return {...p,content:null,embeds:[]};
+}
+export function componentText(components:readonly unknown[]):string{
+ const texts:string[]=[];
+ const visit=(item:unknown,depth:number)=>{
+  if(depth>8||!item||typeof item!=='object')return;
+  const data='toJSON' in item&&typeof item.toJSON==='function'?item.toJSON():item;
+  if(!data||typeof data!=='object')return;
+  const x=data as {type?:number;content?:unknown;components?:unknown[]};
+  if(x.type===10&&typeof x.content==='string')texts.push(x.content);
+  if(Array.isArray(x.components))for(const child of x.components)visit(child,depth+1);
+ };
+ for(const item of components)visit(item,0);
+ return texts.join('\n');
 }

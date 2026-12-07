@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {EmbedBuilder,MessageFlags,ActionRowBuilder,ButtonBuilder,ButtonStyle} from 'discord.js';
-import {containerPayload,embedContainer,logPresentation} from '../src/container-view.ts';
+import {containerPayload,embedContainer,logPresentation,privateTextPanel,componentText,v2Edit} from '../src/container-view.ts';
 import {brandedContainerPayload,embed,giveawayUpdatePayload} from '../src/views.ts';
 test('container neutro mantém texto, campos, anexos, miniaturas e controles',()=>{
  const e=new EmbedBuilder().setColor(0x8b5cf6).setTitle('Título').setDescription('Descrição').addFields({name:'ID',value:'123'},{name:'Motivo',value:'Teste'}).setThumbnail('https://example.com/avatar.png').setImage('attachment://registro.png').setFooter({text:'Nyvox • Logs'}).setTimestamp(1000);
@@ -30,4 +30,11 @@ test('sorteio V2 preserva anexo e controles durante refresh e encerramento',()=>
  }
  const legacy={...message,flags:{has:()=>false},embeds:[]} as unknown as Parameters<typeof giveawayUpdatePayload>[0];
  assert('embeds' in giveawayUpdatePayload(legacy,embed('Sorteio','Antigo'),'123'));
+});
+
+test('painéis privados mantêm controles e arquivos disponíveis no container',()=>{
+ const row=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('x').setLabel('Abrir').setStyle(ButtonStyle.Primary));
+ const p=privateTextPanel({content:'Projeto concluído',components:[row],files:[{name:'app.zip',attachment:Buffer.from('zip')}]});
+ assert.equal(p.flags,MessageFlags.IsComponentsV2|MessageFlags.Ephemeral);assert(!('content' in p));assert(JSON.stringify(p.components).includes('attachment://app.zip'));assert.equal(componentText(p.components),'Projeto concluído');assert(p.files?.[0].attachment.equals(Buffer.from('zip')));
+ const edit=v2Edit(containerPayload([embed('Teste','Texto')]));assert.equal(edit.content,null);assert.deepEqual(edit.embeds,[]);
 });

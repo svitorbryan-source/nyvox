@@ -1,4 +1,4 @@
-import {containerPayload} from './container-view.ts';
+import {containerPayload,v2Edit} from './container-view.ts';
 import { Client, Events, REST, Routes, GatewayIntentBits, Partials, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
 import {TicketStore} from './ticket-store.ts';
 import {ticketInteraction,refreshTicketPanels} from './tickets.ts';
@@ -26,7 +26,7 @@ import {syncGlobalCommands,commandErrorCode} from './command-sync.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
 import { ButtonBuilder,ButtonStyle } from 'discord.js';
 import { BioxLinks } from './biox.ts';
-import { bioxAction,bioxModal,bioxCodePayload,bioxSuccess,bioxCopyCode } from './biox-ui.ts';
+import { bioxAction,bioxModal,bioxCodeView,bioxSuccess,bioxMessageCode } from './biox-ui.ts';
 import { notificationChannel } from './notification-channel.ts';
 import { confirmManagement } from './management.ts';
 import { authorizeGiveaway,authorizePanelPublication } from './owners.ts';
@@ -127,24 +127,24 @@ client.on(Events.InteractionCreate,async i=>{
       if(i.isModalSubmit()&&action!=='modal'||i.isButton()&&action==='modal')throw new RuleError('Ação inválida.');
       if(action==='copy'){
         if(!i.isButton()||i.message.author.id!==client.user?.id||!i.message.flags.has(MessageFlags.Ephemeral))throw new RuleError('Abra seu código privado com .vincular.');
-        const code=biox.copyCode(i.user.id,bioxCopyCode(i.message.embeds[0]?.description??undefined));
+        const code=biox.copyCode(i.user.id,bioxMessageCode(i.message));
         await i.reply({content:code,flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});
         return;
       }
       await i.deferReply({flags:MessageFlags.Ephemeral});
       if(action==='confirm'){
         const p=await biox.confirm(i.user.id);
-        await i.editReply({embeds:[bioxSuccess(p)],components:[],allowedMentions:{parse:[]}});
+        await i.editReply(v2Edit(containerPayload([bioxSuccess(p)])));
       }else{
         const name=i.isModalSubmit()?i.fields.getTextInputValue('username').trim().toLowerCase():username!;
         const p=await biox.begin(i.user.id,name);
-        await i.editReply({...bioxCodePayload(i.user.id,p),allowedMentions:{parse:[]}});
+        await i.editReply(v2Edit(bioxCodeView(i.user.id,p)));
       }
     }catch(e){
       const content=e instanceof RuleError?e.message:'Não foi possível concluir a vinculação. Tente novamente.';
       if(!(e instanceof RuleError))console.error('Falha no painel BioX:',e instanceof Error?e.name:'Erro');
-      if(i.deferred||i.replied)await i.editReply({embeds:[embed('Não foi possível concluir',content)],components:[]}).catch(()=>{});
-      else await i.reply({embeds:[embed('Não foi possível concluir',content)],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}).catch(()=>{});
+      if(i.deferred||i.replied)await i.editReply(v2Edit(containerPayload([embed('Não foi possível concluir',content)]))).catch(()=>{});
+      else await i.reply({...containerPayload([embed('Não foi possível concluir',content)]),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2}).catch(()=>{});
     }
     return;
   }
@@ -313,7 +313,7 @@ client.on(Events.MessageCreate,async m=>{
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
       channelId:m.channelId,winners:parsed.winners,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,guildCount:client.guilds.cache.size,memberCount:m.guild.memberCount,
       minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
-      reply:(embed,components=[])=>commandReply(m,{...(['biox','vincular','desvincular'].includes(parsed.name)||(components.length>0&&!['ajuda','sorteio'].includes(parsed.name))?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[],repliedUser:false}}),
+      reply:(embed,components=[])=>commandReply(m,{...(parsed.name==='encerrar'||parsed.name==='resortear'?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[],repliedUser:false}}),
       privateReply:async embed=>{try{await m.author.send({...containerPayload([embed]),allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber a resposta do Nyvox.');}},
       setupNotifications:()=>notificationChannel(m.guild),
       say:async()=>{throw new RuleError('Use .say diretamente.');},

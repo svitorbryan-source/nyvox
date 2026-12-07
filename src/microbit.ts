@@ -1,3 +1,4 @@
+import {privateTextPanel,textPanelPayload,v2Edit} from './container-view.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,MessageFlags,ModalBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
 import type {ButtonInteraction,ModalSubmitInteraction} from 'discord.js';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
@@ -34,7 +35,7 @@ export async function microbitInteraction(i:ButtonInteraction|ModalSubmitInterac
  if(!i.customId.startsWith('nyvox:microbit:'))return false;
  try{
   if(!i.inGuild())throw new RuleError('Use o painel em um servidor.');
-  if(i.isButton()&&i.customId==='nyvox:microbit:examples'){await i.reply({content:examples,components:[new ActionRowBuilder<ButtonBuilder>().addComponents(link())],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}
+  if(i.isButton()&&i.customId==='nyvox:microbit:examples'){await i.reply(privateTextPanel({content:examples,components:[new ActionRowBuilder<ButtonBuilder>().addComponents(link())]}));return true;}
   if(i.isButton()&&i.customId==='nyvox:microbit:create'){
    if(!aiAvailable())throw new RuleError('Criação de projetos temporariamente indisponível. Os exemplos e o MakeCode continuam disponíveis.');
    const modal=new ModalBuilder().setCustomId('nyvox:microbit:submit:'+i.user.id).setTitle('Criar projeto micro:bit');
@@ -45,7 +46,7 @@ export async function microbitInteraction(i:ButtonInteraction|ModalSubmitInterac
    await i.deferReply({flags:MessageFlags.Ephemeral});
    await i.editReply({content:'Gerando seu projeto…',allowedMentions:{parse:[]}});
    const project=parseMicroProject(await projectJSON(i.user.id,'Você é um tutor de micro:bit. Retorne apenas JSON com title, code, explanation. Use TypeScript/JavaScript do Microsoft MakeCode, APIs padrão micro:bit, sem dependências externas. Explique em português em uma ou duas frases, até 200 caracteres, sem repetir o código ou detalhar cada linha. Prefira código simples e curto, sem omitir partes necessárias. Não gere código perigoso, nem código para acessar contas ou sistemas. Não inclua credenciais ou dados pessoais. Não use markdown em code.',i.fields.getTextInputValue('idea')));
-   await i.editReply(microProjectResult(project));
+   await i.editReply(v2Edit(textPanelPayload(microProjectResult(project))));
    return true;
   }
   throw new RuleError('Ação inválida.');
