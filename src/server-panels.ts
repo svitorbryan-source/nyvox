@@ -1,3 +1,4 @@
+import {containerPayload} from './container-view.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,TextInputBuilder,TextInputStyle,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
 import type {Message,ButtonInteraction,ModalSubmitInteraction,Guild,TextChannel,GuildMember,Role} from 'discord.js';
 import {readFileSync} from 'node:fs';
@@ -45,7 +46,7 @@ export const RULES=[
 const ruleIcons=['💬','🎙️','🛡️','👤','⚖️'] as const;
 export function isRulesGif(data:Buffer){return data.length>=13&&data.length<=maxGif&&['GIF87a','GIF89a'].includes(data.subarray(0,6).toString('ascii'));}
 export function rulesPanel(gif?:Buffer){
- const container=new ContainerBuilder().setAccentColor(color);
+ const container=new ContainerBuilder();
  const files=gif&&isRulesGif(gif)?[{name:'regras-veroxa.gif',attachment:gif}]:[];
  if(files.length)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://regras-veroxa.gif').setDescription('Árvore em preto e branco, GIF animado')));
  container.addTextDisplayComponents(panelText('## 📋・Regras do servidor\n> **Bem-vindo à Vexora!** Para manter nossa comunidade segura, organizada e acolhedora, siga as regras abaixo.')).addSeparatorComponents(panelSeparator());
@@ -84,13 +85,13 @@ export class RecruitmentStore{
  decide(guild:string,id:string,channel:string,message:string,reviewer:string,approved:boolean,reason=''){this.reviewTarget(guild,id,channel,message,reviewer);reason=reason.trim();if(!approved&&(!reason||reason.length>500))throw new RuleError('Informe um motivo de até 500 caracteres.');if(!this.db.prepare("UPDATE nyvox_recruit_apps SET status=?,reviewer=?,reason=? WHERE guild=? AND id=? AND status='pending'").run(approved?'approved':'rejected',reviewer,approved?'':reason,guild,id).changes)throw new RuleError('Candidatura já analisada.');return this.application(guild,id)!;}
 }
 export function recruitmentPanel(destination:string,enabled=true,gif?:Buffer){
- const c=new ContainerBuilder().setAccentColor(enabled?color:0x747f8d);
+ const c=new ContainerBuilder();
  const files=gif&&isRulesGif(gif)?[{name:'recrutamento-vexora.gif',attachment:gif}]:[];
  if(files.length)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://recrutamento-vexora.gif').setDescription('GIF animado de pássaros em preto e branco')));
  c.addTextDisplayComponents(panelText('# RECRUTAMENTO | VEXORA™\n**Deseja fazer parte da nossa equipe como Helper?**\n\n**Status:** '+(enabled?'🟢 Vagas abertas':'🔴 Vagas fechadas'))).addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('### Requisitos Básicos:\n• Ter no mínimo 15 anos.\n• Ter maturidade e ser ativo no servidor.\n• Conhecer as regras e ter vontade de aprender.\n• Ter disponibilidade de horário para ajudar a equipe.\n• Não possuir punições graves ativas no servidor.'))
  .addSeparatorComponents(panelSeparator())
- .addTextDisplayComponents(panelText((enabled?'**Clique no botão abaixo para preencher seu formulário!**':'**As candidaturas estão fechadas no momento.**')+'\n-# Vexora © 2026 - Todos os direitos reservados'))
+ .addTextDisplayComponents(panelText((enabled?'**Clique no botão abaixo para preencher seu formulário!**':'**As candidaturas estão fechadas no momento.**')))
  .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(prefix+'open:'+destination).setLabel(enabled?'Quero me candidatar':'Vagas fechadas').setEmoji('📋').setStyle(ButtonStyle.Primary).setDisabled(!enabled)));
  return {components:[c],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
@@ -252,7 +253,7 @@ async function reviewInteraction(i:ButtonInteraction|ModalSubmitInteraction,stor
   const result=EmbedBuilder.from(original).setColor(approved?0x57f287:0xed4245).setDescription(approved?'✅ Candidatura aprovada.':'❌ Candidatura recusada.').addFields({name:approved?'Aprovado por':'Recusado por',value:'<@'+i.user.id+'>'},...(approved&&helper?[{name:'Cargo atribuído',value:'<@&'+helper.id+'>'}]:[{name:'Motivo da recusa',value:reason}]));
   const edited=await message.edit({embeds:[result],components:[reviewButtons(id,true)],allowedMentions:noMentions}).then(()=>true).catch(()=>false);
   let notified=false;
-  try{const candidate=await i.client.users.fetch(record.candidate);await candidate.send({embeds:[embed(approved?'✅ Candidatura aprovada':'❌ Candidatura recusada','Sua candidatura para a equipe Vexora foi '+(approved?'aprovada! Você recebeu o cargo Helper. Bem-vindo à equipe! Aguarde as orientações.':'recusada.\n\n**Motivo:** '+reason)).setColor(approved?0x57f287:0xed4245)],allowedMentions:noMentions});notified=true;}catch{}
+  try{const candidate=await i.client.users.fetch(record.candidate);await candidate.send({...containerPayload([embed(approved?'✅ Candidatura aprovada':'❌ Candidatura recusada','Sua candidatura para a equipe Vexora foi '+(approved?'aprovada! Você recebeu o cargo Helper. Bem-vindo à equipe! Aguarde as orientações.':'recusada.\n\n**Motivo:** '+reason)).setColor(approved?0x57f287:0xed4245)]),allowedMentions:noMentions});notified=true;}catch{}
   await i.editReply({content:(approved?'✅ Candidatura aprovada. Cargo Helper atribuído.':'Candidatura recusada.')+(notified?' Candidato notificado no privado.':' Não foi possível enviar a DM.')+(edited?'':' Não foi possível atualizar o cartão; a decisão foi salva e não pode ser repetida.'),allowedMentions:noMentions});
  }finally{reviewing.delete(key);}
 }

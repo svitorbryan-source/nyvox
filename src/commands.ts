@@ -1,3 +1,4 @@
+import {containerPayload} from './container-view.ts';
 import { SlashCommandBuilder, escapeMarkdown, MessageFlags, PermissionFlagsBits, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import type { ChatInputCommandInteraction, User, EmbedBuilder } from 'discord.js';
 import type { BioxLinks } from './biox.ts';
@@ -10,7 +11,7 @@ import {v1Definitions,v1Names,runV1} from './v1.ts';
 import { extraDefinitions, extra } from './extra.ts';
 import { PUBLIC_CATEGORIES, helpView } from './help.ts';
 import { TEAM, ownerFor, authorizeNotice, authorizeGiveaway } from './owners.ts';
-import { embed, giveawayButton, giveawayView, brandedPayload } from './views.ts';
+import { embed, giveawayButton, giveawayView, brandedPayload, brandedContainerPayload } from './views.ts';
 import { endTime, TIME_HELP } from './schedule.ts';
 export { embed } from './views.ts';
 import { Giveaways } from './giveaways.ts';
@@ -95,8 +96,8 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
     amount:i.options.getInteger('valor') ?? undefined,
     item:i.options.getString('item') ?? undefined,
     play:i.options.getString('jogada') ?? undefined,
-    reply:async (embed,components=[])=>{const payload={...brandedPayload(embed,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),components,allowedMentions:{parse:[] as []}};if(i.deferred)await i.editReply(payload);else await i.reply(payload);return i.fetchReply();},
-    privateReply:embed=>i.deferred?i.editReply({embeds:[embed],allowedMentions:{parse:[]}}):i.reply({embeds:[embed],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}),
+    reply:async (embed,components=[])=>{const attach=i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false;const legacy=['sorteio','biox','vincular','desvincular'].includes(i.commandName)||(components.length>0&&i.commandName!=='ajuda');const payload={...(legacy?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[] as []}};if(i.deferred)await i.editReply(payload);else await i.reply(payload);return i.fetchReply();},
+    privateReply:embed=>i.deferred?i.editReply({embeds:[embed],allowedMentions:{parse:[]}}):i.reply({...containerPayload([embed]),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2,allowedMentions:{parse:[]}}),
     setupNotifications:()=>notificationChannel(i.guild),
     say:async body=>{
       if(!i.channel?.isSendable())throw new RuleError('Não é possível publicar neste canal.');
@@ -107,7 +108,7 @@ export async function execute(i:ChatInputCommandInteraction, db:Economy, giveawa
     notice:async embed=>{
       if(!i.channel?.isSendable())throw new RuleError('Não é possível publicar neste canal.');
       await i.deferReply({flags:MessageFlags.Ephemeral});
-      await i.channel.send({...brandedPayload(embed,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),allowedMentions:{parse:[]}});
+      await i.channel.send({...brandedContainerPayload(embed,i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false),allowedMentions:{parse:[]}});
       await i.editReply({content:'✅ Recado publicado.'});
     },
   },db,giveaways);

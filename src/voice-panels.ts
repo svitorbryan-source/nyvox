@@ -31,7 +31,7 @@ export class VoicePanelStore{
  remove(g:string,c:string){this.db.prepare('DELETE FROM nyvox_temp_rooms WHERE guild=? AND channel=?').run(g,c);}
 }
 export function rankPanel(rows:{id:string;name:string;avatar:string;ms:number}[],now=Date.now(),art=false,retainedName?:string){
- const c=new ContainerBuilder().setAccentColor(0xc4b5fd);
+ const c=new ContainerBuilder();
  const file=art&&!retainedName?panelArtwork('geral'):undefined,name=retainedName??file?.name;
  if(name)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+name).setDescription('Nyvox')));
 
@@ -44,7 +44,7 @@ export function rankPanel(rows:{id:string;name:string;avatar:string;ms:number}[]
 const controls=[['rename','Renomear sala'],['private','Sala privada'],['public','Sala pública'],['lock','🔒 Bloquear'],['unlock','🔓 Desbloquear'],['kick','Kickar membro'],['transfer','Transferir dono'],['allow','Permitir membro'],['deny','Remover acesso'],['limit','Limite de usuários']] as const;
 export function tempPanel(art=true){
  const {container:c,files}=panelHeader('geral','🔊 Gerenciador de Sala Temporária',undefined,art);
- c.setAccentColor(0xc4b5fd).addTextDisplayComponents(panelText('> Configure sua sala temporária com os controles abaixo.\n> Você precisa ser o dono de uma sala ativa para usar.')).addSeparatorComponents(panelSeparator())
+ c.addTextDisplayComponents(panelText('> Configure sua sala temporária com os controles abaixo.\n> Você precisa ser o dono de uma sala ativa para usar.')).addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('**Controles disponíveis**\n**Renomear** — Altera o nome da sala.\n**Bloquear / Desbloquear** — Controla novas entradas.\n**Sala privada / pública** — Oculta ou exibe a sala.\n**Kickar** — Remove um membro da sala.\n**Transferir dono** — Passa o controle para outro membro.\n**Permitir / Remover acesso** — Gerencia membros autorizados.\n**Limite** — Número máximo de pessoas.\n\n-# As ações são aplicadas apenas à sua sala ativa. Administradores continuam com suas permissões.')).addSeparatorComponents(panelSeparator());
  const button=(id:typeof controls[number][0])=>new ButtonBuilder().setCustomId(prefix+id).setLabel(controls.find(x=>x[0]===id)![1]).setStyle(ButtonStyle.Secondary);
  for(const row of [['rename','private','public'],['lock','unlock'],['kick','transfer','allow'],['deny']] as const)c.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(row.map(button)));

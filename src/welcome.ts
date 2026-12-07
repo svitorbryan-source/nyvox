@@ -1,3 +1,4 @@
+import {containerPayload} from './container-view.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import {ChannelType,EmbedBuilder,Events,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
@@ -40,7 +41,7 @@ export async function welcomeCommand(m:Message<true>,store:WelcomeStore,blocked:
   if(!cfg)throw new RuleError('Use .boasvindas configurar #boas-vindas #rules.');
   if(action==='desativar'&&!args.length){store.toggle(g.id,false);await reply('Boas-vindas desativadas.');return true;}
   if(action==='ativar'&&!args.length){await channels(g,cfg.channel,cfg.rules,blocked);store.toggle(g.id,true);await reply('Boas-vindas ativadas.');return true;}
-  if(action==='teste'&&args.length<=1){const id=args[0]?/^(?:<@!?(\d{17,20})>|(\d{17,20}))$/.exec(args[0]):null;if(args.length&&!id)throw new RuleError('Mencione um membro válido.');const member=await g.members.fetch(id?.[1]??id?.[2]??m.author.id);const dest=await channels(g,cfg.channel,cfg.rules,blocked);await dest.send({embeds:[viewFor(member,cfg.rules)],allowedMentions:noMentions});return true;}
+  if(action==='teste'&&args.length<=1){const id=args[0]?/^(?:<@!?(\d{17,20})>|(\d{17,20}))$/.exec(args[0]):null;if(args.length&&!id)throw new RuleError('Mencione um membro válido.');const member=await g.members.fetch(id?.[1]??id?.[2]??m.author.id);const dest=await channels(g,cfg.channel,cfg.rules,blocked);await dest.send({...containerPayload([viewFor(member,cfg.rules)]),allowedMentions:noMentions});return true;}
   throw new RuleError('Use .boasvindas configurar #canal #rules, ativar, desativar, teste @membro ou status.');
  }catch(e){if(m.channel.isSendable())await m.channel.send({content:e instanceof RuleError?e.message:'Não foi possível configurar as boas-vindas.',allowedMentions:noMentions}).catch(()=>{});}
  return true;
@@ -56,7 +57,7 @@ export function attachWelcome(client:Client,store:WelcomeStore,blocked:(g:string
   if(seen.has(key)||seen.size>=10000)return;seen.set(key,now+600000);
   try{const dest=await channels(m.guild,cfg.channel,cfg.rules,blocked);const current=store.get(m.guild.id);if(!current?.enabled||current.channel!==cfg.channel||current.rules!==cfg.rules)return;
    const nonce=createHash('sha256').update('welcome:'+key).digest('hex').slice(0,24);
-   await dest.send({content:'<@'+m.id+'>',embeds:[viewFor(m,cfg.rules)],allowedMentions:{parse:[],users:[m.id]},nonce,enforceNonce:true});
+   await dest.send({...containerPayload([viewFor(m,cfg.rules)]),allowedMentions:{parse:[],users:[m.id]},nonce,enforceNonce:true});
   }catch{seen.delete(key);console.warn('Nyvox: não foi possível enviar boas-vindas.');}
  });
 }

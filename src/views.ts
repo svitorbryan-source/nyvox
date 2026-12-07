@@ -1,11 +1,12 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
-import {panelArtwork,PANEL_COLOR} from './panel-style.ts';
+import {panelArtwork} from './panel-style.ts';
+import {containerPayload} from './container-view.ts';
+import type {MessageCreateOptions} from 'discord.js';
 import type { Giveaway } from './giveaways.ts';
 type Banner = 'geral'|'recado'|'sorteio';
 const banners = new WeakMap<EmbedBuilder,Banner>();
-const COLOR=PANEL_COLOR;
 export function embed(title:string,description:string,banner?:Banner){
-  const e=new EmbedBuilder().setColor(COLOR).setTitle(title).setDescription(description).setFooter({text:'Nyvox'});
+  const e=new EmbedBuilder().setTitle(title).setDescription(description);
   if(banner)banners.set(e,banner);
   return e;
 }
@@ -15,7 +16,7 @@ export function brandedPayload(e:EmbedBuilder,allowAttachments=true){
   if(kind&&allowAttachments){
     try{
       const file=panelArtwork(kind);
-      if(file)return {embeds:[new EmbedBuilder().setColor(COLOR).setImage('attachment://'+file.name),e],files:[file]};
+      if(file)return {embeds:[new EmbedBuilder().setImage('attachment://'+file.name),e],files:[file]};
     }catch{console.error('Banner indisponível:',kind);}
   }
   return {embeds:[e],files:[]};
@@ -31,4 +32,9 @@ export function giveawayView(row:Giveaway,count?:number,winners:string[]=row.win
   if(row.closed)e.addFields({name:'🏆 Vencedores',value:winners.length?winners.map(x=>'<@'+x+'>').join(', '):'Nenhum participante'});
   else e.addFields({name:'Como participar sem botão',value:'`.participar '+row.id+'`'});
   return e.setFooter({text:'Nyvox • Código: '+row.id});
+}
+
+export function brandedContainerPayload(e:EmbedBuilder,allowAttachments=true,rows:NonNullable<MessageCreateOptions['components']>=[]){
+ const legacy=brandedPayload(e,allowAttachments);
+ return {...containerPayload(legacy.embeds,rows),files:legacy.files};
 }

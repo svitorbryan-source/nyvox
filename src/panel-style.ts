@@ -25,7 +25,7 @@ export function panelArtwork(kind:Artwork){
  return undefined;
 }
 export function panelHeader(kind:Artwork,title:string,thumbnail?:string,allowBanner=true){
- const container=new ContainerBuilder().setAccentColor(PANEL_COLOR);
+ const container=new ContainerBuilder();
  const file=allowBanner?panelArtwork(kind):undefined;
  if(file)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription(title)));
  const heading=new TextDisplayBuilder().setContent('## '+escapeMarkdown(title));

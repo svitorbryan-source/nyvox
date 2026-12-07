@@ -39,7 +39,7 @@ export function communityModal(kind:'showcase'|'sugestoes',actor:string,panel:st
  return modal;
 }
 export function communityPost(p:Post,count:{up:number;down:number;total:number},now=Date.now()){
- const c=new ContainerBuilder().setAccentColor(PANEL_COLOR);
+ const c=new ContainerBuilder();
  const text=escapeMarkdown(p.title),body=escapeMarkdown(p.body);
  const open=p.status==='open'&&(p.kind!=='eventos'||p.expires>now);
  c.addTextDisplayComponents(panelText('-# VEXORA / '+(p.kind==='showcase'?'SHOWCASE':p.kind==='sugestoes'?'SUGESTÕES':'EVENTOS')+'\n## '+text));

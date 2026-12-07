@@ -1,3 +1,4 @@
+import {containerPayload} from './container-view.ts';
 import { Client, Events, REST, Routes, GatewayIntentBits, Partials, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
 import {TicketStore} from './ticket-store.ts';
 import {ticketInteraction,refreshTicketPanels} from './tickets.ts';
@@ -12,7 +13,7 @@ import {VoicePanelStore,VoicePanels} from './voice-panels.ts';
 import {ChannelModStore,extraModeration} from './moderation-extra.ts';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed, definitions } from './commands.ts';
-import { giveawayButton, giveawayView, brandedPayload } from './views.ts';
+import { giveawayButton, giveawayView, brandedPayload, brandedContainerPayload } from './views.ts';
 import { serverInteraction,serverPanelPayload } from './server-tools.ts';
 import {microbitPanel,microbitInteraction} from './microbit.ts';
 import {automationPanel,automationInteraction} from './automation.ts';
@@ -312,14 +313,14 @@ client.on(Events.MessageCreate,async m=>{
       target,amount:parsed.amount,item:parsed.item,play:parsed.play,
       channelId:m.channelId,winners:parsed.winners,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,guildCount:client.guilds.cache.size,memberCount:m.guild.memberCount,
       minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
-      reply:(embed,components=[])=>commandReply(m,{...brandedPayload(embed,attach),components,allowedMentions:{parse:[],repliedUser:false}}),
-      privateReply:async embed=>{try{await m.author.send({embeds:[embed],allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber a resposta do Nyvox.');}},
+      reply:(embed,components=[])=>commandReply(m,{...(['sorteio','biox','vincular','desvincular'].includes(parsed.name)||(components.length>0&&parsed.name!=='ajuda')?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[],repliedUser:false}}),
+      privateReply:async embed=>{try{await m.author.send({...containerPayload([embed]),allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber a resposta do Nyvox.');}},
       setupNotifications:()=>notificationChannel(m.guild),
       say:async()=>{throw new RuleError('Use .say diretamente.');},
       notice:async embed=>{
         if(!m.deletable)throw new RuleError('Para publicar sem mostrar seu comando, conceda ao Nyvox a permissão Gerenciar mensagens neste canal. Você também pode usar /recado.');
         if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
-        await m.channel.send({...brandedPayload(embed,attach),allowedMentions:{parse:[]}});
+        await m.channel.send({...brandedContainerPayload(embed,attach),allowedMentions:{parse:[]}});
         if(!await removeInvocation(m)){
           await commandReply(m,{content:'Recado publicado, mas não consegui apagar seu comando. Apague-o manualmente.',allowedMentions:{parse:[],repliedUser:false}}).catch(()=>{});
         }
@@ -372,7 +373,7 @@ async function checkOffers(){
       const target=await destination(guild,channel);
       const e=embed('🎁 '+offer.provider,escapeMarkdown(offer.title)+'\n\n'+offer.note+'\n\n[Ver oferta oficial]('+offer.url+')');
       if(offer.expires!==undefined)e.addFields({name:'Disponível até',value:'<t:'+Math.floor(offer.expires/1000)+':f> · <t:'+Math.floor(offer.expires/1000)+':R>'});
-      await target.send({embeds:[e],allowedMentions:{parse:[]}});
+      await target.send({...containerPayload([e]),allowedMentions:{parse:[]}});
     });
   }catch{console.error('Consulta de ofertas indisponível.');}
   finally{polling=false;}

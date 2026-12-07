@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {EmbedBuilder,MessageFlags,ActionRowBuilder,ButtonBuilder,ButtonStyle} from 'discord.js';
+import {containerPayload,embedContainer,logPresentation} from '../src/container-view.ts';
+import {brandedContainerPayload,embed} from '../src/views.ts';
+test('container neutro mantém texto, campos, anexos, miniaturas e controles',()=>{
+ const e=new EmbedBuilder().setColor(0x8b5cf6).setTitle('Título').setDescription('Descrição').addFields({name:'ID',value:'123'},{name:'Motivo',value:'Teste'}).setThumbnail('https://example.com/avatar.png').setImage('attachment://registro.png').setFooter({text:'Nyvox • Logs'}).setTimestamp(1000);
+ const row=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Abrir').setCustomId('sample').setStyle(ButtonStyle.Primary));
+ const p=containerPayload([e],[row]);const json=JSON.stringify(p);
+ assert.equal(p.flags,MessageFlags.IsComponentsV2);assert(!('embeds' in p));assert(!('content' in p));
+ for(const v of ['Título','Descrição','ID','123','Motivo','Teste','attachment://registro.png','avatar.png','sample'])assert(json.includes(v));
+ assert(!json.includes('accent_color'));assert(!json.includes('Nyvox • Logs'));assert(!json.includes('1970'));assert.deepEqual(p.allowedMentions.parse,[]);
+});
+test('logs são distintos sem depender de cor e alertas críticos mantêm vermelho',()=>{
+ const create=logPresentation('Canal criado'),del=logPresentation('Canal excluído'),edit=logPresentation('Canal renomeado');
+ assert(create.title.startsWith('🟢'));assert.equal(create.accent,undefined);assert(del.title.startsWith('🔴'));assert.equal(del.accent,0xed4245);assert(edit.title.startsWith('📝'));
+ const c=embedContainer(new EmbedBuilder().setTitle('Canal criado').setDescription('Registro de atividade'),{...create,stripDescription:true}).toJSON();assert(!('accent_color' in c));assert(!JSON.stringify(c).includes('Registro de atividade'));
+});
+test('banners continuam como attachment://; rodapés úteis não são descartados',()=>{
+ const p=brandedContainerPayload(embed('Comunicado','Texto','recado').setFooter({text:'Publicado por Hz'}));
+ assert.equal(p.files.length,1);assert(JSON.stringify(p).includes('attachment://'+p.files[0].name));assert(JSON.stringify(p).includes('Publicado por Hz'));
+ const c=embedContainer(new EmbedBuilder().setDescription('x'.repeat(4096))).toJSON();assert(c.components.length>=2);
+});
