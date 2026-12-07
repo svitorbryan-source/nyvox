@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync} from 'node:fs';
 import {dirname} from 'node:path';
-import {AuditLogEvent,ChannelType,Events,MessageFlags,PermissionFlagsBits as P,SlashCommandBuilder} from 'discord.js';
+import {AuditLogEvent,ChannelType,Events,MessageFlags,PermissionFlagsBits as P,SlashCommandBuilder,escapeMarkdown} from 'discord.js';
 import type {Client,Guild,ChatInputCommandInteraction,TextChannel,Message} from 'discord.js';
 import {embed} from './views.ts';
 import {RuleError} from './economy.ts';
@@ -63,7 +63,7 @@ export function logDuration(ms:number){
  return [h?h+'h':'',m?m+'min':'',s||!h&&!m?s+'s':''].filter(Boolean).join(' ');
 }
 export function logView(title:string,fields:ReadonlyArray<{name:string;value:string}>,time=Date.now()){
- return embed(title,'Registro de atividade').setColor(logColor(title)).addFields(fields.map(f=>({name:f.name,value:f.value.slice(0,1024)||'Não disponível',inline:!['Motivo','Status','Nota','Canal','Alterações'].includes(f.name)&&f.value.length<80}))).setTimestamp(time).setFooter({text:'Nyvox • Logs'});
+ return embed(title,'Registro de atividade').setColor(logColor(title)).addFields(fields.map(f=>({name:f.name,value:f.value.slice(0,1024)||'Não disponível',inline:!['Motivo','Status','Nota','Canal','Alterações','Comentário'].includes(f.name)&&f.value.length<80}))).setTimestamp(time).setFooter({text:'Nyvox • Logs'});
 }
 const user=(id:string|null|undefined)=>id&&/^\d{17,20}$/.test(id)?'<@'+id+'>':'Não identificado';
 const channel=(id:string|null|undefined)=>id?'<#'+id+'>':'Não disponível';
@@ -83,10 +83,10 @@ export class StaffLogs{
   }catch{console.warn('Nyvox: falha ao publicar registro '+k);}
   finally{const n=(pending.get(g.id)??1)-1;if(n)pending.set(g.id,n);else pending.delete(g.id);}
  }
- ticket(g:Guild,t:Ticket,event:'aberto'|'assumido'|'encerrado'|'avaliado',rating?:number){
+ ticket(g:Guild,t:Ticket,event:'aberto'|'assumido'|'encerrado'|'avaliado',rating?:number,comment?:string){
   const fields=[{name:'Ticket',value:'#'+t.id.slice(-6)},{name:'Solicitante',value:user(t.owner)},{name:'Assunto',value:topicFor(t.topic)?.name??'Atendimento'},{name:'Responsável',value:t.claimed?user(t.claimed):'Aguardando equipe'},{name:'ID do ticket',value:t.id}];
   if(event==='encerrado')fields.push({name:'Encerrado por',value:user(t.closed_by)},{name:'Duração',value:logDuration((t.closed??Date.now())-t.created)});
-  if(event==='avaliado')fields.push({name:'Nota',value:'⭐'.repeat(rating??1)+' '+rating+'/5'});
+  if(event==='avaliado'){fields.push({name:'Nota',value:'⭐'.repeat(rating??1)+' '+rating+'/5'});if(comment?.trim())fields.push({name:'Comentário',value:escapeMarkdown(comment).replace(/@/g,'@\u200b')});}
   return this.emit(g,event==='avaliado'?'avaliacao':'registro-de-tickets','🎫 Ticket '+event,fields);
  }
  attach(client:Client){
