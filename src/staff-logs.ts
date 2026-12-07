@@ -50,8 +50,20 @@ function publicSource(g:Guild,id:string|null|undefined){
  return Boolean(c&&[ChannelType.GuildText,ChannelType.GuildAnnouncement,ChannelType.GuildVoice,ChannelType.GuildStageVoice].includes(c.type)&&c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel));
 }
 const noMentions={parse:[] as []};
+export function logColor(title:string){
+ const s=normalize(title);
+ if(/excluido|banimento|banido|expuls|encerrado/.test(s)&&!/desbanimento|simulacao/.test(s))return 0xed4245;
+ if(/criado|aberto|entrada|desbanimento|removido/.test(s))return 0x57f287;
+ if(/warn|advertencia|silenciado|timeout|automod|saidadecall/.test(s))return 0xfee75c;
+ if(/avaliado/.test(s))return 0xf0b232;
+ return 0x8b5cf6;
+}
+export function logDuration(ms:number){
+ const seconds=Math.max(0,Math.floor(ms/1000)),h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;
+ return [h?h+'h':'',m?m+'min':'',s||!h&&!m?s+'s':''].filter(Boolean).join(' ');
+}
 export function logView(title:string,fields:ReadonlyArray<{name:string;value:string}>,time=Date.now()){
- return embed(title,'Registro administrativo • Nyvox').addFields(fields.map(f=>({name:f.name,value:f.value.slice(0,1024)||'Não disponível'}))).setTimestamp(time).setFooter({text:'Nyvox • Logs'});
+ return embed(title,'Registro de atividade').setColor(logColor(title)).addFields(fields.map(f=>({name:f.name,value:f.value.slice(0,1024)||'Não disponível',inline:!['Motivo','Status','Nota','Canal','Alterações'].includes(f.name)&&f.value.length<80}))).setTimestamp(time).setFooter({text:'Nyvox • Logs'});
 }
 const user=(id:string|null|undefined)=>id&&/^\d{17,20}$/.test(id)?'<@'+id+'>':'Não identificado';
 const channel=(id:string|null|undefined)=>id?'<#'+id+'>':'Não disponível';
@@ -72,8 +84,8 @@ export class StaffLogs{
   finally{const n=(pending.get(g.id)??1)-1;if(n)pending.set(g.id,n);else pending.delete(g.id);}
  }
  ticket(g:Guild,t:Ticket,event:'aberto'|'assumido'|'encerrado'|'avaliado',rating?:number){
-  const fields=[{name:'Ticket',value:t.id},{name:'Solicitante',value:user(t.owner)},{name:'Assunto',value:topicFor(t.topic)?.name??'Atendimento'},{name:'Responsável',value:user(t.claimed)}];
-  if(event==='encerrado')fields.push({name:'Encerrado por',value:user(t.closed_by)},{name:'Duração',value:Math.max(0,Math.round(((t.closed??Date.now())-t.created)/60000))+' min'});
+  const fields=[{name:'Ticket',value:'#'+t.id.slice(-6)},{name:'Solicitante',value:user(t.owner)},{name:'Assunto',value:topicFor(t.topic)?.name??'Atendimento'},{name:'Responsável',value:t.claimed?user(t.claimed):'Aguardando equipe'},{name:'ID do ticket',value:t.id}];
+  if(event==='encerrado')fields.push({name:'Encerrado por',value:user(t.closed_by)},{name:'Duração',value:logDuration((t.closed??Date.now())-t.created)});
   if(event==='avaliado')fields.push({name:'Nota',value:'⭐'.repeat(rating??1)+' '+rating+'/5'});
   return this.emit(g,event==='avaliado'?'avaliacao':'registro-de-tickets','🎫 Ticket '+event,fields);
  }
@@ -86,7 +98,7 @@ export class StaffLogs{
   });
   client.on(Events.AutoModerationActionExecution,e=>{
    if(e.channelId&&!publicSource(e.guild,e.channelId))return;
-   void this.emit(e.guild,'auto-mod','🛡️ Ação do AutoMod',[{name:'Membro',value:user(e.userId)},{name:'Canal',value:channel(e.channelId)},{name:'Regra',value:e.ruleId},{name:'Ação do Discord',value:String(e.action.type)}]);
+   void this.emit(e.guild,'auto-mod','🛡️ Ação do AutoMod',[{name:'Membro',value:user(e.userId)},{name:'Canal',value:channel(e.channelId)},{name:'Regra',value:e.ruleId},{name:'Ação do Discord',value:({1:'Mensagem bloqueada',2:'Alerta enviado',3:'Timeout aplicado',4:'Interação bloqueada'} as Record<number,string>)[e.action.type]??'Ação '+e.action.type}]);
   });
   client.on(Events.GuildAuditLogEntryCreate,(e,g)=>{
    const punish=new Map<number,string>([[AuditLogEvent.MemberKick,'Expulsão'],[AuditLogEvent.MemberBanAdd,'Banimento'],[AuditLogEvent.MemberBanRemove,'Desbanimento']]);
@@ -95,7 +107,22 @@ export class StaffLogs{
    const ownCase=e.executorId===client.user?.id&&/^Nyvox mod #[0-9a-f]{16} por \d{17,20}: /.test(e.reason??'');
    if(label){if(!ownCase)void this.emit(g,'punicoes','⚖️ '+label,[{name:'Responsável',value:user(e.executorId)},{name:'Membro',value:user(e.targetId)},{name:'Registro Discord',value:e.id}]);return;}
    const admin=new Map<number,string>([[AuditLogEvent.ChannelCreate,'Canal criado'],[AuditLogEvent.ChannelUpdate,'Canal alterado'],[AuditLogEvent.ChannelDelete,'Canal excluído'],[AuditLogEvent.RoleCreate,'Cargo criado'],[AuditLogEvent.RoleUpdate,'Cargo alterado'],[AuditLogEvent.RoleDelete,'Cargo excluído'],[AuditLogEvent.GuildUpdate,'Servidor alterado'],[AuditLogEvent.MemberRoleUpdate,'Cargos de membro alterados']]);
-   const action=admin.get(e.action);if(action&&!(ownCase&&e.action===AuditLogEvent.MemberRoleUpdate))void this.emit(g,'logs','📋 '+action,[{name:'Responsável',value:user(e.executorId)},{name:'Registro Discord',value:e.id}]);
+   const action=admin.get(e.action);if(action&&!(ownCase&&e.action===AuditLogEvent.MemberRoleUpdate)){
+    const fields=[{name:'Responsável',value:user(e.executorId)}];
+    if(e.targetId){
+     const isChannel=[AuditLogEvent.ChannelCreate,AuditLogEvent.ChannelUpdate,AuditLogEvent.ChannelDelete].includes(e.action);
+     const isRole=[AuditLogEvent.RoleCreate,AuditLogEvent.RoleUpdate,AuditLogEvent.RoleDelete].includes(e.action);
+     const nameChange=e.changes?.find(c=>c.key==='name');
+     const target=e.target;
+     const name=target&&typeof target==='object'&&'name' in target&&typeof target.name==='string'?target.name:typeof nameChange?.new==='string'?nameChange.new:typeof nameChange?.old==='string'?nameChange.old:undefined;
+     if(isChannel)fields.push({name:'Canal',value:e.action===AuditLogEvent.ChannelDelete?(name?'#'+name:'Canal excluído'):channel(e.targetId)+(name?' · '+name:'')});
+     else if(isRole)fields.push({name:'Cargo',value:e.action===AuditLogEvent.RoleDelete?(name??'Cargo excluído'):'<@&'+e.targetId+'>'});
+     else if(e.action===AuditLogEvent.MemberRoleUpdate)fields.push({name:'Membro',value:user(e.targetId)});
+     fields.push({name:'ID do alvo',value:e.targetId});
+    }
+    fields.push({name:'Registro Discord',value:e.id});
+    void this.emit(g,'logs','📋 '+action,fields);
+   }
   });
  }
  async configureGuild(g:Guild){

@@ -3,14 +3,14 @@ export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',im
 // Public release notes only: describe actual user-visible changes, not work performed.
 // Do not list unchanged features, preserved files, GitHub, CI, tests or deployment details.
 // One concise line per change, with matching translations.
-export const RELEASE={version:'2.8.2',pt:[
- "Removidos os registros de mensagens editadas e excluídas.",
- "Erros de moderação são exibidos no canal do comando, sem DM.",
- "Orientação de uso do mute inclui a duração."
+export const RELEASE={version:'2.8.3',pt:[
+ "Punições com respostas curtas e menção ao membro.",
+ "Logs coloridos, identificação dos canais e cargos e duração precisa dos tickets.",
+ "Atendimento com mensagens mais naturais e menção ao solicitante."
 ],en:[
- "Removed edited and deleted message logs.",
- "Moderation errors appear in the original channel, without DMs.",
- "Mute usage instructions include the duration."
+ "Short moderation responses with member mentions.",
+ "Color-coded logs, channel and role identification and accurate ticket durations.",
+ "More natural ticket messages with requester mentions."
 ]} as const;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){
  return notes.pt.length>0&&notes.pt.length<=5&&notes.pt.length===notes.en.length&&[notes.pt,notes.en].every(lines=>new Set(lines).size===lines.length&&lines.every(line=>line===line.trim()&&line.length>0&&line.length<=100&&!/[\r\n\x60]/.test(line)));

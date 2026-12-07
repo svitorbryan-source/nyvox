@@ -38,7 +38,7 @@ export function ticketOverwrites(g:string,bot:string,role:string,owner?:string):
 }
 function ticketView(t:Ticket){
  const topic=topicFor(t.topic);
- return embed('🎫 ┃ Atendimento #'+t.id.slice(-6),'**Assunto:** '+(topic?.name??'Atendimento')+'\n**Solicitante:** '+mention(t.owner)+'\n**Status:** '+(t.status==='closed'?'🔒 Encerrado':t.claimed?'🟣 Em atendimento':'🟢 Aguardando equipe')+'\n**Responsável:** '+(t.claimed?mention(t.claimed):'Ainda não atribuído')+'\n\nEnvie os detalhes neste canal. Não compartilhe credenciais ou informações financeiras sensíveis.').setColor(t.status==='closed'?0x747f8d:color).setFooter({text:'Nyvox • Atendimento privado'});
+ return embed('🎫 ┃ Atendimento #'+t.id.slice(-6),'**Assunto:** '+(topic?.name??'Atendimento')+'\n**Solicitante:** '+mention(t.owner)+'\n**Status:** '+(t.status==='closed'?'🔒 Encerrado':t.claimed?'🟣 Em atendimento':'🟢 Aguardando equipe')+'\n**Responsável:** '+(t.claimed?mention(t.claimed):'Ainda não atribuído')+'\n\nEnvie os detalhes neste canal. Não compartilhe credenciais ou informações financeiras sensíveis.').setColor(t.status==='closed'?0x747f8d:t.claimed?color:0x57f287).setFooter({text:'Nyvox • Atendimento privado'});
 }
 function controls(t:Ticket){
  return new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:ticket:claim:'+t.id).setLabel(t.claimed?'Assumido':'Assumir').setEmoji('🙋').setStyle(ButtonStyle.Primary).setDisabled(Boolean(t.claimed)||t.status!=='open'),new ButtonBuilder().setCustomId('nyvox:ticket:close:'+t.id).setLabel('Encerrar').setEmoji('🔒').setStyle(ButtonStyle.Danger).setDisabled(t.status!=='open'));
@@ -122,7 +122,7 @@ async function openTicket(i:import('discord.js').ModalSubmitInteraction,store:Ti
   const live=store.attach(g.id,t.id,ch.id);
   void logs?.ticket(g,live,'aberto');
   await ch.send({embeds:[ticketView(live),embed('📩 Motivo informado',escapeMarkdown(body)).setColor(color)],components:[controls(live)],allowedMentions:noMentions});
-  await ch.send({content:'Olá! Seu atendimento foi aberto. Nossa equipe responderá assim que possível. Após encerrar, avalie o atendimento com /ticket avaliar.',allowedMentions:noMentions});
+  await ch.send({content:'👋 '+mention(live.owner)+', seu atendimento foi aberto! Nossa equipe já vai te atender. Ao finalizar, avalie com `/ticket avaliar`.',allowedMentions:{parse:[],users:[live.owner]}});
   await i.editReply({content:'✅ Atendimento criado: '+channelMention(ch.id),allowedMentions:noMentions});
  }finally{busy.delete(key);}
 }
@@ -201,7 +201,7 @@ export async function ticketInteraction(i:Interaction,store:TicketStore,logs?:St
     const updated=store.claim(t.guild,t.id,i.user.id);
     void logs?.ticket(ch.guild,updated,'assumido');
     if(i.message.author.id===i.client.user.id)await i.message.edit({embeds:[ticketView(updated),...i.message.embeds.slice(1)],components:[controls(updated)],allowedMentions:noMentions}).catch(()=>{});
-    await ch.send({embeds:[embed('🙋 Atendimento assumido','Responsável: '+mention(i.user.id))],allowedMentions:noMentions}).catch(()=>{});
+    await ch.send({embeds:[embed('🙋 Atendimento assumido',mention(i.user.id)+' está cuidando deste atendimento.').setColor(color)],allowedMentions:noMentions}).catch(()=>{});
     await i.editReply('✅ Você assumiu este atendimento.');
    }else{
     if(!ch.deletable)throw new RuleError('O Nyvox precisa da permissão Gerenciar canais neste ticket.');
