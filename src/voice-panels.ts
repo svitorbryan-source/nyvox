@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
-import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,Events,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,PermissionFlagsBits as P,SectionBuilder,ThumbnailBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
-import type {Client,Guild,GuildMember,Message,VoiceChannel,VoiceState,ButtonInteraction,ModalSubmitInteraction,TextChannel} from 'discord.js';
+import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,Events,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,PermissionFlagsBits as P,SectionBuilder,ThumbnailBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
+import type {Client,Guild,GuildMember,Message,VoiceChannel,VoiceState,ButtonInteraction,ModalSubmitInteraction,StringSelectMenuInteraction,TextChannel} from 'discord.js';
 import {panelHeader,panelText,panelSeparator,panelArtwork} from './panel-style.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import {RuleError} from './economy.ts';
@@ -46,7 +46,9 @@ export function tempPanel(art=true){
  const {container:c,files}=panelHeader('geral','🔊 Gerenciador de Sala Temporária',undefined,art);
  c.setAccentColor(0xc4b5fd).addTextDisplayComponents(panelText('> Configure sua sala temporária com os controles abaixo.\n> Você precisa ser o dono de uma sala ativa para usar.')).addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('**Controles disponíveis**\n**Renomear** — Altera o nome da sala.\n**Bloquear / Desbloquear** — Controla novas entradas.\n**Sala privada / pública** — Oculta ou exibe a sala.\n**Kickar** — Remove um membro da sala.\n**Transferir dono** — Passa o controle para outro membro.\n**Permitir / Remover acesso** — Gerencia membros autorizados.\n**Limite** — Número máximo de pessoas.\n\n-# As ações são aplicadas apenas à sua sala ativa. Administradores continuam com suas permissões.')).addSeparatorComponents(panelSeparator());
- for(let i=0;i<controls.length;i+=3)c.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(controls.slice(i,i+3).map(([id,label])=>new ButtonBuilder().setCustomId(prefix+id).setLabel(label).setStyle(ButtonStyle.Secondary))));
+ const button=(id:typeof controls[number][0])=>new ButtonBuilder().setCustomId(prefix+id).setLabel(controls.find(x=>x[0]===id)![1]).setStyle(ButtonStyle.Secondary);
+ for(const row of [['rename','private','public'],['lock','unlock'],['kick','transfer','allow'],['deny']] as const)c.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(row.map(button)));
+ c.addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(prefix+'limit').setPlaceholder('Limite de usuários na sala...').addOptions([0,2,3,4,5,6,8,10,12,15,20,25,30,40,50,75,99].map(n=>({label:n===0?'Sem limite':n+' usuários',value:String(n)})),{label:'Personalizar (1 a 99)',value:'custom'})));
  return {components:[c],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export function eligibleVoice(v:VoiceState,store:VoicePanelStore){
@@ -122,22 +124,22 @@ export class VoicePanels{
   }catch(e){if(m.channel.isSendable())await m.channel.send({content:e instanceof RuleError?e.message:'Não foi possível configurar o painel.',allowedMentions:noMentions}).catch(()=>{});}
   return true;
  }
- async interaction(i:ButtonInteraction|ModalSubmitInteraction){if(!i.customId.startsWith(prefix))return false;
+ async interaction(i:ButtonInteraction|ModalSubmitInteraction|StringSelectMenuInteraction){if(!i.customId.startsWith(prefix))return false;
   let key:string|undefined;
   try{const g=i.guild,cfg=g&&this.store.config(g.id);if(!g||!cfg||!i.channelId||i.channelId!==cfg.panelChannel)throw new RuleError('Painel indisponível.');
-   const message=i.isButton()?i.message:i.isFromMessage()?i.message:null;if(!message||message.id!==cfg.panelMessage||message.author.id!==i.client.user.id)throw new RuleError('Painel antigo.');
+   const message=i.isModalSubmit()?(i.isFromMessage()?i.message:null):i.message;if(!message||message.id!==cfg.panelMessage||message.author.id!==i.client.user.id)throw new RuleError('Painel antigo.');
    const action=i.customId.slice(prefix.length).split(':')[0],member=await g.members.fetch({user:i.user.id,force:true}),id=member.voice.channelId,r=id&&this.store.room(g.id,id);
    if(!id||!r||r.owner!==i.user.id)throw new RuleError('Você precisa ser o dono de uma sala temporária ativa.');
    const room=await g.channels.fetch(id,{force:true});if(room?.type!==ChannelType.GuildVoice||room.parentId!==cfg.category)throw new RuleError('Sala indisponível.');
-   const needs=['rename','kick','transfer','allow','deny','limit'].includes(action);
-   if(i.isButton()&&needs){await i.showModal(new ModalBuilder().setCustomId(prefix+action+':'+room.id).setTitle(controls.find(x=>x[0]===action)?.[1]??'Configurar sala').addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('value').setLabel(action==='rename'?'Novo nome':action==='limit'?'Limite (0 a 99; 0 = ilimitado)':'ID do membro').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(action==='rename'?95:20))));return true;}
-   if(needs&&(!i.isModalSubmit()||i.customId!==prefix+action+':'+id))throw new RuleError('Formulário inválido.');
+   const needs=['rename','kick','transfer','allow','deny','limit'].includes(action),selected=i.isStringSelectMenu()&&action==='limit'&&i.values.length===1?i.values[0]:undefined;
+   if((i.isButton()&&needs)||selected==='custom'){await i.showModal(new ModalBuilder().setCustomId(prefix+action+':'+room.id).setTitle(controls.find(x=>x[0]===action)?.[1]??'Configurar sala').addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('value').setLabel(action==='rename'?'Novo nome':action==='limit'?'Limite (0 a 99; 0 = ilimitado)':'ID do membro').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(action==='rename'?95:20))));return true;}
+   if(needs&&selected===undefined&&(!i.isModalSubmit()||i.customId!==prefix+action+':'+id))throw new RuleError('Formulário inválido.');
    if(!needs&&!i.isButton())throw new RuleError('Ação inválida.');
    const k=g.id+':room:'+id;if(busy.has(k))throw new RuleError('Aguarde a operação anterior.');busy.add(k);key=k;
    await i.deferReply({flags:MessageFlags.Ephemeral});const {c}=await this.roomCategory(g,cfg);
    if(member.voice.channelId!==id||this.store.room(g.id,id)?.owner!==i.user.id)throw new RuleError('Você não controla mais esta sala.');
    const reason='Nyvox • sala temporária • '+i.user.id;
-   const value=i.isModalSubmit()?i.fields.getTextInputValue('value').trim():'';
+   const value=i.isModalSubmit()?i.fields.getTextInputValue('value').trim():selected??'';
    if(action==='rename'){if(!value||value.length>95||/[\x00-\x1f]/.test(value))throw new RuleError('Nome inválido.');await room.setName(value,reason);}
    else if(action==='limit'){if(!/^\d{1,2}$/.test(value)||Number(value)>99)throw new RuleError('Limite entre 0 e 99.');await room.setUserLimit(Number(value),reason);}
    else if(['private','public','lock','unlock'].includes(action)){

@@ -83,7 +83,7 @@ client.once(Events.ClientReady,async c=>{
 });
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
-  if((i.isButton()||i.isModalSubmit())&&await voicePanels.interaction(i))return;
+  if((i.isButton()||i.isModalSubmit()||i.isStringSelectMenu())&&await voicePanels.interaction(i))return;
   if((i.isButton()||i.isModalSubmit())&&await eventRequestInteraction(i,requests,community,db,communityBlocked))return;
   if((i.isButton()||i.isModalSubmit())&&await communityInteraction(i,community,db,communityBlocked))return;
   if(await helpInteraction(i))return;

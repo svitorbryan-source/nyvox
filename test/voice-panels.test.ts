@@ -10,3 +10,5 @@ test('banner do ranking usa arte do Nyvox e conserva referência nas atualizaç�
  const updated=rankPanel([],2000,false,name);assert.equal(updated.files.length,0);assert(JSON.stringify(updated.components[0].toJSON()).includes('attachment://'+name));
  assert(tempPanel().files.length===1);
 });
+
+test('seletor de limite inclui opção personalizada',()=>{const s=JSON.stringify(tempPanel(false).components[0].toJSON());assert(s.includes('Limite de usuários na sala...'));assert(s.includes('"value":"custom"'));assert(s.includes('Sem limite'));});
