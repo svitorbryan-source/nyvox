@@ -24,7 +24,8 @@ export class ChangelogStore {
  list(){return this.db.prepare('SELECT * FROM nyvox_changelog WHERE enabled=1').all() as Config[];}
  configure(g:string,c:string,role:string|null=null){this.db.prepare('INSERT INTO nyvox_changelog(guild,channel,enabled,role) VALUES (?,?,1,?) ON CONFLICT(guild) DO UPDATE SET channel=excluded.channel,enabled=1,role=excluded.role').run(g,c,role);}
  disable(g:string){this.db.prepare('UPDATE nyvox_changelog SET enabled=0 WHERE guild=?').run(g);}
- sent(g:string,v:string){return Boolean(this.db.prepare('SELECT 1 FROM nyvox_changelog_sent WHERE guild=? AND version=?').get(g,v));}
+ sent(g:string,v:string){return Boolean(this.sentMessage(g,v));}
+ sentMessage(g:string,v:string){return (this.db.prepare('SELECT message FROM nyvox_changelog_sent WHERE guild=? AND version=?').get(g,v) as {message:string}|undefined)?.message;}
  shouldPublish(c:Config,v=VERSION){return c.enabled===1&&!this.sent(c.guild,v)&&(!c.last_version||versionCompare(v,c.last_version)===1);}
  mark(g:string,v:string,m:string){
   this.db.exec('BEGIN IMMEDIATE');
@@ -98,11 +99,34 @@ export async function manualChangelog(g:Guild,store:ChangelogStore){
  if(store.sent(g.id,VERSION))return {status:'already' as const,channel:latest?.channel??cfg.channel};
  throw new RuleError('Não foi possível publicar agora. Confira as permissões do canal ou tente novamente.');
 }
+// A wording-only revision must edit the existing release instead of announcing a fake new version.
+const revised=new Set<string>();
+export async function refreshCurrentChangelog(g:Guild,store:ChangelogStore){
+ const cfg=store.get(g.id),id=store.sentMessage(g.id,VERSION);
+ if(!releaseReady()||!cfg?.enabled||cfg.last_version!==VERSION||!id||busy.has(g.id))return false;
+ const key=g.id+':'+cfg.channel+':'+id;if(revised.has(key))return false;
+ busy.add(g.id);
+ try{
+  const ch=await g.channels.fetch(cfg.channel,{force:true});
+  if(!eligible(ch)||!await canPublish(g,ch))return false;
+  const msg=await ch.messages.fetch(id).catch(()=>null);
+  if(!msg||msg.author.id!==g.client.user.id)return false;
+  const marker='Nyvox • Release '+VERSION+' •',body=JSON.stringify(msg.components.map(c=>c.toJSON()));
+  if(!body.includes(marker))return false;
+  const pt=RELEASE.pt.map(x=>'+ '+x).join('\n'),en=RELEASE.en.map(x=>'+ '+x).join('\n');
+  if(body.includes(JSON.stringify('\x60\x60\x60diff\n'+pt+'\n\x60\x60\x60').slice(1,-1))&&body.includes(JSON.stringify('\x60\x60\x60diff\n'+en+'\n\x60\x60\x60').slice(1,-1))){revised.add(key);return false;}
+  const latest=store.get(g.id);if(!latest?.enabled||latest.channel!==ch.id||latest.last_version!==VERSION||store.sentMessage(g.id,VERSION)!==id)return false;
+  const me=g.members.me??await g.members.fetchMe();
+  const payload=changelogPayload(ch.permissionsFor(me)?.has(P.AttachFiles)??false,msg.createdTimestamp,undefined,{id:g.client.user.id,avatar:g.client.user.displayAvatarURL({size:128})});
+  await msg.edit({...payload,attachments:[],allowedMentions:{parse:[]}});
+  revised.add(key);return true;
+ }finally{busy.delete(g.id);}
+}
 export async function autoChangelogs(client:Client,store:ChangelogStore){
  for(const g of client.guilds.cache.values()){
   try{
    await discoverChangelog(g,store);
-   await publishChangelog(g,store);
+   if(!await publishChangelog(g,store))await refreshCurrentChangelog(g,store);
   }catch{console.warn('Nyvox: publicação de changelog indisponível; será tentada novamente.');}
  }
 }
