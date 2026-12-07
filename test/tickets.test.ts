@@ -23,7 +23,7 @@ test('avaliação vinculada ao ticket correto, apenas solicitante, uma vez e at�
 test('convite privado e modal têm identificação do ticket e comentário opcional',async()=>{
  const d=new TicketStore(':memory:');try{
  d.reserve(cfg,'u','suporte','1',1000);d.attach('g','1','chan');const t=d.finish('g','1','staff',2000);
- const payload=ticketRatingPrompt(t,'Vexora');assert(JSON.stringify(payload.components[0].toJSON()).includes('nyvox:ticket:rate:g:1'));assert.deepEqual(payload.allowedMentions.parse,[]);
+ const payload=ticketRatingPrompt(t,'Vexora');assert(JSON.stringify(payload.components).includes('nyvox:ticket:rate:g:1'));assert.deepEqual(payload.allowedMentions.parse,[]);
  const modal=ticketRatingModal('g','1').toJSON();assert.equal(modal.custom_id,'nyvox:ticket:rating:g:1');assert.equal(modal.components.length,2);assert(JSON.stringify(modal).includes('"required":false'));
  let sent=0;const guild={id:'g',name:'Vexora',client:{users:{fetch:async(id:string)=>{assert.equal(id,'u');return {bot:false,send:async()=>{sent++;}};}}}} as unknown as import('discord.js').Guild;
  assert(await sendTicketRating(guild,t));assert.equal(sent,1);

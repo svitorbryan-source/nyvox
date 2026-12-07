@@ -1,3 +1,4 @@
+import {privateTextPanel} from './container-view.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,MessageFlags,ModalBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
 import type {ButtonInteraction,ModalSubmitInteraction} from 'discord.js';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
@@ -53,7 +54,7 @@ function modal(actor:string,appId:string){
 }
 export async function richInteraction(i:ButtonInteraction|ModalSubmitInteraction){
  if(!i.customId.startsWith('nyvox:rich:'))return false;
- const reply=async(content:string)=>{await i.reply({content,flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});};
+ const reply=async(content:string)=>{await i.reply(privateTextPanel({content}));};
  try{
   if(!i.inGuild())throw new RuleError('Use o painel em um servidor.');
   const [,,action,actor,...rest]=i.customId.split(':');
@@ -67,7 +68,7 @@ export async function richInteraction(i:ButtonInteraction|ModalSubmitInteraction
    const get=(key:string)=>i.fields.getTextInputValue(key);
    const c=richConfig(get('app')||i.applicationId,get('details'),get('state'),get('images'),get('links'));
    const a=c.activity;
-   await i.reply({content:'## Sua configuração Rich\n**Descrição:** '+escapeMarkdown(a.details||'—')+'\n**Status:** '+escapeMarkdown(a.state||'—')+'\n**Botões:** '+a.buttons.length+' • Cronômetro ligado\n\nBaixe o ZIP e siga o README.md no computador. Esta é uma prévia; a atividade só será enviada ao abrir o cliente local.',files:[{name:'nyvox-rich.zip',attachment:richArchive(c)}],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;
+   await i.reply(privateTextPanel({content:'## Sua configuração Rich\n**Descrição:** '+escapeMarkdown(a.details||'—')+'\n**Status:** '+escapeMarkdown(a.state||'—')+'\n**Botões:** '+a.buttons.length+' • Cronômetro ligado\n\nBaixe o ZIP e siga o README.md no computador. Esta é uma prévia; a atividade só será enviada ao abrir o cliente local.',files:[{name:'nyvox-rich.zip',attachment:richArchive(c)}]}));return true;
   }
   throw new RuleError('Ação inválida.');
  }catch(e){if(!i.replied&&!i.deferred)await reply(e instanceof RuleError?e.message:'Não foi possível configurar a atividade.').catch(()=>{});}

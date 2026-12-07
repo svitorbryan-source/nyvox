@@ -119,20 +119,20 @@ test('ban requires actor confirmation, cancel/replay are safe, and quick punishm
   return result as unknown as ButtonInteraction;
  }
  await moderationCommand(msg('.ban '+targetId+' Spam'),s,logger);assert.equal(bans,0);
- let row=prompt().components[0].components;const confirm=row[0].custom_id,cancel=row[1].custom_id;
+ let row=prompt().components[1].components;const confirm=row[0].custom_id,cancel=row[1].custom_id;
  await banInteraction(click(confirm,other),s,logger);assert.equal(bans,0);
  await banInteraction(click(confirm,actorId,'wrong'),s,logger);assert.equal(bans,0);
  await banInteraction(click(cancel),s,logger);assert.equal(bans,0);
  await banInteraction(click(confirm),s,logger);assert.equal(bans,0);
- await moderationCommand(msg('.ban '+targetId),s,logger);row=prompt().components[0].components;
+ await moderationCommand(msg('.ban '+targetId),s,logger);row=prompt().components[1].components;
  actor=member(actorId,10,0n);await banInteraction(click(row[0].custom_id),s,logger);assert.equal(bans,0);
- actor=member(actorId,10,all);await moderationCommand(msg('.ban '+targetId),s,logger);row=prompt().components[0].components;
+ actor=member(actorId,10,all);await moderationCommand(msg('.ban '+targetId),s,logger);row=prompt().components[1].components;
  await banInteraction(click(row[0].custom_id),s,logger);assert.equal(bans,1);
  await banInteraction(click(row[0].custom_id),s,logger);assert.equal(bans,1);
  await quickPunishmentCommand(msg('.punicaorapida'),s);assert(s.quick(g,actorId));
  await moderationCommand(msg('.ban '+targetId),s,logger);assert.equal(bans,2);
  await quickPunishmentCommand(msg('.punicaorapida'),s);assert(!s.quick(g,actorId));
- await moderationCommand(msg('.ban '+targetId),s,logger);assert.equal(bans,2);await banInteraction(click(prompt().components[0].components[1].custom_id),s,logger);
+ await moderationCommand(msg('.ban '+targetId),s,logger);assert.equal(bans,2);await banInteraction(click(prompt().components[1].components[1].custom_id),s,logger);
  assert(answers.length>0);
  }finally{s.close();}
 });

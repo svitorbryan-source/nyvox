@@ -1,3 +1,4 @@
+import {privateTextPanel,textPanelPayload,v2Edit} from './container-view.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,MessageFlags,ModalBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
 import type {ButtonInteraction,StringSelectMenuInteraction,ModalSubmitInteraction} from 'discord.js';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
@@ -48,9 +49,9 @@ export async function appBuilderInteraction(i:ButtonInteraction|StringSelectMenu
   if(i.isButton()&&!actor){
    if(action==='create'){if(!aiAvailable())throw new RuleError('Geração temporariamente indisponível.');store.capacity(g,u);await i.showModal(form(u));return true;}
    if(action==='list'){const drafts=store.list(g,u);if(!drafts.length){await reply('Você ainda não tem projetos. Use Novo projeto.');return true;}
-    await i.reply({content:'**Meus projetos**\nSelecione um rascunho para continuar.',components:[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(prefix+'open:'+u).setPlaceholder('Escolha um projeto').addOptions(drafts.map(d=>({label:d.name,value:d.id,description:'Revisão '+d.revision}))))],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}
+    await i.reply(privateTextPanel({content:'**Meus projetos**\nSelecione um rascunho para continuar.',components:[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(prefix+'open:'+u).setPlaceholder('Escolha um projeto').addOptions(drafts.map(d=>({label:d.name,value:d.id,description:'Revisão '+d.revision}))))]}));return true;}
   }
-  if(i.isStringSelectMenu()&&action==='open'&&actor===u&&!id&&!version&&i.values.length===1){const d=store.get(g,u,i.values[0]);if(!d)throw new RuleError('Projeto não encontrado ou expirado.');await i.reply({...result(u,d),flags:MessageFlags.Ephemeral});return true;}
+  if(i.isStringSelectMenu()&&action==='open'&&actor===u&&!id&&!version&&i.values.length===1){const d=store.get(g,u,i.values[0]);if(!d)throw new RuleError('Projeto não encontrado ou expirado.');await i.reply(privateTextPanel(result(u,d)));return true;}
   const d=id?store.get(g,u,id):undefined;
   if(id&&(!d||String(d.revision)!==version))throw new RuleError('Este rascunho mudou ou expirou. Abra Meus projetos.');
   if(i.isButton()&&actor===u&&d){
@@ -68,10 +69,10 @@ export async function appBuilderInteraction(i:ButtonInteraction|StringSelectMenu
      return true;
     }
    }
-   if(action==='previewweb'){await i.reply({...phonePreview(d),flags:MessageFlags.Ephemeral});return true;}
-   if(action==='export'){await i.reply({content:'**Projeto finalizado — '+escapeMarkdown(d.name)+'**\nExtraia o ZIP, abra www/index.html e consulte README.md para Android. O rascunho continua disponível para alterações.',files:[{name:'nyvox-app.zip',attachment:appArchive(d)}],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}
-   if(action==='remove'){await i.reply({content:'Excluir este rascunho permanentemente?',components:[new ActionRowBuilder<ButtonBuilder>().addComponents(button('confirm:'+u+':'+d.id+':'+d.revision,'Confirmar exclusão',ButtonStyle.Danger))],flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});return true;}
-   if(action==='confirm'){if(!store.remove(g,u,d.id,d.revision))throw new RuleError('Projeto já alterado.');await i.update({content:'Projeto excluído.',components:[],allowedMentions:{parse:[]}});return true;}
+   if(action==='previewweb'){await i.reply(privateTextPanel(phonePreview(d)));return true;}
+   if(action==='export'){await i.reply(privateTextPanel({content:'**Projeto finalizado — '+escapeMarkdown(d.name)+'**\nExtraia o ZIP, abra www/index.html e consulte README.md para Android. O rascunho continua disponível para alterações.',files:[{name:'nyvox-app.zip',attachment:appArchive(d)}]}));return true;}
+   if(action==='remove'){await i.reply(privateTextPanel({content:'Excluir este rascunho permanentemente?',components:[new ActionRowBuilder<ButtonBuilder>().addComponents(button('confirm:'+u+':'+d.id+':'+d.revision,'Confirmar exclusão',ButtonStyle.Danger))]}));return true;}
+   if(action==='confirm'){if(!store.remove(g,u,d.id,d.revision))throw new RuleError('Projeto já alterado.');await i.update(v2Edit(textPanelPayload({content:'Projeto excluído.'})));return true;}
   }
   if(i.isModalSubmit()&&actor===u&&((action==='submit'&&!id&&!version)||(action==='revise'&&d))){
    if(active.has(u))throw new RuleError('Você já está gerando um projeto.');
@@ -83,7 +84,7 @@ export async function appBuilderInteraction(i:ButtonInteraction|StringSelectMenu
     await i.editReply({content:d?'Aplicando alterações…':'Criando seu aplicativo…'});
     const spec=parseAppSpec(await projectJSON(u,prompt+'\nNome do app (dado): '+JSON.stringify(name)+(d?'\nProjeto anterior (dados): '+JSON.stringify(d.spec):''),idea));
     const next=d?store.revise(g,u,d.id,d.revision,name,icon,spec):store.create(g,u,name,icon,spec);
-    await i.editReply(result(u,next));
+    await i.editReply(v2Edit(textPanelPayload(result(u,next))));
    }finally{active.delete(u);}
    return true;
   }

@@ -1,3 +1,5 @@
+import {containerPayload} from './container-view.ts';
+import {TextDisplayBuilder} from 'discord.js';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
 import {PermissionFlagsBits as P,escapeMarkdown,ActionRowBuilder,ButtonBuilder,ButtonStyle,EmbedBuilder,MessageFlags} from 'discord.js';
@@ -77,15 +79,16 @@ const banPrefix='nyvox:ban:';
 type PendingBan={guild:string;channel:string;message:string;actor:string;target:string;reason:string;expires:number;timer:ReturnType<typeof setTimeout>};
 const pendingBans=new Map<string,PendingBan>();
 export function banConfirmation(id:string,actor:string,target:string,reason:string){
- return {embeds:[new EmbedBuilder().setColor(0xed4245).setTitle('⚠️ Confirmação de banimento').setDescription('Tem certeza que deseja banir essa pessoa?').addFields({name:'Membro',value:'<@'+target+'>'},{name:'Motivo',value:escapeMarkdown(reason).replace(/@/g,'@\u200b')},{name:'Solicitado por',value:'<@'+actor+'>'}).setFooter({text:'Você tem 60 segundos para confirmar.'})],components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(banPrefix+'confirm:'+id).setLabel('Confirmar').setEmoji('✔️').setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId(banPrefix+'cancel:'+id).setLabel('Cancelar').setEmoji('✖️').setStyle(ButtonStyle.Secondary))],allowedMentions:noMentions};
+ return {...containerPayload([new EmbedBuilder().setTitle('⚠️ Confirmação de banimento').setDescription('Tem certeza que deseja banir essa pessoa?').addFields({name:'Membro',value:'<@'+target+'>'},{name:'Motivo',value:escapeMarkdown(reason).replace(/@/g,'@\u200b')},{name:'Solicitado por',value:'<@'+actor+'>'}).setFooter({text:'Você tem 60 segundos para confirmar.'})],[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(banPrefix+'confirm:'+id).setLabel('Confirmar').setEmoji('✔️').setStyle(ButtonStyle.Danger),new ButtonBuilder().setCustomId(banPrefix+'cancel:'+id).setLabel('Cancelar').setEmoji('✖️').setStyle(ButtonStyle.Secondary))],{accent:0xed4245}),allowedMentions:noMentions};
 }
+function banResult(content:string){return {components:[new TextDisplayBuilder().setContent(content)],allowedMentions:noMentions};}
 async function requestBan(m:Message<true>,actor:GuildMember,target:GuildMember,reason:string){
  if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
  if(pendingBans.size>=200||[...pendingBans.values()].some(p=>p.guild===m.guildId&&(p.target===target.id||p.actor===actor.id)))throw new RuleError('Já existe um banimento aguardando confirmação. Confirme ou cancele primeiro.');
  const id=randomBytes(16).toString('hex');
  const sent=await m.channel.send(banConfirmation(id,actor.id,target.id,reason));
  const expires=Date.now()+60000;
- const timer=setTimeout(()=>{if(!pendingBans.delete(id))return;void sent.edit({content:'⌛ Confirmação expirada. Nenhum banimento aplicado.',embeds:[],components:[],allowedMentions:noMentions}).catch(()=>{});},60000);timer.unref();
+ const timer=setTimeout(()=>{if(!pendingBans.delete(id))return;void sent.edit(banResult('⌛ Confirmação expirada. Nenhum banimento aplicado.')).catch(()=>{});},60000);timer.unref();
  pendingBans.set(id,{guild:m.guildId,channel:m.channelId,message:sent.id,actor:actor.id,target:target.id,reason,expires,timer});
 }
 export async function banInteraction(i:ButtonInteraction,store:ModerationStore,logs:StaffLogs){
@@ -97,7 +100,7 @@ export async function banInteraction(i:ButtonInteraction,store:ModerationStore,l
  const key=p.guild+':'+p.target;
  if(parts[1]==='confirm'&&busy.has(key)){await reply('⚠️ Há uma ação em andamento para esse membro.');return true;}
  pendingBans.delete(parts[2]);clearTimeout(p.timer);
- if(parts[1]==='cancel'){await i.update({content:'❌ Banimento cancelado.',embeds:[],components:[],allowedMentions:noMentions}).catch(()=>{});return true;}
+ if(parts[1]==='cancel'){await i.update(banResult('❌ Banimento cancelado.')).catch(()=>{});return true;}
  busy.add(key);
  let applied=false;
  try{
@@ -111,8 +114,8 @@ export async function banInteraction(i:ButtonInteraction,store:ModerationStore,l
   const fields=[{name:'Membro',value:'<@'+target.id+'>'},{name:'Responsável',value:'<@'+actor.id+'>'},{name:'Motivo',value:escapeMarkdown(p.reason)},{name:'Caso',value:id}];
   const {logView}=await import('./staff-logs.ts');
   await logs.emit(guild,'punicoes',names.ban,fields,logView(names.ban,fields).setDescription('Registro de moderação').setThumbnail(target.displayAvatarURL({size:128})));
-  await i.editReply({content:moderationNotice('ban',target.id,p.reason),embeds:[],components:[],allowedMentions:{parse:[],users:[target.id]}});
- }catch(e){const content=applied?'✅ Banimento aplicado. Não foi possível atualizar todos os registros.':e instanceof RuleError?'⚠️ '+e.message:'❌ Não foi possível confirmar o banimento.';if(i.deferred||i.replied)await i.editReply({content,embeds:[],components:[],allowedMentions:noMentions}).catch(()=>{});else await reply(content);}
+  await i.editReply({...banResult(moderationNotice('ban',target.id,p.reason)),allowedMentions:{parse:[],users:[target.id]}});
+ }catch(e){const content=applied?'✅ Banimento aplicado. Não foi possível atualizar todos os registros.':e instanceof RuleError?'⚠️ '+e.message:'❌ Não foi possível confirmar o banimento.';if(i.deferred||i.replied)await i.editReply(banResult(content)).catch(()=>{});else await reply(content);}
  finally{busy.delete(key);}
  return true;
 }

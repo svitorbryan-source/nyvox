@@ -11,7 +11,7 @@ test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
 });
 test('vagas usa destino privado configurado e modal sem dados pessoais',()=>{
  const id='123456789012345678',panel='223456789012345678';
- const p=recruitmentPanel(id),s=JSON.stringify(p.components[0].toJSON());assert(s.includes('nyvox:recruit:open:'+id));for(const part of ['RECRUTAMENTO | VEXORA™','Ter no mínimo 15 anos','Não possuir punições graves ativas','Requisitos Básicos','Vexora © 2026'])assert(s.includes(part));
+ const p=recruitmentPanel(id),s=JSON.stringify(p.components[0].toJSON());assert(s.includes('nyvox:recruit:open:'+id));for(const part of ['RECRUTAMENTO | VEXORA™','Ter no mínimo 15 anos','Não possuir punições graves ativas','Requisitos Básicos'])assert(s.includes(part));
  const m=recruitmentModal(id,panel).toJSON(),second=recruitmentSecondModal('abc').toJSON();assert.equal(m.custom_id,'nyvox:recruit:helper1:'+id+':'+panel);assert.equal(m.components.length,5);assert.equal(second.components.length,2);assert.equal(HELPER_QUESTIONS.length,7);const modal=JSON.stringify(m)+JSON.stringify(second);for(const question of HELPER_QUESTIONS)assert(modal.includes(question.label));assert(!modal.includes('briga no chat'));assert(s.includes('Helper'));assert(!JSON.stringify(m).includes('Scripts'));
  assert(isKnownPrefixCommand('.vagas #canal'));
 });

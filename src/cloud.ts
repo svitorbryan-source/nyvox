@@ -1,3 +1,4 @@
+import {privateTextPanel} from './container-view.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,MessageFlags,ModalBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle} from 'discord.js';
 import type {ButtonInteraction,StringSelectMenuInteraction,ModalSubmitInteraction} from 'discord.js';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
@@ -41,7 +42,7 @@ function modal(actor:string,kind:Kind){
 const dashboards=()=>new ActionRowBuilder<ButtonBuilder>().addComponents(link('Meus bots',ROOT+'/bots'),link('Meus apps',ROOT+'/apps'),link('Cloudflare','https://dash.cloudflare.com/'),link('Render','https://dashboard.render.com/'));
 export async function cloudInteraction(i:ButtonInteraction|StringSelectMenuInteraction|ModalSubmitInteraction){
  if(!i.customId.startsWith('nyvox:cloud:'))return false;
- const reply=async(content:string,components:(ActionRowBuilder<ButtonBuilder>|ActionRowBuilder<StringSelectMenuBuilder>)[]=[])=>{await i.reply({content,components,flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}});};
+ const reply=async(content:string,components:(ActionRowBuilder<ButtonBuilder>|ActionRowBuilder<StringSelectMenuBuilder>)[]=[])=>{await i.reply(privateTextPanel({content,components}));};
  try{
   if(!i.inGuild())throw new RuleError('Use o painel em um servidor.');
   const [,,action,actor,kind,...rest]=i.customId.split(':');

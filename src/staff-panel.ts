@@ -1,3 +1,4 @@
+import {containerPayload} from './container-view.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {ActionRowBuilder,ChannelType,ContainerBuilder,EmbedBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,PermissionFlagsBits as P,StringSelectMenuBuilder} from 'discord.js';
 import type {Guild,Message,StringSelectMenuInteraction,TextChannel} from 'discord.js';
@@ -78,14 +79,14 @@ async function uploadBanner(m:Message<true>):Promise<Banner|undefined>{
  const data=Buffer.concat(parts),ext=bannerExtension(data);if(!ext)throw new RuleError('Envie uma imagem PNG, JPG, WEBP ou GIF válida.');return {ext,data};
 }
 export function staffPanelView(banner?:Banner){
- const c=new ContainerBuilder().setAccentColor(0x8b5cf6),files=banner?[{name:'noryx-staff.'+banner.ext,attachment:banner.data}]:[];
+ const c=new ContainerBuilder(),files=banner?[{name:'noryx-staff.'+banner.ext,attachment:banner.data}]:[];
  if(files.length)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+files[0].name).setDescription('Banner da Noryx')));
  c.addTextDisplayComponents(panelText('# CENTRAL DA STAFF | VEXORA\nBem-vindo à central de comandos da equipe. Selecione uma categoria para consultar os comandos disponíveis.'))
  .addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('🔨 **Punições**\n💬 **Canais**\n👥 **Membros**\n⚙️ **Administração**'))
  .addSeparatorComponents(panelSeparator())
  .addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(prefix).setPlaceholder('Selecione uma categoria').addOptions(STAFF_CATEGORIES.map(c=>({label:c.title,value:c.id,emoji:c.emoji,description:'Consultar comandos de '+c.title.toLowerCase()})))))
- .addTextDisplayComponents(panelText('-# Vexora © 2026 • Central da equipe'));
+;
  return {components:[c],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export function staffCategoryView(id:string){
@@ -128,7 +129,7 @@ export async function staffPanelInteraction(i:StringSelectMenuInteraction,store:
   const c=await i.guild.channels.fetch(i.channelId,{force:true}),me=await i.guild.members.fetchMe({force:true}),member=await i.guild.members.fetch({user:i.user.id,force:true});
   if(c?.type!==ChannelType.GuildText||blocked(i.guild.id,c.id)||!privateStaffChannel(c,me)||!c.permissionsFor(member)?.has(P.ViewChannel))throw new RuleError('Acesso restrito à central privada da staff.');
   if(i.values.length!==1)throw new RuleError('Selecione uma categoria.');
-  await i.editReply({embeds:[staffCategoryView(i.values[0])],allowedMentions:noMentions});
+  await i.editReply({...containerPayload([staffCategoryView(i.values[0])]),allowedMentions:noMentions});
  }catch(err){const content=err instanceof RuleError?'⚠️ '+err.message:'❌ Não foi possível consultar os comandos.';if(i.deferred||i.replied)await i.editReply({content,allowedMentions:noMentions}).catch(()=>{});else await i.reply({content,flags:MessageFlags.Ephemeral,allowedMentions:noMentions}).catch(()=>{});}
  return true;
 }

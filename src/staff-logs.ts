@@ -1,3 +1,4 @@
+import {containerPayload,logPresentation} from './container-view.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync} from 'node:fs';
 import {dirname} from 'node:path';
@@ -120,7 +121,7 @@ export class StaffLogs{
     if(png){files.push({name:'nyvox-registro.png',attachment:png});e.setImage('attachment://nyvox-registro.png');}
    }
    if(this.store.get(g.id,k)?.channel!==c.id||!privateDestination(c))return;
-   await c.send({embeds:[e],files,allowedMentions:noMentions});
+   await c.send({...containerPayload([e],[],{...logPresentation(e.data.title??title),stripDescription:/^Registro de /.test(e.data.description??'')}),files,allowedMentions:noMentions});
   }catch{console.warn('Nyvox: falha ao publicar registro '+k);}
   finally{const n=(pending.get(g.id)??1)-1;if(n)pending.set(g.id,n);else pending.delete(g.id);}
  }

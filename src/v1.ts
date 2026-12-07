@@ -1,3 +1,5 @@
+import {containerPayload} from './container-view.ts';
+import {MessageFlags} from 'discord.js';
 import {SlashCommandBuilder,PermissionFlagsBits,ChannelType,escapeMarkdown} from 'discord.js';
 import type {ChatInputCommandInteraction} from 'discord.js';
 import {randomInt} from 'node:crypto';
@@ -41,9 +43,10 @@ async function publishEconomy(i:ChatInputCommandInteraction){
   }
   if(channel.type!==ChannelType.GuildText||!channel.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.EmbedLinks]))throw new RuleError('O Nyvox precisa ver e enviar embeds no canal de economia.');
   const messages=channel.permissionsFor(me)?.has(PermissionFlagsBits.ReadMessageHistory)?await channel.messages.fetch({limit:30}):null;
-  const old=messages?.find(m=>m.author.id===i.client.user.id&&m.embeds.some(e=>e.title==='💸 ┃ Economia Nyvox'));
-  if(old)await old.edit({embeds:[economyPanel()],allowedMentions:{parse:[]}});
-  else await channel.send({embeds:[economyPanel()],allowedMentions:{parse:[]}});
+  const old=messages?.find(m=>m.author.id===i.client.user.id&&(m.embeds.some(e=>e.title==='💸 ┃ Economia Nyvox')||(m.flags.has(MessageFlags.IsComponentsV2)&&JSON.stringify(m.components).includes('## 💸 ┃ Economia Nyvox'))));
+  const payload=containerPayload([economyPanel()]);
+  if(old)await old.edit(old.flags.has(MessageFlags.IsComponentsV2)?payload:{...payload,content:null,embeds:[]});
+  else await channel.send(payload);
   await i.editReply({content:'✅ Central publicada em <#'+channel.id+'>.',allowedMentions:{parse:[]}});
  }finally{channelBusy.delete(i.guild.id);}
 }
@@ -54,7 +57,7 @@ const fmt=(n:number)=>n.toLocaleString('pt-BR');
 export async function runV1(i:ChatInputCommandInteraction,db:Economy){
  if(!i.guildId)throw new RuleError('Use em um servidor.');
  const g=i.guildId,u=i.user.id,n=i.commandName,c=()=>db.city(g,u),p=()=>db.profile(g,u),x=()=>db.progress(g,u);
- const send=(t:string,d:string)=>i.reply({embeds:[embed(t,d)],allowedMentions:{parse:[]},flags:64});
+ const send=(t:string,d:string)=>i.reply({...containerPayload([embed(t,d)]),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2});
  const item=()=>i.options.getString('item',true);
  switch(n){
  case 'economia':return publishEconomy(i);
@@ -76,14 +79,14 @@ export async function runV1(i:ChatInputCommandInteraction,db:Economy){
  case 'metas':return send('🎯 Progresso RP','Missões de risco concluídas: '+c().successes+'\nOcorrências: '+c().offenses+'\nEquipamentos: '+db.rpItems(g,u).length+'\nXP: '+x().xp);
  case 'patrimonio':return send('💎 Patrimônio virtual','Carteira: '+fmt(p().balance)+'\nBanco: '+fmt(x().bank)+'\n**Total: '+fmt(p().balance+x().bank)+' moedas**');
  case 'rankxp':return send('🏆 Ranking XP',db.rankXp(g).map((r,j)=>(j+1)+'. <@'+r.user_id+'> — '+r.xp+' XP').join('\n')||'Ainda não há XP.');
- case 'avatar':{const t=i.options.getUser('usuario')??i.user;return i.reply({embeds:[embed('🖼️ Avatar',escapeMarkdown(t.username)).setImage(t.displayAvatarURL({size:1024}))],flags:64,allowedMentions:{parse:[]}});}
+ case 'avatar':{const t=i.options.getUser('usuario')??i.user;return i.reply({...containerPayload([embed('🖼️ Avatar',escapeMarkdown(t.username)).setImage(t.displayAvatarURL({size:1024}))]),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2});}
  case 'userinfo':{const t=i.options.getUser('usuario')??i.user;return send('👤 Usuário','Nome: '+escapeMarkdown(t.username)+'\nID: '+t.id+'\nConta criada: '+time(t.createdTimestamp)+'\nTipo: '+(t.bot?'Bot':'Usuário'));}
  case 'serverinfo':return send('🌐 Servidor',escapeMarkdown(i.guild?.name??'Servidor')+'\nMembros: '+(i.guild?.memberCount??'—')+'\nCriado: '+time(i.guild?.createdTimestamp??Date.now())+'\nID: '+g);
  case 'timestamp':{const t=i.options.getString('texto',true);if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|[+-]\d{2}:\d{2})$/.test(t)||!Number.isFinite(Date.parse(t)))throw new RuleError('Use uma data ISO completa com fuso horário.');const code='<t:'+Math.floor(Date.parse(t)/1000)+':F>';return send('🕒 Horário',code+'\nCódigo: \`'+code+'\`');}
  case 'escolher':{const opts=i.options.getString('texto',true).split('|').map(x=>x.trim()).filter(Boolean);if(opts.length<2||opts.length>20)throw new RuleError('Informe de 2 a 20 opções separadas por |.');return send('🎯 Escolha',escapeMarkdown(opts[randomInt(opts.length)]));}
  case 'contador':{const t=i.options.getString('texto',true);return send('🔢 Contagem','Caracteres: '+Array.from(t).length+'\nPalavras: '+(t.trim()?t.trim().split(/\s+/).length:0));}
  case 'reverter':case 'maiusculas':case 'minusculas':{const t=i.options.getString('texto',true);return send('📝 Resultado',escapeMarkdown(n==='reverter'?Array.from(t).reverse().join(''):n==='maiusculas'?t.toUpperCase():t.toLowerCase()));}
- case 'hexcor':{const t=i.options.getString('texto',true);if(!/^#?[0-9a-f]{6}$/i.test(t))throw new RuleError('Informe uma cor de seis dígitos hexadecimais.');return i.reply({embeds:[embed('🎨 Cor','#'+t.replace('#','').toUpperCase()).setColor(parseInt(t.replace('#',''),16))],flags:64});}
+ case 'hexcor':{const t=i.options.getString('texto',true);if(!/^#?[0-9a-f]{6}$/i.test(t))throw new RuleError('Informe uma cor de seis dígitos hexadecimais.');return i.reply({...containerPayload([embed('🎨 Cor','#'+t.replace('#','').toUpperCase())],[],{accent:parseInt(t.replace('#',''),16)}),flags:MessageFlags.Ephemeral|MessageFlags.IsComponentsV2});}
  default:
   if(Object.hasOwn(RP_ACTIVITIES,n)){const r=db.rpAction(g,u,n as keyof typeof RP_ACTIVITIES,i.id);return send(r.ok?'✅ Atividade concluída':'⛓️ Missão fictícia falhou',(r.ok?'Recompensa: **'+fmt(r.coins)+' moedas**':'Personagem preso até '+time(r.jail))+'\nPróxima atividade deste tipo: '+time(r.next));}
   throw new RuleError('Comando desconhecido.');

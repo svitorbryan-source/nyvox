@@ -1,3 +1,4 @@
+import {containerPayload} from './container-view.ts';
 import {V1_GROUPS} from './v1-catalog.ts';
 import {ActionRowBuilder,StringSelectMenuBuilder,MessageFlags} from 'discord.js';
 import type {Interaction} from 'discord.js';
@@ -83,7 +84,7 @@ export async function helpInteraction(i:Interaction){
  try{
   if(!i.inGuild()||i.customId!=='nyvox:help:'+i.user.id){await i.reply({content:'Use .ajuda para abrir seu próprio menu.',flags:MessageFlags.Ephemeral});return true;}
   const p=helpView(i.user.id,i.values[0]);
-  await i.update({embeds:[p.embed],components:[p.row],allowedMentions:{parse:[]}});
+  if(i.message.flags.has(MessageFlags.IsComponentsV2))await i.update(containerPayload([p.embed],[p.row]));else await i.update({embeds:[p.embed],components:[p.row],allowedMentions:{parse:[]}});
  }catch(e){await i.reply({content:e instanceof RuleError?e.message:'Não foi possível abrir a categoria. Use .ajuda novamente.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
  return true;
 }

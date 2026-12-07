@@ -1,3 +1,4 @@
+import {containerPayload,componentText} from './container-view.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
 import {BIOX_URL,USERNAME} from './biox.ts';
 import {embed} from './views.ts';
@@ -33,4 +34,12 @@ export function bioxCopyCode(description:string|undefined){
  const codes=description?.match(/\bNYVOX-[a-f0-9]{32}\b/g)??[];
  if(codes.length!==1)throw new RuleError('Código indisponível. Gere outro em .vincular.');
  return codes[0];
+}
+
+export function bioxCodeView(owner:string,p:{username:string;code:string}){
+ const old=bioxCodePayload(owner,p);
+ return containerPayload(old.embeds,old.components);
+}
+export function bioxMessageCode(message:{embeds:readonly {description:string|null}[];components:readonly unknown[]}){
+ return bioxCopyCode(message.embeds[0]?.description??componentText(message.components));
 }
