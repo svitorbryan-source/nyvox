@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PermissionFlagsBits as P,PermissionsBitField} from 'discord.js';
-import type {GuildMember,Message,Role} from 'discord.js';
-import {ModerationStore,quickPunishmentCommand,banConfirmation,parseModeration,parseMuteDuration,resolveRole,authorizeAction,moderationCommand,moderationNotice} from '../src/moderation.ts';
+import type {GuildMember,Message,Role,ButtonInteraction} from 'discord.js';
+import {ModerationStore,quickPunishmentCommand,banConfirmation,banInteraction,parseModeration,parseMuteDuration,resolveRole,authorizeAction,moderationCommand,moderationNotice} from '../src/moderation.ts';
 import {StaffLogs,StaffLogStore,resolveLogRoles} from '../src/staff-logs.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 const g='111111111111111111',owner='222222222222222222',actorId='333333333333333333',targetId='444444444444444444',bot='555555555555555555',roleId='666666666666666666',other='777777777777777777';
@@ -101,4 +101,38 @@ test('punição rápida alterna por moderador e servidor, padrão desativado',()
 });
 test('confirmação de ban tem apenas dois botões e prazo definido',()=>{
  const payload=banConfirmation('a'.repeat(32),actorId,targetId,'Spam');const json=JSON.stringify(payload);assert(json.includes('Tem certeza que deseja banir essa pessoa?'));assert(json.includes('60 segundos'));assert(json.includes('nyvox:ban:confirm:'));assert(json.includes('nyvox:ban:cancel:'));assert.deepEqual(payload.allowedMentions,{parse:[]});
+});
+
+test('ban requires actor confirmation, cancel/replay are safe, and quick punishment toggles execution',async()=>{
+ const s=new ModerationStore(':memory:');try{
+ const all=P.BanMembers,me=member(bot,20,all);
+ let actor=member(actorId,10,all),bans=0;
+ const t=member(targetId,2,0n,{ban:async()=>{bans++;}});
+ const guild={id:g,ownerId:owner,members:{fetch:async({user}:{user:string})=>user===actorId?actor:t,fetchMe:async()=>me}};
+ const logger={emit:async()=>{}} as unknown as StaffLogs;
+ const posts:unknown[]=[],answers:unknown[]=[];
+ let messageNumber=0;
+ function msg(content:string){return {content,guild,guildId:g,channelId:other,author:{id:actorId},deletable:true,delete:async()=>{},channel:{isSendable:()=>true,send:async(x:unknown)=>{posts.push(x);return {id:String(++messageNumber),edit:async(y:unknown)=>answers.push(y)};}}} as unknown as Message<true>;}
+ function prompt(){return JSON.parse(JSON.stringify(posts.at(-1))) as {components:{components:{custom_id:string}[]}[]};}
+ function click(id:string,user=actorId,message=String(messageNumber)){
+  const result={customId:id,user:{id:user},guild,channelId:other,message:{id:message,author:{id:bot}},client:{user:{id:bot}},deferred:false,replied:false,reply:async(x:unknown)=>{answers.push(x);result.replied=true;},update:async(x:unknown)=>{answers.push(x);result.replied=true;},deferUpdate:async()=>{result.deferred=true;},editReply:async(x:unknown)=>{answers.push(x);}};
+  return result as unknown as ButtonInteraction;
+ }
+ await moderationCommand(msg('.ban '+targetId+' Spam'),s,logger);assert.equal(bans,0);
+ let row=prompt().components[0].components;const confirm=row[0].custom_id,cancel=row[1].custom_id;
+ await banInteraction(click(confirm,other),s,logger);assert.equal(bans,0);
+ await banInteraction(click(confirm,actorId,'wrong'),s,logger);assert.equal(bans,0);
+ await banInteraction(click(cancel),s,logger);assert.equal(bans,0);
+ await banInteraction(click(confirm),s,logger);assert.equal(bans,0);
+ await moderationCommand(msg('.ban '+targetId),s,logger);row=prompt().components[0].components;
+ actor=member(actorId,10,0n);await banInteraction(click(row[0].custom_id),s,logger);assert.equal(bans,0);
+ actor=member(actorId,10,all);await moderationCommand(msg('.ban '+targetId),s,logger);row=prompt().components[0].components;
+ await banInteraction(click(row[0].custom_id),s,logger);assert.equal(bans,1);
+ await banInteraction(click(row[0].custom_id),s,logger);assert.equal(bans,1);
+ await quickPunishmentCommand(msg('.punicaorapida'),s);assert(s.quick(g,actorId));
+ await moderationCommand(msg('.ban '+targetId),s,logger);assert.equal(bans,2);
+ await quickPunishmentCommand(msg('.punicaorapida'),s);assert(!s.quick(g,actorId));
+ await moderationCommand(msg('.ban '+targetId),s,logger);assert.equal(bans,2);await banInteraction(click(prompt().components[0].components[1].custom_id),s,logger);
+ assert(answers.length>0);
+ }finally{s.close();}
 });

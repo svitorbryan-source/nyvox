@@ -250,6 +250,7 @@ export async function recruitmentInteraction(i:ButtonInteraction|ModalSubmitInte
    if(drafts.size>=500)throw new RuleError('Central ocupada. Tente novamente mais tarde.');
    const token=randomBytes(16).toString('hex'),d:HelperDraft={guild:i.guild.id,channel:i.channelId,destination:first,panel,user:i.user.id,answers,expires:Date.now()+10*60000};
    drafts.set(token,d);
+   setTimeout(()=>drafts.delete(token),10*60000).unref();
    try{await i.reply({content:'✅ Primeira etapa concluída! Clique abaixo para responder às duas perguntas finais. Você tem 10 minutos.',flags:MessageFlags.Ephemeral,components:[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(prefix+'continue:'+token).setLabel('Continuar • 2/2').setStyle(ButtonStyle.Primary))],allowedMentions:noMentions});const reply=await i.fetchReply();d.message=reply.id;}catch(e){drafts.delete(token);throw e;}
    return true;
   }
