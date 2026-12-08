@@ -12,7 +12,7 @@ function respond(res:ServerResponse,status:number,data:unknown){
  res.end(JSON.stringify(data));
 }
 export function createHostHttp(connected:()=>boolean){
- let activity:Handler|undefined;
+ let activity:Handler|undefined,guard:Handler|undefined;
  const server=createServer((req,res)=>{
   const path=(req.url??'').split('?')[0];
   if((req.method==='GET'||req.method==='HEAD')&&path==='/health'){
@@ -20,15 +20,15 @@ export function createHostHttp(connected:()=>boolean){
    if(req.method==='HEAD'){res.writeHead(ok?200:503,{'Cache-Control':'no-store'});res.end();return;}
    respond(res,ok?200:503,{ok});return;
   }
-  if(!activity){respond(res,404,{error:'Não encontrado.'});return;}
-  const handler=activity;
+  const handler=path==='/guard'||path.startsWith('/guard/')?guard:activity;
+  if(!handler){respond(res,404,{error:'Não encontrado.'});return;}
   void Promise.resolve().then(()=>handler(req,res)).catch(()=>{
    console.error('Nyvox HTTP: falha ao processar requisição.');
    if(!res.headersSent)respond(res,500,{error:'Erro interno.'});else res.destroy();
   });
  });
  server.requestTimeout=30000;server.headersTimeout=10000;server.maxRequestsPerSocket=100;
- return {server,setActivity(handler?:Handler){activity=handler;}};
+ return {server,setActivity(handler?:Handler){activity=handler;},setGuard(handler?:Handler){guard=handler;}};
 }
 export type HostHttp=ReturnType<typeof createHostHttp>;
 export async function startHostHttp(connected:()=>boolean,port=hostPort()){
