@@ -18,6 +18,8 @@ export const CATEGORIES = [
     ['sorteio','Crie um sorteio (donos do Nyvox)','.sorteio 21:30 2v Badge especial'],['participar','Entre no sorteio','.participar CODIGO'],['sorteios','Liste ativos ou consulte pelo código','.sorteios']]},
   {id:'banco',title:'Banco e progresso',items:[
     ['banco','Veja suas reservas','.banco'],['depositar','Guarde moedas','.depositar 100'],['sacar','Retire moedas','.sacar 100'],['missoes','Missão diária e recompensa','.missoes'],['nivel','Nível e XP','.nivel'],['conquistas','Conquistas desbloqueadas','.conquistas'],['bio','Personalize sua bio','.bio Olá!']]},
+  {id:'comunidade',title:'Comunidade',items:[
+    ['afk','Marque sua ausência','.afk estudando'],['rep','Reconheça outro membro','.rep @membro'],['rankrep','Ranking de reputação','.rankrep'],['rankchat','Ranking de mensagens','.rankchat semana'],['invites','Consulte seus convites','.invites'],['aniversario','Cadastre ou remova seu aniversário','.aniversario 14/08'],['stats','Veja estatísticas do servidor','.stats'],['feedback','Avalie a comunidade','.feedback'],['staffon','Consulte a equipe disponível','.staffon'],['lembrete','Receba um lembrete por DM','.lembrete 30m estudar']]},
   {id:'jogos',title:'Jogos interativos',items:[
     ['quiz','Pergunta de conhecimentos gerais','.quiz'],['resposta','Responda ao quiz','.resposta 1'],['velha','Jogo da velha','.velha @membro'],['desafio','Desafie um amigo','.desafio @membro'],['jogar','Faça sua jogada','.jogar 5'],['memoria','Jogo da memória','.memoria'],['par','Tente encontrar um par','.par 1 2']]},
   {id:'promocoes',title:'Promoções',items:[
@@ -33,8 +35,8 @@ export function normalizeCategory(value:string){return value.normalize('NFD').re
 // Complete catalogue is retained for command registration tests and developer documentation.
 // Public help is intentionally the same for every member, including administrators.
 const restricted=new Set<string>(['say','recado','sorteio','encerrar','resortear','painel','historico','oferta','notificacoes','alertas','criarservidor','microbit','automation','cloud','rich','appbuilder','changeatualizar','economia','changelog','logs']);
-const categoryTitles:Record<string,string>={geral:'Geral',economia:'Economia',perfil:'Perfil e loja',diversao:'Diversão',sorteios:'Sorteios',banco:'Banco e progresso',jogos:'Jogos interativos',promocoes:'Promoções',cidade:'Cidade RP',arsenal:'Inventário RP',utilidades:'Utilidades',aventuras:'Aventuras',atendimento:'Atendimento'};
-const icons:Record<string,string>={geral:'📌',economia:'💰',perfil:'👤',diversao:'🎲',sorteios:'🎁',banco:'🏦',jogos:'🧩',promocoes:'🔔',cidade:'🏙️',arsenal:'🎒',utilidades:'🧰',aventuras:'🎮',atendimento:'🎫'};
+const categoryTitles:Record<string,string>={comunidade:'Comunidade',geral:'Geral',economia:'Economia',perfil:'Perfil e loja',diversao:'Diversão',sorteios:'Sorteios',banco:'Banco e progresso',jogos:'Jogos interativos',promocoes:'Promoções',cidade:'Cidade RP',arsenal:'Inventário RP',utilidades:'Utilidades',aventuras:'Aventuras',atendimento:'Atendimento'};
+const icons:Record<string,string>={comunidade:'💜',geral:'📌',economia:'💰',perfil:'👤',diversao:'🎲',sorteios:'🎁',banco:'🏦',jogos:'🧩',promocoes:'🔔',cidade:'🏙️',arsenal:'🎒',utilidades:'🧰',aventuras:'🎮',atendimento:'🎫'};
 type HelpItem=readonly [string,string,string];
 export const PUBLIC_CATEGORIES=CATEGORIES.map(c=>({
  id:c.id,title:categoryTitles[c.id]??c.title,
@@ -45,12 +47,13 @@ export function publicHelpCategory(value:string){
 }
 // Group the existing public categories by what a member wants to do.
 export const HELP_SECTIONS=[
- {title:'Informações e perfil',ids:['geral','perfil','utilidades','atendimento']},
+ {title:'Informações e perfil',ids:['geral','perfil','utilidades','atendimento','comunidade']},
  {title:'Economia e evolução',ids:['economia','banco']},
  {title:'Jogos e roleplay',ids:['diversao','jogos','aventuras','cidade','arsenal']},
  {title:'Eventos e benefícios',ids:['sorteios','promocoes']}
 ] as const;
 const categoryDescriptions:Record<string,string>={
+ comunidade:'Reputação, atividade e ferramentas sociais',
  geral:'Informações do bot e da equipe',
  perfil:'Perfil, badges, loja e BioX',
  utilidades:'Avatares, informações e ferramentas de texto',
