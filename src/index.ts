@@ -25,6 +25,8 @@ import {startActivityServer,closeActivityServer,activityStartupDiagnostic,record
 import {syncGlobalCommands,commandErrorCode} from './command-sync.ts';
 import {startHostHttp} from './host-http.ts';
 import {pingText} from './ping.ts';
+import {Guard,GuardStore} from './guard.ts';
+import {guardWeb} from './guard-web.ts';
 import type {HostHttp} from './host-http.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
 import { ButtonBuilder,ButtonStyle } from 'discord.js';
@@ -64,6 +66,7 @@ const staffPanel=new StaffPanelStore(path);
 const welcome=new WelcomeStore(path);
 const requests=new EventRequests(path);
 const communityBlocked=(g:string,c:string)=>antiScam.get(g)===c||Boolean(tickets.byChannel(g,c));
+const guard=new Guard(new GuardStore(path),communityBlocked);
 const staffLogStore=new StaffLogStore(path);
 const staffLogs=new StaffLogs(staffLogStore);
 const staffPanelBlocked=(g:string,c:string)=>communityBlocked(g,c)||staffLogStore.list(g).some(x=>x.channel===c);
@@ -76,10 +79,11 @@ const channelMod=new ChannelModStore(path);
 const voicePanels=new VoicePanels(new VoicePanelStore(path),communityBlocked);
 voicePanels.attach(client);
 staffRank.attach(client);
+guard.attach(client);
 staffLogs.attach(client,communityBlocked);
 attachWelcome(client,welcome,communityBlocked);
 let hostHttp:HostHttp|undefined;
-try{hostHttp=await startHostHttp(()=>client.isReady());}catch(e){console.error('Nyvox HTTP: '+activityStartupDiagnostic(e));}
+try{hostHttp=await startHostHttp(()=>client.isReady());hostHttp.setGuard(guardWeb(client,guard));}catch(e){console.error('Nyvox HTTP: '+activityStartupDiagnostic(e));}
 client.once(Events.ClientReady,c=>{if(!hostHttp){recordActivityStartupFailure(new Error('HTTP indisponível'));return;}void startActivityServer(apps,c.user.id,hostHttp).catch(e=>{recordActivityStartupFailure(e);console.error('Nyvox Activity: '+activityStartupDiagnostic(e));});});
 client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('/ajuda | Nyvox V'+VERSION, {type:ActivityType.Playing});});
 client.once(Events.ClientReady,async c=>{
@@ -277,6 +281,7 @@ client.on(Events.MessageCreate,async m=>{
       }
       return;
     }
+    if(await guard.command(m))return;
     if(await staffRank.command(m))return;
     if(await eventReviewCommand(m,requests,community,db,communityBlocked))return;
     if(await staffLogs.prefix(m))return;
@@ -429,5 +434,5 @@ client.once(Events.ClientReady,()=>{void settleGiveaways();});
 const communityTimer=setInterval(()=>{void tickCommunity(client,community,communityBlocked);void tickRequests(client,requests,communityBlocked);},30000);communityTimer.unref();
 client.once(Events.ClientReady,()=>{void tickCommunity(client,community,communityBlocked);});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
