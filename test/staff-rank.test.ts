@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {MessageFlags,MessageType,ChannelType} from 'discord.js';
 import type {Message} from 'discord.js';
-import {StaffRankStore,staffRankView,staffPoints,staffRankRoleIds,staffRankMessageEligible} from '../src/staff-rank.ts';
+import {StaffRankStore,staffRankView,staffPoints,staffRankRoleIds,staffRankMessageEligible,sameRankComponents} from '../src/staff-rank.ts';
 import {TicketStore} from '../src/ticket-store.ts';
 import {ModerationStore} from '../src/moderation.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
@@ -36,4 +36,12 @@ test('message counts include only public noncommand human messages by configured
  const base={guild,guildId:id(1),channelId:id(5),author:{bot:false},webhookId:null,system:false,type:MessageType.Default,content:'Olá',attachments:{size:0},member:{user:{bot:false},roles:{cache:new Map([[role,{}]])}},channel:{type:ChannelType.GuildText,permissionsFor:()=>({has:()=>true})}};
  const eligible=(m:object,blocked=false)=>staffRankMessageEligible(m as Message<true>,[role],()=>blocked);
  assert(eligible(base));assert(!eligible({...base,content:'.ban x'}));assert(!eligible({...base,author:{bot:true}}));assert(!eligible({...base,member:null}));assert(!eligible({...base,channel:{...base.channel,permissionsFor:()=>({has:()=>false})}}));assert(!eligible(base,true));
+});
+
+test('unchanged ranking ignores server component IDs, but detects changed content and layout',()=>{
+ const a=[{type:17,components:[{type:10,content:'A'},{type:14,divider:true,spacing:1}]}];
+ const b=[{id:1,components:[{content:'A',type:10,id:2},{id:3,spacing:1,divider:true,type:14}],type:17}];
+ assert(sameRankComponents(a,b));
+ assert(!sameRankComponents(a,[{type:17,components:[{type:10,content:'B'}]}]));
+ assert(!sameRankComponents(a,[{type:17,components:[{type:10,content:'A'}]}]));
 });

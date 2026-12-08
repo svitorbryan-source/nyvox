@@ -24,6 +24,7 @@ import {AppStore} from './app-store.ts';
 import {startActivityServer,closeActivityServer,activityStartupDiagnostic,recordActivityStartupFailure} from './app-activity.ts';
 import {syncGlobalCommands,commandErrorCode} from './command-sync.ts';
 import {startHostHttp} from './host-http.ts';
+import {pingText} from './ping.ts';
 import type {HostHttp} from './host-http.ts';
 import { dashboardOwner,dashboardUrl } from './dashboard.ts';
 import { ButtonBuilder,ButtonStyle } from 'discord.js';
@@ -267,10 +268,18 @@ client.on(Events.MessageCreate,async m=>{
   if(tickets.byChannel(m.guildId,m.channelId))return;
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
   try {
+    if(/^\.\s*ping\s*$/i.test(m.content)){
+      if(m.channel.isSendable()){
+        const started=performance.now();
+        await m.channel.send({content:pingText(client.ws.ping),allowedMentions:{parse:[]}});
+        const elapsed=Math.round(performance.now()-started);
+        if(elapsed>=500)console.warn('Nyvox ping: envio REST '+elapsed+'ms; Gateway '+(Number.isFinite(client.ws.ping)&&client.ws.ping>=0?Math.round(client.ws.ping)+'ms':'indisponível'));
+      }
+      return;
+    }
     if(await staffRank.command(m))return;
     if(await eventReviewCommand(m,requests,community,db,communityBlocked))return;
     if(await staffLogs.prefix(m))return;
-    if(/^\.\s*ping\s*$/i.test(m.content)){if(m.channel.isSendable()){const start=Date.now();const sent=await m.channel.send({content:'🏓 Calculando latência…',allowedMentions:{parse:[]}});const elapsed=Math.max(0,Date.now()-start);await sent.edit({content:'🏓 Pong! **'+elapsed+'ms**',allowedMentions:{parse:[]}}).catch(()=>{});}return;}
     if(await voicePanels.command(m))return;
     if(await extraModeration(m,channelMod,moderation,staffLogs,communityBlocked))return;
     if(await quickPunishmentCommand(m,moderation))return;

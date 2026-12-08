@@ -52,8 +52,10 @@ export function tempPanel(art=true){
  return {components:[c],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export function eligibleVoice(v:VoiceState,store:VoicePanelStore){
- const c=v.channel,rankChannel=v.guild.channels.cache.get(store.config(v.guild.id)?.rankChannel??'');
- return Boolean(rankChannel?.type===ChannelType.GuildText&&rankChannel.permissionsFor(v.guild.roles.everyone)?.has(P.ViewChannel)&&v.member&&!v.member.user.bot&&!store.excluded(v.guild.id,v.id)&&c?.type===ChannelType.GuildVoice&&c.id!==v.guild.afkChannelId&&c.id!==store.config(v.guild.id)?.lobby&&c.permissionsFor(v.guild.roles.everyone)?.has([P.ViewChannel,P.Connect]));
+ const c=v.channel,cfg=store.config(v.guild.id);
+ if(!cfg?.rankChannel||!v.member||v.member.user.bot||c?.type!==ChannelType.GuildVoice||c.id===v.guild.afkChannelId||c.id===cfg.lobby)return false;
+ const rankChannel=v.guild.channels.cache.get(cfg.rankChannel);
+ return Boolean(rankChannel?.type===ChannelType.GuildText&&rankChannel.permissionsFor(v.guild.roles.everyone)?.has(P.ViewChannel)&&c.permissionsFor(v.guild.roles.everyone)?.has([P.ViewChannel,P.Connect])&&!store.excluded(v.guild.id,v.id));
 }
 const busy=new Set<string>();
 export class VoicePanels{

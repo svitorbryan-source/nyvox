@@ -147,14 +147,15 @@ export class Economy {
   }
   activity(g:string,u:string,now=Date.now()){
     const day=Math.floor((now-10800000)/DAY);
-    return this.transaction(()=>{
-      this.ensureProgress(g,u);const p=this.progress(g,u);
-      if(p.last&&now-p.last<60000)return false;
-      const count=p.day===day?p.activity:0;
-      if(count>=20)return false;
-      this.db.prepare('UPDATE progression SET xp=xp+10,last_activity=?,day=?,activity=?,mission_claimed=? WHERE guild_id=? AND user_id=?').run(now,day,count+1,p.day===day&&p.claimed?1:0,g,u);
-      return true;
-    });
+    // One atomic write; rejected cooldowns/caps do not start an explicit write transaction.
+    return this.db.prepare(`INSERT INTO progression(guild_id,user_id,xp,last_activity,day,activity)
+      VALUES(?,?,10,?,?,1)
+      ON CONFLICT(guild_id,user_id) DO UPDATE SET
+        xp=progression.xp+10,last_activity=excluded.last_activity,day=excluded.day,
+        activity=CASE WHEN progression.day=excluded.day THEN progression.activity+1 ELSE 1 END,
+        mission_claimed=CASE WHEN progression.day=excluded.day AND progression.mission_claimed<>0 THEN 1 ELSE 0 END
+      WHERE (progression.last_activity=0 OR excluded.last_activity-progression.last_activity>=60000)
+        AND (progression.day<>excluded.day OR progression.activity<20)`).run(g,u,now,day).changes>0;
   }
   mission(g:string,u:string,now=Date.now()){
     const day=Math.floor((now-10800000)/DAY);const p=this.progress(g,u);
