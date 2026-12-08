@@ -38,8 +38,8 @@ export class Social{
  c.once(Events.ClientReady,()=>{for(const g of c.guilds.cache.values())refresh(g);void this.tick(c);});
  c.on(Events.GuildCreate,refresh);
  c.on(Events.GuildDelete,g=>{this.snapshots.delete(g.id);});
- c.on(Events.InviteCreate,i=>{if(i.guild&&'available' in i.guild&&i.guild.available)refresh(i.guild);});
- c.on(Events.InviteDelete,i=>{if(i.guild?.available)refresh(i.guild);});
+ c.on(Events.InviteCreate,i=>{const g=i.guild&&c.guilds.cache.get(i.guild.id);if(g?.available)refresh(g);});
+ c.on(Events.InviteDelete,i=>{const g=i.guild&&c.guilds.cache.get(i.guild.id);if(g?.available)refresh(g);});
  c.on(Events.GuildMemberAdd,m=>{if(m.user.bot)return;this.queue(m.guild,async()=>{this.store.rejoined(m.guild.id,m.id);const old=this.snapshots.get(m.guild.id),next=await this.snapshot(m.guild);if(!next){this.snapshots.delete(m.guild.id);return;}this.snapshots.set(m.guild.id,next);if(old){const inviter=identifyInvite(old,next);if(inviter)this.store.joined(m.guild.id,m.id,inviter);}});});
  c.on(Events.GuildMemberRemove,m=>{this.store.left(m.guild.id,m.id);this.store.clearAfk(m.guild.id,m.id);this.store.clearBirthday(m.guild.id,m.id);});
  this.timer=setInterval(()=>{void this.tick(c);},30000);this.timer.unref();
