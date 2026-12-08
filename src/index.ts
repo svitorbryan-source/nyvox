@@ -267,6 +267,7 @@ client.on(Events.MessageCreate,async m=>{
   try{
     if(await antiScamCommand(m,antiScam)){await cleanupInvocation(m);return;}
   }catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
+  try{if(await guard.filter(m))return;}catch{console.warn('Nyvox Guard: falha ao verificar mensagem.');}
   try{staffRank.observe(m);}catch{console.error('Falha ao registrar atividade da staff.');}
   // Ticket messages are exclusively for human support, not AI or XP/prefix commands.
   if(tickets.byChannel(m.guildId,m.channelId))return;

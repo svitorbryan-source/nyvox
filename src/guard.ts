@@ -5,21 +5,28 @@ import {panelText,panelSeparator} from './panel-style.ts';
 import {RuleError} from './economy.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import {performance} from 'node:perf_hooks';
+import {ownerFor} from './owners.ts';
+import {SpamWindow,hasExternalLink} from './guard-filters.ts';
 
 const noMentions={parse:[] as []},minute=60000,windowMs=20000;
-export type GuardConfig={guild:string;channel:string;raid:number;nuke:number;young:number};
+export const GUARD_SWITCHES=['raid','nuke','young','spam','links'] as const;
+export type GuardSwitch=typeof GUARD_SWITCHES[number];
+export function guardSwitch(v:string):v is GuardSwitch{return (GUARD_SWITCHES as readonly string[]).includes(v);}
+export type GuardConfig={guild:string;channel:string;raid:number;nuke:number;young:number;spam:number;links:number};
 type Lock={guild:string;previous:number;until:number};
 export class GuardStore{
  private db:DatabaseSync;
  constructor(path:string){
   this.db=new DatabaseSync(path);
-  this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_guard(guild TEXT PRIMARY KEY,channel TEXT NOT NULL,raid INTEGER NOT NULL DEFAULT 0,nuke INTEGER NOT NULL DEFAULT 0,young INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS nyvox_guard_lock(guild TEXT PRIMARY KEY,previous INTEGER NOT NULL,until INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_guard_backup(id INTEGER PRIMARY KEY,guild TEXT NOT NULL,created INTEGER NOT NULL,body TEXT NOT NULL); CREATE INDEX IF NOT EXISTS nyvox_guard_backup_guild ON nyvox_guard_backup(guild,id DESC);');
+  this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_guard(guild TEXT PRIMARY KEY,channel TEXT NOT NULL,raid INTEGER NOT NULL DEFAULT 0,nuke INTEGER NOT NULL DEFAULT 0,young INTEGER NOT NULL DEFAULT 0,spam INTEGER NOT NULL DEFAULT 0,links INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS nyvox_guard_lock(guild TEXT PRIMARY KEY,previous INTEGER NOT NULL,until INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_guard_backup(id INTEGER PRIMARY KEY,guild TEXT NOT NULL,created INTEGER NOT NULL,body TEXT NOT NULL); CREATE INDEX IF NOT EXISTS nyvox_guard_backup_guild ON nyvox_guard_backup(guild,id DESC);');
+  const columns=this.db.prepare('PRAGMA table_info(nyvox_guard)').all();
+  for(const k of ['spam','links'] as const)if(!columns.some(c=>c.name===k))this.db.exec('ALTER TABLE nyvox_guard ADD COLUMN '+k+' INTEGER NOT NULL DEFAULT 0');
  }
  close(){this.db.close();}
  get(g:string){return this.db.prepare('SELECT * FROM nyvox_guard WHERE guild=?').get(g) as GuardConfig|undefined;}
  configure(g:string,c:string){this.db.prepare('INSERT INTO nyvox_guard(guild,channel) VALUES(?,?) ON CONFLICT(guild) DO UPDATE SET channel=excluded.channel').run(g,c);}
- toggle(g:string,k:'raid'|'nuke'|'young',enabled:boolean){
-  if(!['raid','nuke','young'].includes(k)||!this.get(g))throw new RuleError('Configure o canal privado primeiro.');
+ toggle(g:string,k:GuardSwitch,enabled:boolean){
+  if(!guardSwitch(k)||!this.get(g))throw new RuleError('Configure o canal privado primeiro.');
   this.db.prepare('UPDATE nyvox_guard SET '+k+'=? WHERE guild=?').run(Number(enabled),g);
  }
  lock(g:string){return this.db.prepare('SELECT * FROM nyvox_guard_lock WHERE guild=?').get(g) as Lock|undefined;}
@@ -66,9 +73,12 @@ export class Guard{
  private alerts=new Map<string,number>();
  private timer?:ReturnType<typeof setInterval>;
  private backing=new Set<string>();
- constructor(readonly store:GuardStore,readonly blocked:(g:string,c:string)=>boolean){}
+ readonly store:GuardStore;
+ readonly blocked:(g:string,c:string)=>boolean;
+ private spam=new SpamWindow();
+ constructor(store:GuardStore,blocked:(g:string,c:string)=>boolean){this.store=store;this.blocked=blocked;}
  async configure(g:Guild,id:string){if(this.blocked(g.id,id))throw new RuleError('Canal incompatível com o Guard.');await privateAlertChannel(g,id);this.store.configure(g.id,id);}
- async toggle(g:Guild,k:'raid'|'nuke'|'young',on:boolean){
+ async toggle(g:Guild,k:GuardSwitch,on:boolean){
   const cfg=this.store.get(g.id);if(!cfg)throw new RuleError('Configure um canal privado primeiro.');
   if(on){
    if(this.blocked(g.id,cfg.channel))throw new RuleError('Canal incompatível.');
@@ -77,9 +87,25 @@ export class Guard{
    if((k==='raid'||k==='young')&&!g.client.options.intents.has(GatewayIntentBits.GuildMembers))throw new RuleError('Ative o evento GuildMembers na hospedagem e no Discord.');
    if(k==='raid'&&!me.permissions.has(P.ManageGuild))throw new RuleError('O Nyvox precisa de Gerenciar servidor.');
    if(k==='nuke'&&!me.permissions.has(P.ViewAuditLog))throw new RuleError('O Nyvox precisa de Ver registro de auditoria.');
+   if((k==='spam'||k==='links')&&!me.permissions.has(P.ManageMessages))throw new RuleError('O Nyvox precisa de Gerenciar mensagens.');
   }
   this.store.toggle(g.id,k,on);
   if(k==='raid'&&!on)await this.restore(g,true);
+ }
+ async filter(m:Message<true>,edited=false){
+  if(m.author.bot||m.webhookId||m.system||!m.member||m.author.id===m.guild.ownerId||ownerFor(m.author.id)||m.member.permissions.any([P.Administrator,P.ManageGuild,P.ManageMessages,P.ModerateMembers,P.KickMembers,P.BanMembers]))return false;
+  const cfg=this.store.get(m.guildId);
+  if(!cfg||(!cfg.spam&&!cfg.links)||cfg.channel===m.channelId||this.blocked(m.guildId,m.channelId))return false;
+  // Only ordinary public text channels: never interfere with tickets or private staff channels.
+  if(m.channel.type!==ChannelType.GuildText||!m.channel.permissionsFor(m.guild.roles.everyone)?.has(P.ViewChannel))return false;
+  const spam=Boolean(cfg.spam&&!edited&&this.spam.hit(m.guildId+':'+m.channelId+':'+m.author.id));
+  const links=Boolean(cfg.links&&hasExternalLink(m.content));
+  if(!spam&&!links)return false;
+  const kind=links?'Bloqueador de links':'Anti-Spam';
+  if(!m.deletable){void this.alert(m.guild,kind,'Mensagem detectada, mas o Nyvox não pode removê-la. Confira as permissões.');return true;}
+  try{await m.delete();void this.alert(m.guild,kind,'Mensagem removida no canal <#'+m.channelId+'>. Membro: '+m.author.id+'. Nenhuma punição automática.');}
+  catch{void this.alert(m.guild,kind,'Falha ao remover mensagem no canal <#'+m.channelId+'>. Confira as permissões.');}
+  return true;
  }
  async alert(g:Guild,kind:string,body:string){
   const cfg=this.store.get(g.id);if(!cfg||this.blocked(g.id,cfg.channel))return;
@@ -133,7 +159,8 @@ export class Guard{
    const cfg=this.store.get(g.id);if(!cfg?.nuke||!entry.executorId||entry.executorId===client.user?.id||!destructiveAction(entry.action))return;
    if(this.burst.hit('audit:'+g.id+':'+entry.executorId,3))void this.alert(g,'Anti-Nuke','3 ações sensíveis em 20 segundos pelo executor '+entry.executorId+'. Revise os registros de auditoria. Nenhuma punição automática aplicada.');
   });
-  const tick=()=>{if(!client.isReady())return;this.burst.prune();for(const [k,t] of this.alerts)if(t<Date.now()-minute)this.alerts.delete(k);for(const l of this.store.locks()){const g=client.guilds.cache.get(l.guild);if(g?.available)void this.restore(g);}};
+  client.on(Events.MessageUpdate,(_old,m)=>{if(!m.partial&&m.inGuild())void this.filter(m,true).catch(()=>console.warn('Nyvox Guard: falha ao verificar edição.'));});
+  const tick=()=>{if(!client.isReady())return;this.burst.prune();this.spam.prune();for(const [k,t] of this.alerts)if(t<Date.now()-minute)this.alerts.delete(k);for(const l of this.store.locks()){const g=client.guilds.cache.get(l.guild);if(g?.available)void this.restore(g);}};
   client.once(Events.ClientReady,tick);this.timer=setInterval(tick,30000);this.timer.unref();
  }
  close(){if(this.timer)clearInterval(this.timer);this.store.close();}
@@ -147,10 +174,10 @@ export class Guard{
    const g=await ownerGuild(m.guild,m.author.id),args=(match[2]??'status').trim().split(/\s+/),action=args[0].toLowerCase();
    let response='';
    if(action==='configurar'&&args.length===2){const id=/^<#(\d{17,20})>$/.exec(args[1])?.[1];if(!id)throw new RuleError('Use .guard configurar #canal.');await this.configure(g,id);response='Canal privado configurado.';}
-   else if(['raid','nuke','young'].includes(action)&&args.length===2&&['on','off'].includes(args[1])){await this.toggle(g,action as 'raid'|'nuke'|'young',args[1]==='on');response=action+' '+args[1]+'.';}
+   else if(guardSwitch(action)&&args.length===2&&['on','off'].includes(args[1])){await this.toggle(g,action,args[1]==='on');response=action+' '+args[1]+'.';}
    else if(action==='backup'&&args.length===1){const body=await this.backup(g);await m.author.send({content:'Backup estrutural privado. Guarde o arquivo em segurança.',files:[{attachment:Buffer.from(body),name:'nyvox-backup.json'}],allowedMentions:noMentions});response='Backup salvo e enviado.';}
    else if(action==='baixar'&&args.length===1){const b=this.store.latest(g.id);if(!b)throw new RuleError('Nenhum backup disponível.');await m.author.send({files:[{attachment:Buffer.from(b.body),name:'nyvox-backup.json'}],allowedMentions:noMentions});response='Backup enviado.';}
-   else if(action==='status'&&args.length===1){const c=this.store.get(g.id);response='Canal: '+(c?'<#'+c.channel+'>':'não configurado')+'\nAnti-Raid: '+(c?.raid?'Ativo':'Inativo')+'\nAnti-Nuke: '+(c?.nuke?'Ativo':'Inativo')+'\nContas recentes: '+(c?.young?'Ativo':'Inativo')+'\n\n**Configuração**\n`.guard configurar #canal`\n`.guard raid on/off`\n`.guard nuke on/off`\n`.guard young on/off`\n`.guard backup` • `.guard baixar`\nDashboard: https://nyvox.fadehost.app/guard';}
+   else if(action==='status'&&args.length===1){const c=this.store.get(g.id);response='Canal: '+(c?'<#'+c.channel+'>':'não configurado')+'\nAnti-Raid: '+(c?.raid?'Ativo':'Inativo')+'\nAnti-Nuke: '+(c?.nuke?'Ativo':'Inativo')+'\nContas recentes: '+(c?.young?'Ativo':'Inativo')+'\nAnti-Spam: '+(c?.spam?'Ativo':'Inativo')+'\nLinks externos: '+(c?.links?'Bloqueados':'Permitidos')+'\n\n**Configuração**\n`.guard configurar #canal`\n`.guard raid on/off`\n`.guard nuke on/off`\n`.guard young on/off`\n`.guard spam on/off`\n`.guard links on/off`\n`.guard backup` • `.guard baixar`\nDashboard: https://nyvox.fadehost.app/guard';}
    else throw new RuleError('Use .guard status para ver os comandos.');
    await removeInvocation(m);await m.author.send(guardPanel('Nyvox Guard',response));
   }catch(e){await m.author.send({content:e instanceof RuleError?e.message:'Nyvox Guard: operação não concluída. Confira permissões e DMs.',allowedMentions:noMentions}).catch(()=>{});}

@@ -1,7 +1,7 @@
 import {randomBytes} from 'node:crypto';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {Client} from 'discord.js';
-import {Guard,guardStatus,ownerGuild} from './guard.ts';
+import {Guard,guardStatus,ownerGuild,GUARD_SWITCHES,guardSwitch} from './guard.ts';
 const random=()=>randomBytes(32).toString('hex'),ttl=15*60000;
 const esc=(x:unknown)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const cookie=(req:IncomingMessage,name:string)=>req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1)??'';
@@ -52,7 +52,7 @@ export function guardWeb(client:Client,guard:Guard,env=process.env){
     const guild=client.guilds.cache.get(p.get('guild')??'');if(!guild||!client.isReady()){page(res,403,'Servidor indisponível.');return;}
     const g=await ownerGuild(guild,s.user),action=p.get('action')??'';
     if(action==='configure'&&/^\d{17,20}$/.test(p.get('channel')??''))await guard.configure(g,p.get('channel')!);
-    else if(['raid','nuke','young'].includes(action)&&['0','1'].includes(p.get('enabled')??''))await guard.toggle(g,action as 'raid'|'nuke'|'young',p.get('enabled')==='1');
+    else if(guardSwitch(action)&&['0','1'].includes(p.get('enabled')??''))await guard.toggle(g,action,p.get('enabled')==='1');
     else if(action==='backup')await guard.backup(g);
     else {page(res,400,'Ação inválida.');return;}
     redirect(res,'/guard');return;
@@ -67,7 +67,7 @@ export function guardWeb(client:Client,guard:Guard,env=process.env){
    for(const cached of client.guilds.cache.values()){
     if(cached.ownerId!==s.user)continue;
     try{const g=await ownerGuild(cached,s.user),c=guard.store.get(g.id);
-     const toggles=(['raid','nuke','young'] as const).map(k=>'<form method="post" action="/guard">'+hidden(g.id)+'<input type="hidden" name="action" value="'+k+'"><input type="hidden" name="enabled" value="'+(c?.[k]?0:1)+'"><button>'+esc(({raid:'Anti-Raid',nuke:'Anti-Nuke',young:'Alerta de conta recente'})[k])+' — '+(c?.[k]?'Desativar':'Ativar')+'</button></form>').join('');
+     const toggles=GUARD_SWITCHES.map(k=>'<form method="post" action="/guard">'+hidden(g.id)+'<input type="hidden" name="action" value="'+k+'"><input type="hidden" name="enabled" value="'+(c?.[k]?0:1)+'"><button>'+esc(({raid:'Anti-Raid',nuke:'Anti-Nuke',young:'Alerta de conta recente',spam:'Anti-Spam',links:'Bloqueador de links'})[k])+' — '+(c?.[k]?'Desativar':'Ativar')+'</button></form>').join('');
      cards.push('<section><h2>'+esc(g.name)+'</h2><form method="post" action="/guard">'+hidden(g.id)+'<input type="hidden" name="action" value="configure"><label>Canal privado (ID) <input required pattern="[0-9]{17,20}" name="channel" value="'+esc(c?.channel)+'"></label><button>Salvar</button></form>'+toggles+'<form method="post" action="/guard">'+hidden(g.id)+'<button name="action" value="backup">Criar backup</button></form><a href="/guard/backup?guild='+g.id+'">Baixar último backup</a><p><small>Backup estrutural, sem restauração automática. Anti-Nuke apenas alerta.</small></p></section>');
     }catch{}
    }
