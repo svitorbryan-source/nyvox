@@ -1,5 +1,5 @@
-import {createServer} from 'node:http';
-import type {IncomingMessage,Server,ServerResponse} from 'node:http';
+import type {IncomingMessage,ServerResponse} from 'node:http';
+import type {HostHttp} from './host-http.ts';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import type {ButtonInteraction} from 'discord.js';
@@ -41,7 +41,7 @@ export function activityStartupDiagnostic(error:unknown){
  return '[INICIALIZACAO] Falha inesperada ao iniciar o servidor.';
 }
 const selections=new ActivitySelections();
-let server:Server|undefined,ready=false;
+let activeHost:HostHttp|undefined,ready=false;
 let startupStatus='servidor ainda não inicializado';
 export function activityStatus(){return startupStatus;}
 export function recordActivityStartupFailure(e:unknown){startupStatus=activityStartupDiagnostic(e);}
@@ -84,25 +84,22 @@ export async function exchangeIdentity(code:string,clientId:string,secret?:strin
  if(typeof user.id!=='string'||!/^\d{17,20}$/.test(user.id))throw Error('invalid user');
  return {user:user.id,access_token:token.access_token};
 }
-export async function startActivityServer(store:AppStore,clientId:string){
+export async function startActivityServer(store:AppStore,clientId:string,host:HostHttp){
  if(process.env.NYVOX_ACTIVITY_ENABLED?.trim().toLowerCase()!=='true'){startupStatus='NYVOX_ACTIVITY_ENABLED não está definido como true';console.log('Nyvox Activity: desativada por configuração.');return;}
  const secret=process.env.NYVOX_ACTIVITY_CLIENT_SECRET?.trim();
- const port=Number(process.env.NYVOX_ACTIVITY_PORT||process.env.PORT||3000);
  if(!secret&&clientId!==AUTH_CLIENT_ID)throw new ActivityStartupError('CLIENT_SECRET_AUSENTE','Configure um segredo local para esta aplicação.');
  if(!secret)console.log('Nyvox Activity: autenticação remota pela Vercel; segredo não necessário na FadeHost.');
- if(!Number.isInteger(port)||port<1||port>65535)throw new ActivityStartupError('PORTA_INVALIDA','NYVOX_ACTIVITY_PORT/PORT deve ser um número de 1 a 65535.');
  if(!/^\d{17,20}$/.test(clientId))throw new ActivityStartupError('CLIENT_ID_INVALIDO','O ID da aplicação é inválido.');
- console.log('Nyvox Activity: configuração presente; preparando interface na porta '+port+'.');
+ console.log('Nyvox Activity: configuração presente; preparando interface HTTP.');
  const asset=(name:string)=>{try{return readFileSync(new URL('../site/'+name,import.meta.url),'utf8');}catch{throw new ActivityStartupError('ASSET_AUSENTE','Arquivo necessário da Activity ausente: '+name);}};
  const html=asset('app-preview.html').replace('<script defer src="/app-runtime.js"></script><script defer src="/app-preview.js"></script>','<meta name="discord-client-id" content="'+clientId+'"><script defer src="/app-runtime.js"></script><script defer src="/activity.js"></script>').replace('/app-runtime.js"','/app-runtime.js?v=5"').replace('/app-runtime.css"','/app-runtime.css?v=5"').replace('/app-preview.css"','/app-preview.css?v=5"').replace('Carregando seu projeto…','Conectando ao Discord…').replace('<script defer src="/activity.js">','<script defer src="/activity.js?v=5">');
  const files=new Map([['/',['text/html; charset=utf-8',html]],['/app-runtime.css',['text/css; charset=utf-8',asset('app-runtime.css')]],['/app-preview.css',['text/css; charset=utf-8',asset('app-preview.css')]],['/app-runtime.js',['text/javascript; charset=utf-8',asset('app-runtime.js')]],['/activity.js',['text/javascript; charset=utf-8',await buildActivityBundle()]]]);
- console.log('Nyvox Activity: interface compilada; iniciando servidor HTTP.');
+ console.log('Nyvox Activity: interface compilada; registrando rotas HTTP.');
  let concurrent=0,attempts:number[]=[];
- const instanceServer=createServer(async(req,res)=>{
+ host.setActivity(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=()');
   res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'");
   const path=(req.url??'').split('?')[0];
-  if(req.method==='GET'&&path==='/health'){json(res,200,{ok:true});return;}
   const file=files.get(path);
   if(req.method==='GET'&&file){res.writeHead(200,{'Content-Type':file[0]});res.end(file[1]);return;}
   if(req.method!=='POST'||path!=='/api/activity'){json(res,404,{error:'Não encontrado.'});return;}
@@ -121,8 +118,6 @@ export async function startActivityServer(store:AppStore,clientId:string){
   }catch(e){const code=e instanceof ActivityStartupError?e.code:'AUTENTICACAO';console.warn('Nyvox Activity: '+code);if(!res.headersSent)json(res,400,{error:'Não foi possível autenticar a prévia ('+code+'). Abra novamente no Discord.'});}
   finally{concurrent--;}
  });
- instanceServer.requestTimeout=30000;instanceServer.headersTimeout=10000;instanceServer.maxRequestsPerSocket=100;
- await new Promise<void>((resolve,reject)=>{instanceServer.once('error',reject);instanceServer.listen(port,'0.0.0.0',()=>{instanceServer.off('error',reject);resolve();});});
- server=instanceServer;ready=true;startupStatus='pronta';server.on('error',()=>{ready=false;startupStatus='servidor HTTP indisponível';console.error('Nyvox Activity: servidor indisponível.');});console.log('Nyvox Activity: servidor pronto na porta '+port);
+ activeHost=host;ready=true;startupStatus='pronta';console.log('Nyvox Activity: rotas HTTP prontas.');
 }
-export function closeActivityServer(){ready=false;server?.close();server=undefined;}
+export function closeActivityServer(){ready=false;activeHost?.setActivity();activeHost=undefined;}
