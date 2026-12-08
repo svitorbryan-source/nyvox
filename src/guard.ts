@@ -55,7 +55,15 @@ export function destructiveAction(action:number){return destructive.has(action);
 export function guardPanel(title:string,body:string){
  return {components:[new ContainerBuilder().addTextDisplayComponents(panelText('## '+title)).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText(body))],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
-export async function ownerGuild(g:Guild,user:string){const fresh=await g.fetch();if(fresh.ownerId!==user)throw new RuleError('Somente o dono atual do servidor pode configurar o Guard.');return fresh;}
+export function canManageGuard(ownerId:string,user:string,registered:boolean,admin:boolean){return ownerId===user||(registered&&admin);}
+export async function ownerGuild(g:Guild,user:string){
+ const fresh=await g.fetch();
+ if(fresh.ownerId===user)return fresh;
+ const registered=Boolean(ownerFor(user));
+ const member=registered?await fresh.members.fetch({user,force:true}).catch(()=>null):null;
+ if(!canManageGuard(fresh.ownerId,user,registered,Boolean(member&&!member.user.bot&&member.permissions.has(P.Administrator))))throw new RuleError('Acesso exclusivo ao proprietário do servidor ou aos donos cadastrados do Nyvox com Administrador.');
+ return fresh;
+}
 export async function privateAlertChannel(g:Guild,id:string):Promise<TextChannel>{
  const c=await g.channels.fetch(id,{force:true}),me=await g.members.fetchMe();
  if(c?.type!==ChannelType.GuildText||c.guildId!==g.id||c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel)!==false||!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages]))throw new RuleError('Escolha um canal de texto privado, invisível para @everyone e acessível ao Nyvox.');

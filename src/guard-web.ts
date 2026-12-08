@@ -2,6 +2,7 @@ import {randomBytes} from 'node:crypto';
 import type {IncomingMessage,ServerResponse} from 'node:http';
 import type {Client} from 'discord.js';
 import {Guard,guardStatus,ownerGuild,GUARD_SWITCHES,guardSwitch} from './guard.ts';
+import {ownerFor} from './owners.ts';
 const random=()=>randomBytes(32).toString('hex'),ttl=15*60000;
 const esc=(x:unknown)=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const cookie=(req:IncomingMessage,name:string)=>req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1)??'';
@@ -43,7 +44,7 @@ export function guardWeb(client:Client,guard:Guard,env=process.env){
     }finally{exchanging--;}
    }
    const key=cookie(req,'nyvox_guard_session'),s=sessions.get(key);
-   if(!s){page(res,200,'<section>Área exclusiva do dono do servidor.<p><a href="/guard/login">Entrar com Discord</a></p></section>');return;}
+   if(!s){page(res,200,'<section>Área exclusiva do proprietário do servidor ou dos donos cadastrados do Nyvox com Administrador.<p><a href="/guard/login">Entrar com Discord</a></p></section>');return;}
    const s0=guardStatus(client),hidden=(g:string)=>'<input type="hidden" name="csrf" value="'+s.csrf+'"><input type="hidden" name="guild" value="'+g+'">';
    if(req.method==='POST'&&u.pathname==='/guard'){
     if(req.headers.origin!==origin){page(res,403,'Origem inválida.');return;}
@@ -65,13 +66,13 @@ export function guardWeb(client:Client,guard:Guard,env=process.env){
    if(req.method!=='GET'||u.pathname!=='/guard'){page(res,404,'Não encontrado.');return;}
    const cards=[];
    for(const cached of client.guilds.cache.values()){
-    if(cached.ownerId!==s.user)continue;
+    if(cached.ownerId!==s.user&&!ownerFor(s.user))continue;
     try{const g=await ownerGuild(cached,s.user),c=guard.store.get(g.id);
      const toggles=GUARD_SWITCHES.map(k=>'<form method="post" action="/guard">'+hidden(g.id)+'<input type="hidden" name="action" value="'+k+'"><input type="hidden" name="enabled" value="'+(c?.[k]?0:1)+'"><button>'+esc(({raid:'Anti-Raid',nuke:'Anti-Nuke',young:'Alerta de conta recente',spam:'Anti-Spam',links:'Bloqueador de links'})[k])+' — '+(c?.[k]?'Desativar':'Ativar')+'</button></form>').join('');
      cards.push('<section><h2>'+esc(g.name)+'</h2><form method="post" action="/guard">'+hidden(g.id)+'<input type="hidden" name="action" value="configure"><label>Canal privado (ID) <input required pattern="[0-9]{17,20}" name="channel" value="'+esc(c?.channel)+'"></label><button>Salvar</button></form>'+toggles+'<form method="post" action="/guard">'+hidden(g.id)+'<button name="action" value="backup">Criar backup</button></form><a href="/guard/backup?guild='+g.id+'">Baixar último backup</a><p><small>Backup estrutural, sem restauração automática. Anti-Nuke apenas alerta.</small></p></section>');
     }catch{}
    }
-   page(res,200,'<section>Gateway: '+esc(s0.ping??'indisponível')+' ms · RAM: '+s0.ram+' MB · CPU: '+s0.cpu+'% · uptime: '+s0.uptime+'s</section>'+(cards.join('')||'<section>Nenhum servidor de sua propriedade está disponível.</section>')+'<form method="post" action="/guard">'+hidden('')+'<button name="action" value="logout">Sair</button></form>');
+   page(res,200,'<section>Gateway: '+esc(s0.ping??'indisponível')+' ms · RAM: '+s0.ram+' MB · CPU: '+s0.cpu+'% · uptime: '+s0.uptime+'s</section>'+(cards.join('')||'<section>Nenhum servidor autorizado está disponível.</section>')+'<form method="post" action="/guard">'+hidden('')+'<button name="action" value="logout">Sair</button></form>');
   }catch{if(!res.headersSent)page(res,400,'Operação recusada. Confira suas permissões e configurações. <a href="/guard">Voltar</a>');else res.destroy();}
  };
 }
