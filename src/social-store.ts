@@ -58,6 +58,8 @@ export class SocialStore{
  retry(id:string,now=Date.now()){this.db.prepare('UPDATE social_reminders SET attempts=attempts+1,due=? WHERE id=?').run(now+300000,id);}
  config(g:string,key:string){return (this.db.prepare('SELECT value FROM social_config WHERE guild=? AND key=?').get(g,key) as {value:string}|undefined)?.value;}
  configure(g:string,key:string,value:string){this.db.prepare('INSERT OR REPLACE INTO social_config VALUES(?,?,?)').run(g,key,value);}
+ reviewPanel(g:string){const value=this.config(g,'reviewPanel');if(!value)return;const p=JSON.parse(value) as {channel:string,message:string};return p;}
+ setReviewPanel(g:string,channel:string,message:string){this.configure(g,'reviewPanel',JSON.stringify({channel,message}));}
  feedbackReady(g:string,u:string,now=Date.now()){const r=this.db.prepare('SELECT created FROM social_feedback WHERE guild=? AND user=?').get(g,u);return !r||now-Number(r.created)>=DAY;}
  feedbackMark(g:string,u:string,now=Date.now()){this.db.prepare('INSERT OR REPLACE INTO social_feedback VALUES(?,?,?)').run(g,u,now);}
  prune(now=Date.now()){this.db.prepare('DELETE FROM social_chat_seen WHERE created<?').run(now-2*DAY);this.db.prepare('DELETE FROM social_chat WHERE day<?').run(dateKey(now-62*DAY));}

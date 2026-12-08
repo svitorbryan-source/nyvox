@@ -5,7 +5,9 @@ import {RuleError} from './economy.ts';
 import {endTime} from './schedule.ts';
 import {embed} from './views.ts';
 import {containerPayload} from './container-view.ts';
-import {commandReply} from './command-cleanup.ts';
+import {commandReply,removeInvocation} from './command-cleanup.ts';
+import {authorizePanelPublication} from './owners.ts';
+import {reviewPanel,reviewPost,reviewModal,reviewComment,reviewRating} from './reviews.ts';
 const noMentions={parse:[] as []};
 const cmds=/^\.(afk|rep|rankrep|rankchat|invites|aniversario|stats|feedback|staffon|lembrete)(?:\s+([\s\S]*))?$/i;
 export const socialCommandName=(s:string)=>cmds.test(s.trim());
@@ -23,11 +25,13 @@ export class Social{
  private queues=new Map<string,Promise<void>>();
  private notices=new Map<string,number>();
  private feedbackBusy=new Set<string>();
+ private reviewPublishing=new Set<string>();
  private timer:ReturnType<typeof setInterval>|undefined;
  private busy=false;
  private store:SocialStore;
  private blocked:(g:string,c:string)=>boolean;
- constructor(store:SocialStore,blocked:(g:string,c:string)=>boolean){this.store=store;this.blocked=blocked;}
+ private audit:(id:string,g:string,u:string,action:string)=>void;
+ constructor(store:SocialStore,blocked:(g:string,c:string)=>boolean,audit:(id:string,g:string,u:string,action:string)=>void=()=>{}){this.store=store;this.blocked=blocked;this.audit=audit;}
  close(){if(this.timer)clearInterval(this.timer);this.store.close();}
  private async snapshot(g:Guild):Promise<Snapshot|undefined>{
  try{if(!g.members.me?.permissions.has(P.ManageGuild))return;const items=await g.invites.fetch();return new Map(items.map(x=>[x.code,{uses:x.uses??0,inviter:x.inviterId??undefined}]));}catch{return;}
@@ -52,7 +56,33 @@ export class Social{
  const lines:string[]=[];for(const u of m.mentions.users.values()){if(u.id===m.author.id||lines.length>=3)continue;const a=this.store.afk(m.guildId,u.id),key=m.guildId+':'+m.channelId+':'+u.id;if(a&&Date.now()-(this.notices.get(key)??0)>60000){this.notices.set(key,Date.now());lines.push('💤 <@'+u.id+'> está AFK: '+safe(a.reason)+' · <t:'+Math.floor(a.created/1000)+':R>');}}
  if(lines.length&&m.channel.isSendable())await m.channel.send({content:lines.join('\n'),allowedMentions:noMentions}).catch(()=>{});
  }
- private async feedbackChannel(g:Guild){const id=this.store.config(g.id,'feedback');if(!id)return;const c=await g.channels.fetch(id).catch(()=>null);const me=g.members.me;if(c?.type!==ChannelType.GuildText||!me||c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel)||!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages])||this.blocked(g.id,c.id))return;return c;}
+ private async reviewChannel(g:Guild,id:string){
+ const c=await g.channels.fetch(id).catch(()=>null),me=g.members.me;
+ if(c?.type!==ChannelType.GuildText||!me||!c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel)||!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory])||this.blocked(g.id,c.id))return;
+ return c;
+ }
+ private async publishReview(m:Message<true>){
+ const g=m.guild,u=m.author.id,notify=(content:string)=>m.author.send({content,allowedMentions:noMentions}).catch(()=>{});
+ try{
+ authorizePanelPublication(u,m.member?.permissions.has(P.ManageGuild)??false);
+ if(!m.deletable)throw new RuleError('Conceda Gerenciar mensagens ao Nyvox para ocultar o comando.');
+ const channel=await this.reviewChannel(g,m.channelId);if(!channel)throw new RuleError('Use um canal de texto público com acesso ao Nyvox.');
+ if(this.reviewPublishing.has(g.id))throw new RuleError('Já existe uma publicação em andamento.');
+ this.reviewPublishing.add(g.id);
+ try{
+ const previous=this.store.reviewPanel(g.id),payload=reviewPanel(g.name);
+ const existing=previous?.channel===channel.id?await channel.messages.fetch(previous.message).catch(()=>null):null;
+ if(existing?.author.id===m.client.user.id){await existing.edit(payload);this.audit(m.id,g.id,u,'Painel de avaliações atualizado');}
+ else{
+ const posted=await channel.send({...payload,nonce:m.id,enforceNonce:true});
+ this.store.setReviewPanel(g.id,channel.id,posted.id);
+ this.audit(m.id,g.id,u,'Painel de avaliações publicado');
+ if(previous&&previous.channel!==channel.id){const old=await g.channels.fetch(previous.channel).catch(()=>null);if(old?.type===ChannelType.GuildText){const message=await old.messages.fetch(previous.message).catch(()=>null);if(message?.author.id===m.client.user.id)await message.delete().catch(()=>{});}}
+ }
+ if(!await removeInvocation(m))await notify('Painel publicado, mas não consegui apagar o comando.');
+ }finally{this.reviewPublishing.delete(g.id);}
+ }catch(e){await notify(e instanceof RuleError?e.message:'Não foi possível publicar o painel de avaliações.');}
+ }
  private rank(rows:{user:string,total:number}[],unit:string){return rows.map((r,i)=> (['🥇','🥈','🥉'][i]??(i+1)+'º')+' <@'+r.user+'> — **'+r.total+' '+unit+'**').join('\n')||'Ainda não há registros.';}
  private chatPanel(g:string,period:string,u:string){const buttons=new ActionRowBuilder<ButtonBuilder>().addComponents(...Object.entries(periods).map(([key,label])=>new ButtonBuilder().setCustomId('social:chat:'+u+':'+key).setLabel(label).setStyle(period===key?ButtonStyle.Primary:ButtonStyle.Secondary)));return containerPayload([embed('📊 Ranking de mensagens',periods[period]+'\n\n'+this.rank(this.store.rankChat(g,period),'mensagens')+'\n\n-# Apenas canais públicos monitorados a partir da ativação.')],[buttons],{accent:0x8654ca});}
  async command(m:Message<true>){
@@ -69,10 +99,11 @@ export class Social{
  case 'invites':{const r=this.store.invites(g.id,u);await send('🔗 Seus convites','**Membros ativos:** '+r.active+'\n**Membros que saíram:** '+(r.total-r.active)+'\n**Entradas atribuídas:** '+r.total+'\n-# Apenas convites identificados desde a ativação; atribuições ambíguas não são contabilizadas.'+(!this.snapshots.has(g.id)?'\n⚠️ Rastreamento indisponível neste momento. Verifique Gerenciar servidor.':''));break;}
  case 'aniversario':{if(arg.toLowerCase()==='remover'){this.store.clearBirthday(g.id,u);await send('🎂 Aniversário removido','Seu cadastro foi apagado.');break;}const b=birthdayDate(arg);this.store.setBirthday(g.id,u,b.day,b.month);await send('🎂 Aniversário cadastrado','**Data:** '+String(b.day).padStart(2,'0')+'/'+String(b.month).padStart(2,'0')+'\nVocê receberá uma felicitação por DM. Use .aniversario remover para apagar.');break;}
  case 'stats':{const presence=m.client.options.intents.has(GatewayIntentBits.GuildPresences),online=presence?String(g.members.cache.filter(x=>!x.user.bot&&['online','idle','dnd'].includes(x.presence?.status??'')).size)+' (cache)':'Indisponível';await send('💜 '+safe(g.name)+' — Estatísticas','**Membros:** '+g.memberCount+'\n**Online:** '+online+'\n**Em call:** '+g.voiceStates.cache.filter(x=>Boolean(x.channelId)&&!x.member?.user.bot).size+'\n**Mensagens hoje:** '+this.store.chatToday(g.id)+'\n**Bots:** '+g.members.cache.filter(x=>x.user.bot).size+' (cache)\n**Impulsos:** '+(g.premiumSubscriptionCount??'Indisponível'));break;}
- case 'feedback':{if(arg.startsWith('configurar ')){admin();const id=idOf(arg.slice(11)),c=id?await g.channels.fetch(id).catch(()=>null):null,me=g.members.me;if(c?.type!==ChannelType.GuildText||!me||c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel)||!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages])||this.blocked(g.id,c.id))throw new RuleError('Use .feedback configurar #canal-privado com acesso ao bot.');this.store.configure(g.id,'feedback',c.id);await send('✅ Feedback configurado','Destino: <#'+c.id+'>');break;}
- if(!await this.feedbackChannel(g))throw new RuleError('Feedback ainda não configurado pela administração.');if(!this.store.feedbackReady(g.id,u))throw new RuleError('Você já enviou uma avaliação nas últimas 24 horas.');
- const row=new ActionRowBuilder<ButtonBuilder>().addComponents(...[1,2,3,4,5].map(n=>new ButtonBuilder().setCustomId('social:feedback:'+u+':'+n).setLabel(String(n)).setEmoji('⭐').setStyle(ButtonStyle.Secondary)));
- await commandReply(m,containerPayload([embed('📝 Avalie a comunidade','Selecione uma nota de 1 a 5. Sua avaliação identificada será encaminhada apenas ao canal privado configurado.')],[row],{accent:0x8654ca}));break;}
+ case 'feedback':{
+ if(arg.toLowerCase()==='painel'){await this.publishReview(m);break;}
+ if(arg)throw new RuleError('Use .feedback para abrir o painel de avaliações.');
+ const panel=this.store.reviewPanel(g.id);if(!panel||!await this.reviewChannel(g,panel.channel))throw new RuleError('O painel de avaliações ainda não está disponível.');
+ await send('Avaliações da comunidade','[Abrir painel de avaliações](https://discord.com/channels/'+g.id+'/'+panel.channel+'/'+panel.message+')');break;}
  case 'staffon':{if(arg.startsWith('configurar ')){admin();const ids=arg.slice(11).trim().split(/\s+/).map(idOf);if(!ids.length||ids.length>10||ids.some(id=>!id||id===g.id||!g.roles.cache.has(id)))throw new RuleError('Use .staffon configurar @cargo (até 10).');this.store.configure(g.id,'staff',ids.join(','));await send('✅ Equipe configurada','Cargos cadastrados.');break;}
  const ids=this.store.config(g.id,'staff')?.split(',')??g.roles.cache.filter(r=>/^(staff|equipe|helper)$/i.test(r.name)).map(r=>r.id);
  if(!ids.length)throw new RuleError('A administração precisa configurar os cargos com .staffon configurar @cargo.');
@@ -87,16 +118,38 @@ export class Social{
  async interaction(i:Interaction){
  if(!(i.isButton()||i.isModalSubmit())||!i.customId.startsWith('social:'))return false;
  try{
- const [,kind,user,value]=i.customId.split(':');
- if(!i.inCachedGuild()||i.user.id!==user){await i.reply({content:'Este painel pertence a outro membro.',flags:MessageFlags.Ephemeral});return true;}
- if(kind==='chat'&&i.isButton()&&Object.hasOwn(periods,value)){await i.update(this.chatPanel(i.guildId,value,user));return true;}
- if(!/^[1-5]$/.test(value)||!['feedback','feedbackform'].includes(kind))throw new RuleError('Opção inválida.');
+ const [,kind,user,value,panelId]=i.customId.split(':');
+ if(!i.inCachedGuild()||i.user.bot)throw new RuleError('Use o painel no servidor.');
+ if(kind==='chat'&&i.isButton()&&Object.hasOwn(periods,value)){
+ if(i.user.id!==user)throw new RuleError('Este painel pertence a outro membro.');
+ await i.update(this.chatPanel(i.guildId,value,user));return true;}
+ if(kind==='review'&&i.isButton()){
+ const panel=this.store.reviewPanel(i.guildId);
+ if(!panel||panel.channel!==i.channelId||panel.message!==i.message.id||i.message.author.id!==i.client.user.id||this.blocked(i.guildId,i.channelId))throw new RuleError('Abra o painel de avaliações atual.');
+ if(!this.store.feedbackReady(i.guildId,i.user.id))throw new RuleError('Você já enviou uma avaliação nas últimas 24 horas.');
+ await i.showModal(reviewModal(i.user.id,reviewRating(user),panel.message));return true;
+ }
+ if(kind==='reviewform'&&i.isModalSubmit()){
+ if(i.user.id!==user)throw new RuleError('Este formulário pertence a outro membro.');
+ const panel=this.store.reviewPanel(i.guildId);
+ if(!panel||panel.channel!==i.channelId||panel.message!==panelId)throw new RuleError('Abra o painel de avaliações atual.');
+ const key=i.guildId+':'+user;
+ if(this.feedbackBusy.has(key))throw new RuleError('Avaliação em processamento.');this.feedbackBusy.add(key);
+ try{
  if(!this.store.feedbackReady(i.guildId,user))throw new RuleError('Você já enviou uma avaliação nas últimas 24 horas.');
- if(kind==='feedback'&&i.isButton()){await i.showModal(new ModalBuilder().setCustomId('social:feedbackform:'+user+':'+value).setTitle('Avalie a comunidade').addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('comment').setLabel('Comentário (opcional)').setStyle(TextInputStyle.Paragraph).setMaxLength(500).setRequired(false))));return true;}
- if(kind==='feedbackform'&&i.isModalSubmit()){
- const key=i.guildId+':'+user;if(this.feedbackBusy.has(key))throw new RuleError('Avaliação em processamento.');this.feedbackBusy.add(key);
- try{await i.deferReply({flags:MessageFlags.Ephemeral});const c=await this.feedbackChannel(i.guild);if(!c)throw new RuleError('Canal privado indisponível.');await c.send(containerPayload([embed('📝 Novo feedback','**Membro:** <@'+user+'>\n**Nota:** '+value+'/5\n**Comentário:** '+safe(i.fields.getTextInputValue('comment')||'Sem comentário'))],[],{accent:0x8654ca}));this.store.feedbackMark(i.guildId,user);await i.editReply('✅ Sua avaliação foi enviada.');}finally{this.feedbackBusy.delete(key);}
- return true;}
+ const rating=reviewRating(value),comment=reviewComment(i.fields.getTextInputValue('comment'));
+ await i.deferReply({flags:MessageFlags.Ephemeral});
+ const c=await this.reviewChannel(i.guild,panel.channel);if(!c)throw new RuleError('Canal de avaliações indisponível.');
+ const current=this.store.reviewPanel(i.guildId);if(current?.message!==panel.message||current.channel!==panel.channel)throw new RuleError('Abra o painel de avaliações atual.');
+ const member=i.member;
+ const post=reviewPost(i.guild.name,user,member.displayName,member.displayAvatarURL(),rating,comment);
+ await c.send({...post,nonce:i.id,enforceNonce:true});
+ this.store.feedbackMark(i.guildId,user);
+ await i.editReply('Sua avaliação foi publicada. Obrigado pela participação!');
+ }finally{this.feedbackBusy.delete(key);}
+ return true;
+ }
+ throw new RuleError('Opção indisponível. Abra o painel atual.');
  }catch(e){const content=e instanceof RuleError?e.message:'Não foi possível concluir.';if(i.deferred)await i.editReply(content).catch(()=>{});else if(!i.replied)await i.reply({content,flags:MessageFlags.Ephemeral}).catch(()=>{});}
  return true;
  }

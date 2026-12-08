@@ -1,0 +1,8 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {MessageFlags} from 'discord.js';
+import {reviewPanel,reviewPost,reviewModal,reviewComment,reviewRating} from '../src/reviews.ts';
+import {SocialStore,DAY} from '../src/social-store.ts';
+test('painel público V2, cinco notas e formulário obrigatório',()=>{const p=reviewPanel('Vexora');assert.equal(p.flags,MessageFlags.IsComponentsV2);const j=JSON.stringify(p.components);for(let n=1;n<=5;n++)assert(j.includes('social:review:'+n));assert(j.includes('públicos'));const m=reviewModal('123',3,'456').toJSON();assert.equal(m.custom_id,'social:reviewform:123:3:456');assert(JSON.stringify(m).includes('"required":true'));assert.throws(()=>reviewRating('6'));assert.throws(()=>reviewComment('  '));assert.throws(()=>reviewComment('https://example.com'));});
+test('avaliação V2 com avatar, autor e nota, sem pings',()=>{const post=reviewPost('Vexora','123','Membro','https://cdn.discordapp.com/embed/avatars/0.png',4,'Boa comunidade @everyone',0);const j=JSON.stringify(post.components);assert(j.includes('★★★★☆'));assert(j.includes('avatars/0.png'));assert(j.includes('<@123>'));assert(j.includes('Boa comunidade'));assert.deepEqual(post.allowedMentions.parse,[]);assert.equal(post.flags,MessageFlags.IsComponentsV2);});
+test('painel por servidor e cooldown de feedback',()=>{const s=new SocialStore(':memory:');try{s.setReviewPanel('g','c','m');assert.deepEqual(s.reviewPanel('g'),{channel:'c',message:'m'});assert.equal(s.reviewPanel('h'),undefined);s.feedbackMark('g','u',0);assert(!s.feedbackReady('g','u',DAY-1));assert(s.feedbackReady('g','u',DAY));assert(s.feedbackReady('h','u',1));}finally{s.close();}});

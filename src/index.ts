@@ -79,7 +79,7 @@ const biox=new BioxLinks(path);
 const client=new Client({intents:[GatewayIntentBits.Guilds,...(welcomeIntentEnabled()?[GatewayIntentBits.GuildMembers]:[]),GatewayIntentBits.GuildMessages,GatewayIntentBits.GuildInvites,...(process.env.NYVOX_SOCIAL_PRESENCE==='true'?[GatewayIntentBits.GuildPresences]:[]),GatewayIntentBits.MessageContent,GatewayIntentBits.GuildModeration,GatewayIntentBits.GuildVoiceStates,GatewayIntentBits.AutoModerationExecution],partials:[Partials.Message],allowedMentions:{parse:[]}});
 const channelMod=new ChannelModStore(path);
 const voicePanels=new VoicePanels(new VoicePanelStore(path),communityBlocked);
-const social=new Social(new SocialStore(path),staffPanelBlocked);
+const social=new Social(new SocialStore(path),staffPanelBlocked,(id,g,u,action)=>db.audit(id,g,u,action));
 social.attach(client);
 voicePanels.attach(client);
 staffRank.attach(client);
