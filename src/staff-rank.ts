@@ -48,6 +48,15 @@ export function staffRankView(rows:StaffRankRow[]){
  else c.addTextDisplayComponents(panelText(rows.slice(0,10).map((r,i)=>(medals[i]??'#'+(i+1))+' | <@'+r.member+'>\n**'+r.points+' Pontos**\n'+'\x60'+r.messages+' msgs | '+r.tickets+' tickets | '+r.punishments+' punições\x60').join('\n\n')));
  return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
+// Discord may supply numeric component IDs; those are not part of the visual payload.
+export function sameRankComponents(a:unknown,b:unknown){
+ function canonical(v:unknown):unknown{
+  if(Array.isArray(v))return v.map(canonical);
+  if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).filter(([k,x])=>k!=='id'&&x!==undefined).sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>[k,canonical(x)]));
+  return v;
+ }
+ return JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+}
 export function staffRankRoleIds(input:string){
  const args=input.trim().split(/\s+/).filter(Boolean);
  const ids=args.map(x=>/^<@&(\d{17,20})>$/.exec(x)?.[1]??(snow.test(x)?x:''));
@@ -63,9 +72,11 @@ export class StaffRank{
  private tickets:Pick<TicketStore,'config'>;
  private blocked:(g:string,c:string)=>boolean;
  private busy=new Set<string>();
+ private ticking=false;
  private timer?:ReturnType<typeof setInterval>;
  constructor(store:StaffRankStore,tickets:Pick<TicketStore,'config'>,blocked:(g:string,c:string)=>boolean){this.store=store;this.tickets=tickets;this.blocked=blocked;}
  observe(m:Message<true>){
+  if(m.content.startsWith('.'))return;
   const roles=this.store.roles(m.guildId);
   if(roles.length&&staffRankMessageEligible(m,roles,this.blocked))this.store.countMessage(m.guildId,m.author.id,m.id,m.createdTimestamp);
  }
@@ -132,13 +143,17 @@ export class StaffRank{
    const m=await c.messages.fetch(cfg.message).catch(()=>null);
    if(m?.author.id!==me.id)return;
    const roles=this.store.roles(g.id);
-   await m.edit(staffRankView(await this.ranked(g,roles)));
+   const payload=staffRankView(await this.ranked(g,roles));
+   if(!sameRankComponents(m.components.map(c=>c.toJSON()),payload.components.map(c=>c.toJSON())))await m.edit(payload);
   }finally{this.busy.delete(g.id);}
  }
  private async tick(client:Client){
-  if(!client.isReady())return;
-  this.store.prune();
-  for(const g of client.guilds.cache.values())if(g.available)await this.refresh(g).catch(()=>{console.warn('Ranking staff: atualização indisponível.');});
+  if(this.ticking||!client.isReady())return;
+  this.ticking=true;
+  try{
+   this.store.prune();
+   for(const g of client.guilds.cache.values())if(g.available)await this.refresh(g).catch(()=>{console.warn('Ranking staff: atualização indisponível.');});
+  }finally{this.ticking=false;}
  }
  attach(client:Client){
   client.once(Events.ClientReady,()=>{void this.tick(client).catch(()=>{});});

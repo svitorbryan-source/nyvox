@@ -122,13 +122,18 @@ export async function refreshCurrentChangelog(g:Guild,store:ChangelogStore){
   revised.add(key);return true;
  }finally{busy.delete(g.id);}
 }
+let autoRunning=false;
 export async function autoChangelogs(client:Client,store:ChangelogStore){
- for(const g of client.guilds.cache.values()){
-  try{
-   await discoverChangelog(g,store);
-   if(!await publishChangelog(g,store))await refreshCurrentChangelog(g,store);
-  }catch{console.warn('Nyvox: publicação de changelog indisponível; será tentada novamente.');}
- }
+ if(autoRunning)return;
+ autoRunning=true;
+ try{
+  for(const g of client.guilds.cache.values()){
+   try{
+    await discoverChangelog(g,store);
+    if(!await publishChangelog(g,store))await refreshCurrentChangelog(g,store);
+   }catch{console.warn('Nyvox: publicação de changelog indisponível; será tentada novamente.');}
+  }
+ }finally{autoRunning=false;}
 }
 export async function changelogInteraction(i:ChatInputCommandInteraction,store:ChangelogStore){
  if(i.commandName!=='changelog')return false;
