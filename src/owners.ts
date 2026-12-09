@@ -51,3 +51,7 @@ export function authorizePanelPublication(userId:string,canManageGuild:boolean,e
  if(!canManageGuild)throw new RuleError('Gerenciar servidor é necessário para publicar este painel.');
  return owner;
 }
+
+export function teamUserIds(env:Env=configuredEnv()){
+ return TEAM.flatMap(t=>{const id=env[t.key]?.trim();return id&&/^\d{17,20}$/.test(id)&&ownerFor(id,env)?.key===t.key?[id]:[];});
+}

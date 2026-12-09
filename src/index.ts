@@ -52,6 +52,7 @@ import {Partnerships} from './partnerships.ts';
 import {StaffRank,StaffRankStore} from './staff-rank.ts';
 import {StaffPanelStore,staffPanelCommand,staffPanelInteraction} from './staff-panel.ts';
 import {serverPanelCommand,recruitmentInteraction,RecruitmentStore} from './server-panels.ts';
+import {staffInfoCommand,staffInfoInteraction} from './staff-information.ts';
 import {WelcomeStore,welcomeCommand,attachWelcome,welcomeIntentEnabled} from './welcome.ts';
 import {Social} from './social.ts';
 import {SocialStore} from './social-store.ts';
@@ -105,6 +106,7 @@ client.once(Events.ClientReady,async c=>{
 });
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
+  if(i.isButton()&&await staffInfoInteraction(i,staffPanelBlocked))return;
   if(await partnerships.interaction(i))return;
   if(await social.interaction(i))return;
   if(i.isStringSelectMenu()&&await staffPanelInteraction(i,staffPanel,staffPanelBlocked))return;
@@ -303,6 +305,7 @@ client.on(Events.MessageCreate,async m=>{
     if(await moderationCommand(m,moderation,staffLogs))return;
     if(await welcomeCommand(m,welcome,communityBlocked))return;
     if(await staffPanelCommand(m,staffPanel,staffPanelBlocked))return;
+    if(await staffInfoCommand(m,staffPanelBlocked,(id,g,u,action)=>db.audit(id,g,u,action)))return;
     if(await serverPanelCommand(m,communityBlocked,recruitment))return;
     if(await communityCommand(m,community,db,communityBlocked))return;
     if(await publishSay(m,(id,g,u)=>{db.audit(id,g,u,'Mensagem .say publicada');db.activity(g,u);}))return;
