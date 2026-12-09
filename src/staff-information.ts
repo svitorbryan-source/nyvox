@@ -1,6 +1,6 @@
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MessageFlags,PermissionFlagsBits as P} from 'discord.js';
 import type {Message,ButtonInteraction,TextChannel} from 'discord.js';
-import {panelText,panelSeparator} from './panel-style.ts';
+import {panelText,panelSeparator,staffPanelNotice} from './panel-style.ts';
 import {authorizePanelPublication,teamUserIds} from './owners.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import {RuleError} from './economy.ts';
@@ -87,8 +87,8 @@ export async function staffInfoCommand(m:Message<true>,blocked:Blocked,audit:(id
  if(!m.deletable||!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ManageMessages]))throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens e Gerenciar mensagens.');
  await c.send({...staffInfoPanel(),nonce:m.id,enforceNonce:true});
  audit(m.id,m.guildId,m.author.id,'Painel de informações da staff publicado');
- if(!await removeInvocation(m))await m.author.send({content:'Painel publicado, mas não consegui apagar o comando.',allowedMentions:noMentions}).catch(()=>{});
- }catch(e){await m.author.send({content:e instanceof RuleError?e.message:'Não foi possível publicar as informações.',allowedMentions:noMentions}).catch(()=>{});}
+ if(!await removeInvocation(m))await m.author.send(staffPanelNotice('Informações da staff','Painel publicado, mas não consegui apagar o comando.')).catch(()=>{});
+ }catch(e){await m.author.send(staffPanelNotice('Não foi possível publicar',e instanceof RuleError?e.message:'Não foi possível publicar as informações.')).catch(()=>{});}
  return true;
 }
 export async function staffInfoInteraction(i:ButtonInteraction,blocked:Blocked){
@@ -99,6 +99,6 @@ export async function staffInfoInteraction(i:ButtonInteraction,blocked:Blocked){
  const p=kind==='punicoes'?punishmentInfoPanel():kind==='cargos'?rolesInfoPanel():null;
  if(!p)throw new RuleError('Opção inválida.');
  await i.reply({...p,flags:MessageFlags.IsComponentsV2|MessageFlags.Ephemeral});
- }catch(e){if(!i.replied&&!i.deferred)await i.reply({content:e instanceof RuleError?e.message:'Não foi possível consultar as informações.',flags:MessageFlags.Ephemeral,allowedMentions:noMentions}).catch(()=>{});}
+ }catch(e){if(!i.replied&&!i.deferred)await i.reply({...staffPanelNotice('Não foi possível consultar',e instanceof RuleError?e.message:'Não foi possível consultar as informações.'),flags:MessageFlags.IsComponentsV2|MessageFlags.Ephemeral}).catch(()=>{});}
  return true;
 }

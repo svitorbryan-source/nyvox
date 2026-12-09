@@ -1,4 +1,4 @@
-import {ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,TextDisplayBuilder,SectionBuilder,ThumbnailBuilder,SeparatorBuilder,SeparatorSpacingSize,escapeMarkdown} from 'discord.js';
+import {ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,TextDisplayBuilder,SectionBuilder,ThumbnailBuilder,SeparatorBuilder,SeparatorSpacingSize,MessageFlags,escapeMarkdown} from 'discord.js';
 import {readFileSync} from 'node:fs';
 export const PANEL_COLOR=0xc4c4c4;
 export type Artwork='geral'|'recado'|'sorteio'|'ticket'|'changelog'|'microbit'|'server'|'automation'|'cloud'|'rich'|'appbuilder'|'showcase'|'sugestoes'|'eventos';
@@ -35,3 +35,9 @@ export function panelHeader(kind:Artwork,title:string,thumbnail?:string,allowBan
 }
 export function panelSeparator(){return new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);}
 export function panelText(content:string){return new TextDisplayBuilder().setContent(content);}
+
+// Staff panel notices follow the same V2-only format as the published panels.
+export function staffPanelNotice(title:string,body:string){
+ const container=new ContainerBuilder().setAccentColor(0x8b5cf6).addTextDisplayComponents(panelText('## '+escapeMarkdown(title))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText(body));
+ return {components:[container],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
+}

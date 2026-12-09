@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageFlags} from 'discord.js';
-import {staffInfoCommandName,staffInfoPanel,punishmentInfoPanel,rolesInfoPanel,ROLE_GROUPS,PUNISHMENTS} from '../src/staff-information.ts';
+import type {ButtonInteraction,Message} from 'discord.js';
+import {staffInfoCommand,staffInfoInteraction,staffInfoCommandName,staffInfoPanel,punishmentInfoPanel,rolesInfoPanel,ROLE_GROUPS,PUNISHMENTS} from '../src/staff-information.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 import {PUBLIC_CATEGORIES} from '../src/help.ts';
 import {teamUserIds} from '../src/owners.ts';
@@ -22,4 +23,17 @@ test('tabela é informativa, com escalonamento e limites de componentes',()=>{
  const p=punishmentInfoPanel(),j=p.components[0].toJSON(),s=JSON.stringify(j);assert.equal(PUNISHMENTS.length,4);
  for(const item of ['Infrações graves','Infrações moderadas','Infrações leves','Flood / spam','Off-topic','3h → 7h → 12h','Não aplique punições automaticamente'])assert(s.includes(item));
  assert(j.components.length<20);assert.equal(p.flags,MessageFlags.IsComponentsV2);assert.deepEqual(p.allowedMentions.parse,[]);
+});
+
+test('informações: erros de comando e de botão também usam containers V2',async()=>{
+ const notices:unknown[]=[];
+ const mock={content:'.informações',author:{id:'invalid',send:async(p:unknown)=>{notices.push(p);}}};
+ assert(await staffInfoCommand(mock as unknown as Message<true>,()=>false,()=>{}));
+ const notice=notices[0] as ReturnType<typeof staffInfoPanel>;
+ assert.equal(notice.flags,MessageFlags.IsComponentsV2);assert(!('embeds' in notice));assert(!('content' in notice));
+ assert.equal(notice.components[0].toJSON().type,17);
+ const i={customId:'nyvox:staffinfo:cargos',inCachedGuild:()=>false,replied:false,deferred:false,reply:async(p:unknown)=>{notices.push(p);}};
+ assert(await staffInfoInteraction(i as unknown as ButtonInteraction,()=>false));
+ const reply=notices[1] as ReturnType<typeof staffInfoPanel>;
+ assert.equal(reply.flags,MessageFlags.IsComponentsV2|MessageFlags.Ephemeral);assert(!('content' in reply));assert(!('embeds' in reply));assert.equal(reply.components[0].toJSON().type,17);
 });
