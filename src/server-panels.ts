@@ -190,9 +190,9 @@ async function destinationFor(g:Guild,id:string,blocked:(g:string,c:string)=>boo
 }
 const publishing=new Set<string>();
 export function parseServerPanelCommand(content:string){
- const match=/^\.\s*(regra\s+staff|regras|painel\s+vagas|vagas|abrir\s+vagas|fechar\s+vagas)(?:\s+([\s\S]*))?$/i.exec(content.trim());
+ const match=/^\.\s*(regras?\s+staff|regras|painel\s+vagas|vagas|abrir\s+vagas|fechar\s+vagas)(?:\s+([\s\S]*))?$/i.exec(content.trim());
  if(!match)return null;
- const name=match[1].toLowerCase().replace(/\s+/g,' ');
+ const name=match[1].toLowerCase().replace(/\s+/g,' ').replace(/^regras staff$/,'regra staff');
  return {command:name==='vagas'?'painel vagas':name,args:(match[2]??'').trim()};
 }
 export function recruitmentDestination(args:string,saved?:string){
