@@ -3,7 +3,6 @@ import { Client, Events, REST, Routes, GatewayIntentBits, Partials, MessageFlags
 import {TicketStore} from './ticket-store.ts';
 import {ticketInteraction,refreshTicketPanels} from './tickets.ts';
 import {ChangelogStore,autoChangelogs,changelogInteraction,manualChangelog} from './changelog.ts';
-import {VERSION} from './release.ts';
 import {helpInteraction} from './help.ts';
 import {publishBioxPromo} from './biox-promo.ts';
 import {publishSay} from './say.ts';
@@ -92,7 +91,7 @@ attachWelcome(client,welcome,communityBlocked);
 let hostHttp:HostHttp|undefined;
 try{hostHttp=await startHostHttp(()=>client.isReady());hostHttp.setGuard(guardWeb(client,guard));}catch(e){console.error('Nyvox HTTP: '+activityStartupDiagnostic(e));}
 client.once(Events.ClientReady,c=>{if(!hostHttp){recordActivityStartupFailure(new Error('HTTP indisponível'));return;}void startActivityServer(apps,c.user.id,hostHttp).catch(e=>{recordActivityStartupFailure(e);console.error('Nyvox Activity: '+activityStartupDiagnostic(e));});});
-client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('/ajuda | Nyvox V'+VERSION, {type:ActivityType.Playing});});
+client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('Spotify', {type:ActivityType.Listening});});
 client.once(Events.ClientReady,async c=>{
   if(process.env.NYVOX_REGISTER_SLASH==='false')return;
   try{
