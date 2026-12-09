@@ -64,7 +64,6 @@ export const ROLE_GROUPS=[
  ['Overseer','Supervisiona as ações da gestão, acompanha casos complexos e encaminha decisões que exigem a direção.']
  ]},
  {title:'Cargos da Direção',roles:[
- ['Infinity','Cargo de confiança da direção. Atribuições específicas são definidas pela liderança.'],
  ['Manager','Coordena toda a staff e a operação do servidor. Deve ser procurado quando os responsáveis anteriores não conseguirem resolver o assunto.'],
  ['Executive','Acompanha a direção, organiza decisões estratégicas e supervisiona projetos e o desempenho da gestão.'],
  ['Co-Leader','Auxilia os Leaders na liderança geral, coordena a direção e supervisiona projetos, eventos e o desenvolvimento da comunidade.']

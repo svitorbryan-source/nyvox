@@ -14,9 +14,9 @@ test('hierarquia inclui cargos reais e menciona somente os leaders',()=>{
  const ids=['111111111111111111','222222222222222222','333333333333333333'];
  const env={NYVOX_OWNER_HZ_ID:ids[0],NYVOX_OWNER_JK_ID:ids[1],NYVOX_OWNER_K4_ID:ids[2]};assert.deepEqual(teamUserIds(env),ids);
  const p=rolesInfoPanel(ids),j=JSON.stringify(p.components);
- for(const name of ['Helper','Suporte','Moderador','Head Moderador','Supervisor','Administrador','Overseer','Infinity','Manager','Executive','Co-Leader','Leaders'])assert(j.includes(name));
- assert.equal(ROLE_GROUPS.flatMap(g=>g.roles).length,11);assert.equal((j.match(/<@\d+>/g)||[]).length,3);for(const id of ids)assert(j.includes('<@'+id+'>'));assert.deepEqual(p.allowedMentions.parse,[]);
- for(const old of ['Developer','Community Manager','Federal','Cupiditys','scripts'])assert(!j.includes(old));
+ for(const name of ['Helper','Suporte','Moderador','Head Moderador','Supervisor','Administrador','Overseer','Manager','Executive','Co-Leader','Leaders'])assert(j.includes(name));
+ assert.equal(ROLE_GROUPS.flatMap(g=>g.roles).length,10);assert.equal((j.match(/<@\d+>/g)||[]).length,3);for(const id of ids)assert(j.includes('<@'+id+'>'));assert.deepEqual(p.allowedMentions.parse,[]);
+ for(const old of ['Developer','Community Manager','Federal','Cupiditys','scripts','Infinity'])assert(!j.includes(old));
 });
 test('tabela é informativa, com escalonamento e limites de componentes',()=>{
  const p=punishmentInfoPanel(),j=p.components[0].toJSON(),s=JSON.stringify(j);assert.equal(PUNISHMENTS.length,4);
