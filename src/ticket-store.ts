@@ -10,7 +10,8 @@ export const TOPICS=[
  {id:'outros',name:'Outros assuntos',emoji:'📩',description:'Fale com a equipe sobre outro assunto'}
 ] as const;
 export type TicketConfig={guild:string;role:string;category:string;panel:string;message:string};
-export type Ticket={id:string;guild:string;owner:string;role:string;category:string;topic:string;channel:string|null;status:'pending'|'open'|'closed';claimed:string|null;created:number;closed:number|null;closed_by:string|null};
+export type TicketPriority='baixa'|'normal'|'alta'|'urgente';
+export type Ticket={priority?:TicketPriority;id:string;guild:string;owner:string;role:string;category:string;topic:string;channel:string|null;status:'pending'|'open'|'closed';claimed:string|null;created:number;closed:number|null;closed_by:string|null};
 export function topicFor(id:string){return TOPICS.find(t=>t.id===id);}
 export function ticketActor(t:Ticket,user:string,staff:boolean,action:'claim'|'close'|'status'){
  if(action==='claim'?!staff:!staff&&t.owner!==user)throw new RuleError('Você não tem acesso a esta ação.');
@@ -21,6 +22,7 @@ export class TicketStore {
   if(path!==':memory:')mkdirSync(dirname(path),{recursive:true});
   this.db=new DatabaseSync(path);
   this.db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS nyvox_ticket_ratings(guild TEXT NOT NULL,ticket TEXT NOT NULL,rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),PRIMARY KEY(guild,ticket)); CREATE TABLE IF NOT EXISTS nyvox_ticket_config(guild TEXT PRIMARY KEY,role TEXT NOT NULL,category TEXT NOT NULL,panel TEXT NOT NULL,message TEXT NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_tickets(id TEXT PRIMARY KEY,guild TEXT NOT NULL,owner TEXT NOT NULL,role TEXT NOT NULL,category TEXT NOT NULL,topic TEXT NOT NULL,channel TEXT UNIQUE,status TEXT NOT NULL CHECK(status IN ('pending','open','closed')),claimed TEXT,created INTEGER NOT NULL,closed INTEGER,closed_by TEXT); CREATE UNIQUE INDEX IF NOT EXISTS nyvox_ticket_active ON nyvox_tickets(guild,owner) WHERE status IN ('pending','open'); CREATE INDEX IF NOT EXISTS nyvox_ticket_guild ON nyvox_tickets(guild,status,created); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_config(guild TEXT PRIMARY KEY,enabled INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai(guild TEXT NOT NULL,id TEXT NOT NULL,consent INTEGER NOT NULL DEFAULT 0,count INTEGER NOT NULL DEFAULT 0,last_at INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(guild,id)); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_usage(day INTEGER PRIMARY KEY,count INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_guild_usage(guild TEXT NOT NULL,day INTEGER NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(guild,day)); CREATE TABLE IF NOT EXISTS nyvox_ticket_ai_messages(id TEXT PRIMARY KEY,day INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_ticket_knowledge(guild TEXT PRIMARY KEY,body TEXT NOT NULL); CREATE TABLE IF NOT EXISTS nyvox_ticket_attachments(guild TEXT NOT NULL,id TEXT NOT NULL,enabled INTEGER NOT NULL,PRIMARY KEY(guild,id));");
+  if(!this.db.prepare('PRAGMA table_info(nyvox_tickets)').all().some(c=>c.name==='priority'))this.db.exec("ALTER TABLE nyvox_tickets ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal' CHECK(priority IN ('baixa','normal','alta','urgente'))");
   if(!this.db.prepare('PRAGMA table_info(nyvox_ticket_ratings)').all().some(c=>c.name==='comment'))this.db.exec("ALTER TABLE nyvox_ticket_ratings ADD COLUMN comment TEXT NOT NULL DEFAULT ''");
  }
  close(){this.db.close();}
@@ -55,7 +57,7 @@ export class TicketStore {
  active(g:string,u:string){return this.db.prepare("SELECT * FROM nyvox_tickets WHERE guild=? AND owner=? AND status IN ('pending','open')").get(g,u) as Ticket|undefined;}
  get(g:string,id:string){return this.db.prepare('SELECT * FROM nyvox_tickets WHERE guild=? AND id=?').get(g,id) as Ticket|undefined;}
  byChannel(g:string,c:string){return this.db.prepare('SELECT * FROM nyvox_tickets WHERE guild=? AND channel=?').get(g,c) as Ticket|undefined;}
- list(g:string){return this.db.prepare("SELECT * FROM nyvox_tickets WHERE guild=? AND status IN ('pending','open') ORDER BY created DESC LIMIT 20").all(g) as Ticket[];}
+ list(g:string){return this.db.prepare("SELECT * FROM nyvox_tickets WHERE guild=? AND status IN ('pending','open') ORDER BY CASE priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,created ASC LIMIT 20").all(g) as Ticket[];}
  reserve(c:TicketConfig,u:string,topic:string,id:string,now=Date.now()){
   if(!topicFor(topic))throw new RuleError('Assunto inválido.');
   this.db.exec('BEGIN IMMEDIATE');
@@ -76,6 +78,15 @@ export class TicketStore {
  }
  claim(g:string,id:string,u:string){
   if(this.db.prepare("UPDATE nyvox_tickets SET claimed=? WHERE guild=? AND id=? AND status='open' AND claimed IS NULL").run(u,g,id).changes!==1)throw new RuleError('Ticket já assumido ou encerrado.');
+  return this.get(g,id)!;
+ }
+ transfer(g:string,id:string,u:string){
+  if(this.db.prepare("UPDATE nyvox_tickets SET claimed=? WHERE guild=? AND id=? AND status='open'").run(u,g,id).changes!==1)throw new RuleError('Ticket indisponível ou encerrado.');
+  return this.get(g,id)!;
+ }
+ setPriority(g:string,id:string,priority:string){
+  if(!['baixa','normal','alta','urgente'].includes(priority))throw new RuleError('Prioridade inválida.');
+  if(this.db.prepare("UPDATE nyvox_tickets SET priority=? WHERE guild=? AND id=? AND status='open'").run(priority,g,id).changes!==1)throw new RuleError('Ticket indisponível ou encerrado.');
   return this.get(g,id)!;
  }
  finish(g:string,id:string,u:string,now=Date.now()){
