@@ -96,7 +96,26 @@ export class Social{
  case 'rep':{const target=idOf(arg),member=target?await g.members.fetch(target).catch(()=>null):null;if(!member||member.user.bot)throw new RuleError('Use .rep @membro (não bots).');const total=this.store.giveRep(g.id,u,member.id);await send('💜 Reputação concedida','<@'+u+'> concedeu +1 reputação para <@'+member.id+'>.\n**Reputação total:** '+total+'\n-# Disponível novamente em 24 horas.');break;}
  case 'rankrep':await send('🏆 Ranking de reputação',this.rank(this.store.rankRep(g.id),'REP'));break;
  case 'rankchat':{const period=arg.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()||'semana';if(!Object.hasOwn(periods,period))throw new RuleError('Use .rankchat hoje, semana ou mês.');await commandReply(m,this.chatPanel(g.id,period,u));break;}
- case 'invites':{const r=this.store.invites(g.id,u);await send('🔗 Seus convites','**Membros ativos:** '+r.active+'\n**Membros que saíram:** '+(r.total-r.active)+'\n**Entradas atribuídas:** '+r.total+'\n-# Apenas convites identificados desde a ativação; atribuições ambíguas não são contabilizadas.'+(!this.snapshots.has(g.id)?'\n⚠️ Rastreamento indisponível neste momento. Verifique Gerenciar servidor.':''));break;}
+ case 'invites':{
+ const mode=arg.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const info=(title:string,body:string)=>containerPayload([embed(title,body)]);
+ const unavailable=!this.snapshots.has(g.id)?'\n⚠️ Rastreamento indisponível. Confira a permissão Gerenciar servidor e o intent de membros.':'';
+ if(mode==='ranking'){
+ const rows=this.store.rankInvites(g.id);
+ await commandReply(m,info('Ranking de convites',rows.map((r,i)=>(i+1)+'º <@'+r.user+'> — **'+r.active+' ativos** · '+r.total+' atribuídos').join('\n')||'Nenhum convite identificado.'));
+ break;
+ }
+ if(mode==='historico'){
+ const rows=this.store.inviteHistory(g.id,u);
+ const body=(rows.map(r=>'<@'+r.member+'> — '+(r.active?'No servidor':'Saiu do servidor')).join('\n')||'Nenhum convite identificado.')+'\n\n-# Até 25 membros atribuídos a você. Não inclui datas anteriores nem entradas ambíguas.';
+ const sent=await m.author.send(info('Histórico de convites',body)).catch(()=>null);
+ await commandReply(m,info('Histórico de convites',sent?'Histórico enviado no privado.':'Não consegui enviar uma DM. Habilite mensagens privadas do servidor.'));
+ break;
+ }
+ if(mode)throw new RuleError('Use .invites, .invites ranking ou .invites historico.');
+ const r=this.store.invites(g.id,u);
+ await commandReply(m,info('Seus convites','**Membros ativos:** '+r.active+'\n**Membros que saíram:** '+(r.total-r.active)+'\n**Entradas atribuídas:** '+r.total+'\n\n-# Atribuições ambíguas não são contabilizadas.\n-# .invites ranking • .invites historico'+unavailable));break;
+ }
  case 'aniversario':{if(arg.toLowerCase()==='remover'){this.store.clearBirthday(g.id,u);await send('🎂 Aniversário removido','Seu cadastro foi apagado.');break;}const b=birthdayDate(arg);this.store.setBirthday(g.id,u,b.day,b.month);await send('🎂 Aniversário cadastrado','**Data:** '+String(b.day).padStart(2,'0')+'/'+String(b.month).padStart(2,'0')+'\nVocê receberá uma felicitação por DM. Use .aniversario remover para apagar.');break;}
  case 'stats':{const presence=m.client.options.intents.has(GatewayIntentBits.GuildPresences),online=presence?String(g.members.cache.filter(x=>!x.user.bot&&['online','idle','dnd'].includes(x.presence?.status??'')).size)+' (cache)':'Indisponível';await send('💜 '+safe(g.name)+' — Estatísticas','**Membros:** '+g.memberCount+'\n**Online:** '+online+'\n**Em call:** '+g.voiceStates.cache.filter(x=>Boolean(x.channelId)&&!x.member?.user.bot).size+'\n**Mensagens hoje:** '+this.store.chatToday(g.id)+'\n**Bots:** '+g.members.cache.filter(x=>x.user.bot).size+' (cache)\n**Impulsos:** '+(g.premiumSubscriptionCount??'Indisponível'));break;}
  case 'feedback':{

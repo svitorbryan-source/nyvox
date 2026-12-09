@@ -12,6 +12,8 @@ export const ticketDefinition=new SlashCommandBuilder().setName('ticket').setDes
  .addSubcommand(s=>s.setName('painel').setDescription('Configure o cargo de atendimento e publique o painel neste canal').addRoleOption(o=>o.setName('equipe').setDescription('Cargo autorizado a atender tickets').setRequired(true)))
  .addSubcommand(s=>s.setName('ativos').setDescription('Liste os tickets ativos (equipe)'))
  .addSubcommand(s=>s.setName('status').setDescription('Consulte o status do ticket neste canal'))
+ .addSubcommand(s=>s.setName('transferir').setDescription('Transfira o atendimento para outro membro da equipe').addUserOption(o=>o.setName('membro').setDescription('Novo responsável').setRequired(true)))
+ .addSubcommand(s=>s.setName('prioridade').setDescription('Defina a prioridade deste atendimento').addStringOption(o=>o.setName('nivel').setDescription('Nível de prioridade').setRequired(true).addChoices({name:'Baixa',value:'baixa'},{name:'Normal',value:'normal'},{name:'Alta',value:'alta'},{name:'Urgente',value:'urgente'})))
  .addSubcommand(s=>s.setName('avaliar').setDescription('Avalie seu último atendimento encerrado nas últimas 24 horas').addIntegerOption(o=>o.setName('nota').setDescription('Nota de 1 a 5').setMinValue(1).setMaxValue(5).setRequired(true)));
 const color=0x8b5cf6;
 const mention=(id:string)=>'<@'+id+'>';
@@ -39,9 +41,10 @@ export function ticketOverwrites(g:string,bot:string,role:string,owner?:string):
  if(g===role||bot===owner)throw new RuleError('Cargo ou solicitante inválido.');
  return [{id:g,type:OverwriteType.Role,deny:[P.ViewChannel]},{id:role,type:OverwriteType.Role,allow:privatePermissions},{id:bot,type:OverwriteType.Member,allow:requiredBot},...(owner?[{id:owner,type:OverwriteType.Member,allow:privatePermissions}]:[])];
 }
+function priorityLabel(t:Ticket){return ({baixa:'Baixa',normal:'Normal',alta:'Alta',urgente:'Urgente'})[t.priority??'normal'];}
 function ticketView(t:Ticket){
  const topic=topicFor(t.topic);
- return embed('🎫 ┃ Atendimento #'+t.id.slice(-6),'**'+(t.status==='closed'?'🔒 Atendimento encerrado':t.claimed?'🟣 Atendimento em andamento':'🟢 Aguardando atendimento')+'**\n\n'+mention(t.owner)+', nossa equipe está à disposição.').setColor(t.status==='closed'?0x747f8d:t.claimed?color:0x57f287).addFields({name:'Assunto',value:topic?.name??'Atendimento',inline:true},{name:'Solicitante',value:mention(t.owner),inline:true},{name:'Responsável',value:t.claimed?mention(t.claimed):'Aguardando equipe'},{name:'Orientações',value:'Envie os detalhes neste canal. Não compartilhe senhas ou dados financeiros sensíveis.'}).setFooter({text:'Nyvox • Atendimento privado'});
+ return embed('🎫 ┃ Atendimento #'+t.id.slice(-6),'**'+(t.status==='closed'?'🔒 Atendimento encerrado':t.claimed?'🟣 Atendimento em andamento':'🟢 Aguardando atendimento')+'**\n\n'+mention(t.owner)+', nossa equipe está à disposição.').setColor(t.status==='closed'?0x747f8d:t.claimed?color:0x57f287).addFields({name:'Assunto',value:topic?.name??'Atendimento',inline:true},{name:'Solicitante',value:mention(t.owner),inline:true},{name:'Responsável',value:t.claimed?mention(t.claimed):'Aguardando equipe'},{name:'Prioridade',value:priorityLabel(t)},{name:'Orientações',value:'Envie os detalhes neste canal. Não compartilhe senhas ou dados financeiros sensíveis.'}).setFooter({text:'Nyvox • Atendimento privado'});
 }
 function controls(t:Ticket){
  return new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:ticket:claim:'+t.id).setLabel(t.claimed?'Assumido':'Assumir').setEmoji('🙋').setStyle(ButtonStyle.Primary).setDisabled(Boolean(t.claimed)||t.status!=='open'),new ButtonBuilder().setCustomId('nyvox:ticket:close:'+t.id).setLabel('Encerrar').setEmoji('🔒').setStyle(ButtonStyle.Danger).setDisabled(t.status!=='open'));
@@ -166,7 +169,38 @@ async function ticketCommand(i:ChatInputCommandInteraction,store:TicketStore,log
    const ch=await getChannel(i.guild,t.channel);
    if(ch?.type===ChannelType.GuildText&&ch.permissionsFor(m)?.has(P.ViewChannel))visible.push(t);
   }
-  await i.editReply(containerPayload([embed('📋 ┃ Fila de atendimento',visible.map(t=>(t.claimed?'🟣':'🟢')+' '+(t.channel?channelMention(t.channel):'Criação pendente')+' · '+(topicFor(t.topic)?.name??'Atendimento')).join('\n')||'Nenhum atendimento ativo visível.').setFooter({text:'Até 20 atendimentos recentes'})]));return;
+  await i.editReply(containerPayload([embed('📋 ┃ Fila de atendimento',visible.map(t=>(t.claimed?'🟣':'🟢')+' '+(t.channel?channelMention(t.channel):'Criação pendente')+' · '+priorityLabel(t)+' · '+(topicFor(t.topic)?.name??'Atendimento')).join('\n')||'Nenhum atendimento ativo visível.').setFooter({text:'Até 20 atendimentos, por prioridade e ordem de abertura'})]));return;
+ }
+ if(sub==='transferir'||sub==='prioridade'){
+  const g=i.guild,t=store.byChannel(g.id,i.channelId);
+  if(!t||t.status!=='open'||!staff(m,t.role))throw new RuleError('Apenas a equipe pode alterar um atendimento ativo.');
+  const ch=await getChannel(g,i.channelId);
+  if(ch?.type!==ChannelType.GuildText||ch.parentId!==t.category||ch.topic!==marker(t.id)||!ch.permissionsFor(m)?.has(P.ViewChannel))throw new RuleError('Canal do atendimento inválido ou sem acesso.');
+  const key='ticket:'+g.id+':'+t.id;
+  if(busy.has(key))throw new RuleError('Atendimento em processamento.');
+  busy.add(key);
+  try{
+   let updated:Ticket,description:string;
+   if(sub==='transferir'){
+    const target=await guildMember(g,i.options.getUser('membro',true).id);
+    if(target.user.bot||!staff(target,t.role)||!ch.permissionsFor(target)?.has(P.ViewChannel))throw new RuleError('Escolha um membro da equipe com acesso a este atendimento.');
+    updated=store.transfer(g.id,t.id,target.id);
+    description='**Novo responsável:** '+mention(target.id);
+   }else{
+    updated=store.setPriority(g.id,t.id,i.options.getString('nivel',true));
+    description='**Prioridade:** '+priorityLabel(updated);
+   }
+   // Refresh the original V2 controls when the opening message is still in recent history.
+   try{
+    const recent=await ch.messages.fetch({limit:100});
+    const original=recent.find(msg=>msg.author.id===i.client.user.id&&msg.flags.has(MessageFlags.IsComponentsV2)&&msg.components.some(c=>c.type===ComponentType.ActionRow&&c.components.some(b=>'customId' in b&&b.customId==='nyvox:ticket:claim:'+t.id)));
+    const details=original?.components[1];
+    if(original&&details?.type===ComponentType.Container)await original.edit({components:[embedContainer(ticketView(updated)),details.toJSON(),controls(updated)],allowedMentions:noMentions});
+   }catch{/* /ticket status always reads the database */}
+   await ch.send(containerPayload([embed('Atendimento atualizado',description+'\n**Alterado por:** '+mention(m.id))])).catch(()=>{});
+   await i.editReply(containerPayload([embed('Atendimento atualizado',description)]));
+  }finally{busy.delete(key);}
+  return;
  }
  if(sub==='status'){
   const t=store.byChannel(i.guild.id,i.channelId);

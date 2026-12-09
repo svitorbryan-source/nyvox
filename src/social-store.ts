@@ -48,6 +48,8 @@ export class SocialStore{
  rejoined(g:string,m:string){this.db.prepare('UPDATE social_invites SET active=1 WHERE guild=? AND member=?').run(g,m);}
  left(g:string,m:string){this.db.prepare('UPDATE social_invites SET active=0 WHERE guild=? AND member=?').run(g,m);}
  invites(g:string,u:string){const r=this.db.prepare('SELECT COUNT(*) AS total,COALESCE(SUM(active),0) AS active FROM social_invites WHERE guild=? AND inviter=?').get(g,u)!;return {total:Number(r.total),active:Number(r.active)};}
+ rankInvites(g:string){return this.db.prepare('SELECT inviter AS user,COUNT(*) AS total,SUM(active) AS active FROM social_invites WHERE guild=? GROUP BY inviter ORDER BY active DESC,total DESC,user LIMIT 10').all(g) as {user:string,total:number,active:number}[];}
+ inviteHistory(g:string,u:string){return this.db.prepare('SELECT member,active FROM social_invites WHERE guild=? AND inviter=? ORDER BY active DESC,member DESC LIMIT 25').all(g,u) as {member:string,active:number}[];}
  setBirthday(g:string,u:string,day:number,month:number){birthdayDate(day+'/'+month);this.db.prepare('INSERT INTO social_birthdays VALUES(?,?,?,?,NULL) ON CONFLICT(guild,user) DO UPDATE SET day=excluded.day,month=excluded.month').run(g,u,day,month);}
  clearBirthday(g:string,u:string){this.db.prepare('DELETE FROM social_birthdays WHERE guild=? AND user=?').run(g,u);}
  birthdays(now=Date.now()){const key=dateKey(now),d=new Date(key+'T00:00:00Z');return this.db.prepare('SELECT * FROM social_birthdays WHERE day=? AND month=? AND (last IS NULL OR last<>?) LIMIT 100').all(d.getUTCDate(),d.getUTCMonth()+1,key) as Birthday[];}
