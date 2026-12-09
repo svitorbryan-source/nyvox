@@ -80,12 +80,43 @@ export const STAFF_RULES=[
   ['🟢','Incentive a boa convivência e dê o exemplo.']
  ]]
 ] as const;
-export function staffRulesPanel(){
+type StaffMedia={name:string;attachment:Buffer};
+const staffMediaLimit=4,staffMediaTotal=8*1024*1024;
+export function staffImageFormat(data:Buffer){
+ if(data.length>maxGif)return;
+ if(isRulesGif(data))return 'gif';
+ if(data.length>=24&&data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&data.subarray(12,16).toString('ascii')==='IHDR')return 'png';
+ if(data.length>=4&&data[0]===255&&data[1]===216&&data[2]===255&&data[data.length-2]===255&&data[data.length-1]===217)return 'jpg';
+ if(data.length>=20&&data.subarray(0,4).toString('ascii')==='RIFF'&&data.subarray(8,12).toString('ascii')==='WEBP'&&['VP8 ','VP8L','VP8X'].includes(data.subarray(12,16).toString('ascii')))return 'webp';
+}
+export function staffMediaFile(data:Buffer,original:string,index:number):StaffMedia{
+ const ext=/\.(gif|png|jpe?g|webp)$/i.exec(original)?.[1].toLowerCase().replace('jpeg','jpg');
+ const format=staffImageFormat(data);
+ if(!format||format!==ext)throw new RuleError('Anexe um GIF, PNG, JPG ou WEBP válido de até 4 MB.');
+ return {name:'staff-regras-'+(index+1)+'.'+format,attachment:data};
+}
+async function attachedStaffMedia(m:Message<true>){
+ const attachments=[...m.attachments.values()];
+ if(attachments.length>staffMediaLimit||attachments.reduce((sum,a)=>sum+a.size,0)>staffMediaTotal)throw new RuleError('Anexe até 4 imagens, 4 MB por arquivo e 8 MB no total.');
+ const files:StaffMedia[]=[];let total=0;
+ for(const [index,a] of attachments.entries()){
+ const url=new URL(a.url);
+ if(a.size>maxGif||!/\.(gif|png|jpe?g|webp)$/i.test(a.name)||url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)||url.username||url.password||url.port)throw new RuleError('Anexe GIF, PNG, JPG ou WEBP de até 4 MB pelo Discord.');
+ const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!response.ok||!response.body)throw new RuleError('Não consegui baixar uma imagem. Envie novamente.');
+ const reader=response.body.getReader(),parts:Buffer[]=[];let size=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;total+=value.byteLength;if(size>maxGif||total>staffMediaTotal){await reader.cancel();throw new RuleError('Limite de tamanho das imagens excedido.');}parts.push(Buffer.from(value));}}finally{reader.releaseLock();}
+ files.push(staffMediaFile(Buffer.concat(parts),a.name,index));
+ }
+ return files;
+}
+export function staffRulesPanel(files:StaffMedia[]=[]){
  const container=new ContainerBuilder().setAccentColor(color);
+ if(files.length)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(...files.map((file,i)=>new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription('Imagem '+(i+1)+' das regras da staff'))));
  container.addTextDisplayComponents(panelText('# CÓDIGO DE CONDUTA | VEXORA™\nRegras internas da equipe.\n\n-# 🔴 Alta • 🟡 Média • 🟢 Baixa')).addSeparatorComponents(panelSeparator());
  for(const [title,items] of STAFF_RULES)container.addTextDisplayComponents(panelText('**'+title+'**\n'+items.map(([level,rule])=>level+' '+rule).join('\n')));
  container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# O descumprimento das regras poderá resultar em advertência, rebaixamento ou remoção da equipe, conforme a gravidade.'));
- return {components:[container],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
+ return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 async function attachedGif(m:Message<true>,kind:'rules'|'recruitment'='rules'){
  const attachments=[...m.attachments.values()];
@@ -187,10 +218,12 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
   const me=await m.guild.members.fetchMe();
   if(!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ManageMessages])||!m.deletable)throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens e Gerenciar mensagens.');
   if(command==='regra staff'){
-   if(args)throw new RuleError('Use .regra staff sem argumentos.');
+   if(args)throw new RuleError('Use .regra staff sem argumentos, com os GIFs ou fotos anexados à mesma mensagem.');
    const everyone=c.permissionsFor(m.guild.roles.everyone);
    if(!everyone||everyone.has(P.ViewChannel))throw new RuleError('Publique o painel em um canal privado da staff.');
-   await c.send({...staffRulesPanel(),nonce:m.id,enforceNonce:true});
+   if(m.attachments.size&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
+   const files=await attachedStaffMedia(m);
+   await c.send({...staffRulesPanel(files),nonce:m.id,enforceNonce:true});
   }else if(command==='regras'){
    if(args)throw new RuleError('Use .regras com o GIF anexado à mesma mensagem.');
    const gif=await attachedGif(m);
