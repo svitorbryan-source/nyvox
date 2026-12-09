@@ -48,6 +48,7 @@ import {CommunityStore} from './community-store.ts';
 import {EventRequests} from './event-requests-store.ts';
 import {eventRequestInteraction,eventReviewCommand,tickRequests} from './event-requests.ts';
 import {communityCommand,communityInteraction,tickCommunity} from './community.ts';
+import {Partnerships} from './partnerships.ts';
 import {StaffRank,StaffRankStore} from './staff-rank.ts';
 import {StaffPanelStore,staffPanelCommand,staffPanelInteraction} from './staff-panel.ts';
 import {serverPanelCommand,recruitmentInteraction,RecruitmentStore} from './server-panels.ts';
@@ -80,6 +81,7 @@ const client=new Client({intents:[GatewayIntentBits.Guilds,...(welcomeIntentEnab
 const channelMod=new ChannelModStore(path);
 const voicePanels=new VoicePanels(new VoicePanelStore(path),communityBlocked);
 const social=new Social(new SocialStore(path),staffPanelBlocked,(id,g,u,action)=>db.audit(id,g,u,action));
+const partnerships=new Partnerships(staffPanelBlocked,(id,g,u,action)=>db.audit(id,g,u,action));
 social.attach(client);
 voicePanels.attach(client);
 staffRank.attach(client);
@@ -103,6 +105,7 @@ client.once(Events.ClientReady,async c=>{
 });
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
+  if(await partnerships.interaction(i))return;
   if(await social.interaction(i))return;
   if(i.isStringSelectMenu()&&await staffPanelInteraction(i,staffPanel,staffPanelBlocked))return;
   if(i.isButton()&&await banInteraction(i,moderation,staffLogs))return;
@@ -288,6 +291,7 @@ client.on(Events.MessageCreate,async m=>{
       }
       return;
     }
+    if(await partnerships.command(m))return;
     if(await social.command(m))return;
     if(await guard.command(m))return;
     if(await staffRank.command(m))return;
