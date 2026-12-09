@@ -6,7 +6,7 @@ import {parsePrefix} from './prefix.ts';
 export function silentCommandOwner(userId:string){return ownerFor(userId)?.name==='Hz';}
 export function isKnownPrefixCommand(content:string){
  if(!content.startsWith('.'))return false;
- if(/^\.\s*(?:parceria|afk|rep|rankrep|rankchat|invites|aniversario|stats|feedback|staffon|lembrete|say|changeatualizar|microbit|criarservidor|automation|cloud|rich|appbuilder|showcase|sugestoes|eventos|rank\s+staff|rankvoice|tempvoice|painel\s+(?:rankvoice|tempvoice|staff)|boas[- ]?vindas|regras|painel\s+vagas|vagas|abrir\s+vagas|fechar\s+vagas|punicaorapida|up|ban|unban|kick|warn|warns|warnings|fakeban|mute|unmute|timeout|untimeout|clear|slowmode|lock|unlock|hide|unhide|nick|removercargo|avatar|userinfo|renamecanal|topic|announce|logs?)(?:\s|$)/i.test(content)||/^\.(?:parceriabiox|antiscam|guard|status)(?:\s|$)/i.test(content))return true;
+ if(/^\.\s*(?:parceria|afk|rep|rankrep|rankchat|invites|aniversario|stats|feedback|staffon|lembrete|say|changeatualizar|microbit|criarservidor|automation|cloud|rich|appbuilder|showcase|sugestoes|eventos|rank\s+staff|rankvoice|tempvoice|painel\s+(?:rankvoice|tempvoice|staff)|boas[- ]?vindas|regra\s+staff|regras|painel\s+vagas|vagas|abrir\s+vagas|fechar\s+vagas|punicaorapida|up|ban|unban|kick|warn|warns|warnings|fakeban|mute|unmute|timeout|untimeout|clear|slowmode|lock|unlock|hide|unhide|nick|removercargo|avatar|userinfo|renamecanal|topic|announce|logs?)(?:\s|$)/i.test(content)||/^\.(?:parceriabiox|antiscam|guard|status)(?:\s|$)/i.test(content))return true;
  try{return parsePrefix(content)!==null;}catch{return true;} // recognized command with invalid arguments
 }
 const deleted=new WeakSet<Message>();

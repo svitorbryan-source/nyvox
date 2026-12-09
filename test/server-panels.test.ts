@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageFlags,MessageFlagsBitField} from 'discord.js';
 import type {ButtonInteraction} from 'discord.js';
-import {recruitmentInteraction,recruitmentStartId,RULES,rulesPanel,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,recruitmentSecondModal,HELPER_QUESTIONS,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
+import {recruitmentInteraction,recruitmentStartId,RULES,rulesPanel,staffRulesPanel,STAFF_RULES,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,recruitmentSecondModal,HELPER_QUESTIONS,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
  const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
@@ -72,4 +72,20 @@ test('painel não mostra status e botão permanece ativo; aviso é privado e abe
   d.toggle(g,true);await recruitmentInteraction(start as unknown as ButtonInteraction,()=>false,d);assert.equal(modals.length,1);assert.equal(modals[0].toJSON().custom_id,'nyvox:recruit:helper1:'+dest+':'+m);
   d.configure(g,c,'new',dest,true);await recruitmentInteraction(start as unknown as ButtonInteraction,()=>false,d);assert.equal(modals.length,1);
  }finally{d.close();}
+});
+
+test('regras da staff usam container V2 e comando exclusivo separado das regras públicas',()=>{
+ const p=staffRulesPanel(),json=p.components[0].toJSON(),s=JSON.stringify(json);
+ assert.equal(p.flags,MessageFlags.IsComponentsV2);
+ assert.equal(json.type,17);
+ assert.equal(json.accent_color,0x8b5cf6);
+ assert.deepEqual(p.allowedMentions.parse,[]);
+ assert.equal(STAFF_RULES.length,4);
+ for(const title of ['Conduta','Moderação','Segurança e organização','Comunicação'])assert(s.includes(title));
+ for(const level of ['🔴','🟡','🟢'])assert(s.includes(level));
+ assert.deepEqual(parseServerPanelCommand('.regra staff'),{command:'regra staff',args:''});
+ assert.deepEqual(parseServerPanelCommand('.REGRA  STAFF'),{command:'regra staff',args:''});
+ assert.deepEqual(parseServerPanelCommand('.regras'),{command:'regras',args:''});
+ assert.equal(parseServerPanelCommand('.regra outro'),null);
+ assert(isKnownPrefixCommand('.regra staff'));
 });

@@ -55,6 +55,38 @@ export function rulesPanel(gif?:Buffer){
  container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**💜・Observações finais**\n> Ao permanecer na comunidade, respeite as regras e as orientações da equipe.\n\n-# O desconhecimento das regras não isenta ninguém de punições.'));
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
+export const STAFF_RULES=[
+ ['Conduta',[
+  ['🔴','Respeite todos os membros, sem discriminação.'],
+  ['🔴','Não abuse das permissões nem use o cargo para benefício próprio.'],
+  ['🔴','Mantenha a imparcialidade. Não favoreça amigos.']
+ ]],
+ ['Moderação',[
+  ['🔴','Não aplique punições sem motivo ou provas.'],
+  ['🔴','Consulte um superior em casos graves.'],
+  ['🔴','Delegue casos que envolvam amigos próximos.'],
+  ['🟡','Registre as punições nos canais de logs.']
+ ]],
+ ['Segurança e organização',[
+  ['🔴','Não divulgue informações internas ou dados dos membros.'],
+  ['🔴','Não compartilhe senhas, contas ou acessos administrativos.'],
+  ['🟡','Use as ferramentas da staff apenas quando necessário.'],
+  ['🟡','Mantenha-se ativo e avise sobre ausências prolongadas.']
+ ]],
+ ['Comunicação',[
+  ['🔴','Trate os membros com educação, mesmo em conflitos.'],
+  ['🟡','Evite discussões pessoais em público.'],
+  ['🟡','Não exponha conflitos internos da equipe.'],
+  ['🟢','Incentive a boa convivência e dê o exemplo.']
+ ]]
+] as const;
+export function staffRulesPanel(){
+ const container=new ContainerBuilder().setAccentColor(color);
+ container.addTextDisplayComponents(panelText('# CÓDIGO DE CONDUTA | VEXORA™\nRegras internas da equipe.\n\n-# 🔴 Alta • 🟡 Média • 🟢 Baixa')).addSeparatorComponents(panelSeparator());
+ for(const [title,items] of STAFF_RULES)container.addTextDisplayComponents(panelText('**'+title+'**\n'+items.map(([level,rule])=>level+' '+rule).join('\n')));
+ container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# O descumprimento das regras poderá resultar em advertência, rebaixamento ou remoção da equipe, conforme a gravidade.'));
+ return {components:[container],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
+}
 async function attachedGif(m:Message<true>,kind:'rules'|'recruitment'='rules'){
  const attachments=[...m.attachments.values()];
  if(!attachments.length){try{const data=readFileSync(new URL(kind==='rules'?'../assets/regras.gif':'../assets/vagas.gif',import.meta.url));if(isRulesGif(data))return data;}catch{}return undefined;}
@@ -127,7 +159,7 @@ async function destinationFor(g:Guild,id:string,blocked:(g:string,c:string)=>boo
 }
 const publishing=new Set<string>();
 export function parseServerPanelCommand(content:string){
- const match=/^\.\s*(regras|painel\s+vagas|vagas|abrir\s+vagas|fechar\s+vagas)(?:\s+([\s\S]*))?$/i.exec(content.trim());
+ const match=/^\.\s*(regra\s+staff|regras|painel\s+vagas|vagas|abrir\s+vagas|fechar\s+vagas)(?:\s+([\s\S]*))?$/i.exec(content.trim());
  if(!match)return null;
  const name=match[1].toLowerCase().replace(/\s+/g,' ');
  return {command:name==='vagas'?'painel vagas':name,args:(match[2]??'').trim()};
@@ -154,7 +186,12 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
   const c=m.channel;if(c.type!==ChannelType.GuildText||blocked(m.guildId,c.id))throw new RuleError('Use um canal de texto comum.');
   const me=await m.guild.members.fetchMe();
   if(!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ManageMessages])||!m.deletable)throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens e Gerenciar mensagens.');
-  if(command==='regras'){
+  if(command==='regra staff'){
+   if(args)throw new RuleError('Use .regra staff sem argumentos.');
+   const everyone=c.permissionsFor(m.guild.roles.everyone);
+   if(!everyone||everyone.has(P.ViewChannel))throw new RuleError('Publique o painel em um canal privado da staff.');
+   await c.send({...staffRulesPanel(),nonce:m.id,enforceNonce:true});
+  }else if(command==='regras'){
    if(args)throw new RuleError('Use .regras com o GIF anexado à mesma mensagem.');
    const gif=await attachedGif(m);
    if(gif&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
