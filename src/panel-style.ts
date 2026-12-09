@@ -38,6 +38,6 @@ export function panelText(content:string){return new TextDisplayBuilder().setCon
 
 // Staff panel notices follow the same V2-only format as the published panels.
 export function staffPanelNotice(title:string,body:string){
- const container=new ContainerBuilder().setAccentColor(0x8b5cf6).addTextDisplayComponents(panelText('## '+escapeMarkdown(title))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText(body));
+ const container=new ContainerBuilder().addTextDisplayComponents(panelText('## '+escapeMarkdown(title))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText(body));
  return {components:[container],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
