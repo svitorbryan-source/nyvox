@@ -33,7 +33,8 @@ export function validateDraft(raw:unknown):Draft{
  });
  if(blocks.filter(b=>['link','resposta','formulario'].includes(b.kind)).length>5)return fail('Até cinco componentes interativos por painel.');
  if(blocks.filter(b=>b.kind==='imagem').length>3)return fail('Até três imagens por painel.');
- if(JSON.stringify({name,slug,blocks}).length>12000)return fail('Projeto muito grande.');
+ if(JSON.stringify({name,slug,blocks}).length>4000)return fail('Projeto muito grande para importar/exportar (4000 caracteres em JSON).');
+ if(blocks.reduce((n,b)=>n+(b.kind==='texto'?b.value.length:b.kind==='titulo'?b.label.length+3:0),0)>3000)return fail('Até 3000 caracteres de texto visível por painel.');
  return {name,slug,blocks};
 }
 export function template(mode:string):Draft{

@@ -1,4 +1,4 @@
-import {ActionRowBuilder,ButtonBuilder,ButtonStyle,StringSelectMenuBuilder,ModalBuilder,TextInputBuilder,TextInputStyle,MessageFlags,PermissionFlagsBits as P,ChannelType,MediaGalleryBuilder,MediaGalleryItemBuilder,ContainerBuilder,escapeMarkdown} from 'discord.js';
+import {ActionRowBuilder,ButtonBuilder,ButtonStyle,StringSelectMenuBuilder,ModalBuilder,TextInputBuilder,TextInputStyle,MessageFlags,PermissionFlagsBits as P,ChannelType,MediaGalleryBuilder,MediaGalleryItemBuilder,ContainerBuilder,FileBuilder,escapeMarkdown} from 'discord.js';
 import type {Interaction,Message,ButtonInteraction,StringSelectMenuInteraction,ModalSubmitInteraction} from 'discord.js';
 import {randomBytes} from 'node:crypto';
 import {panelHeader,panelText,panelSeparator,staffPanelNotice} from './panel-style.ts';
@@ -61,7 +61,7 @@ function blockModal(p:Project,kind:BlockKind,index=-1){
  if(kind!=='titulo')m.addComponents(input('value',kind==='formulario'?'Perguntas (uma por linha)':kind==='imagem'||kind==='link'?'URL HTTPS':kind==='resposta'?'Resposta privada':'Texto',kind==='texto'?1800:kind==='resposta'?1000:kind==='formulario'?240:500,b?.value??'',true));
  return m;
 }
-export function renderDraft(draft:Draft,id:string,preview=false){
+export function renderDraft(draft:Draft,id:string,preview=false,commandCopy=false){
  const d=validateDraft(draft),c=new ContainerBuilder();
  for(const [i,b] of d.blocks.entries()){
   if(b.kind==='titulo')c.addTextDisplayComponents(panelText('## '+neutral(b.label)));
@@ -69,7 +69,7 @@ export function renderDraft(draft:Draft,id:string,preview=false){
   if(b.kind==='divisoria')c.addSeparatorComponents(panelSeparator());
   if(b.kind==='imagem')c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(b.value).setDescription(b.label)));
   if(b.kind==='link')c.addActionRowComponents(row(new ButtonBuilder().setLabel(b.label).setStyle(ButtonStyle.Link).setURL(b.value)));
-  if(b.kind==='resposta'||b.kind==='formulario')c.addActionRowComponents(row(button('run:'+id+':'+i,b.label).setDisabled(preview)));
+  if(b.kind==='resposta'||b.kind==='formulario')c.addActionRowComponents(row(button('run:'+id+':'+i,b.label).setDisabled(preview||commandCopy)));
  }
  if(!d.blocks.some(b=>['titulo','texto','imagem'].includes(b.kind)))c.addTextDisplayComponents(panelText('## '+neutral(d.name)));
  if(preview)c.addTextDisplayComponents(panelText('-# Prévia privada • Ações reais desativadas.')).addActionRowComponents(row(button('library','Voltar à biblioteca')));
@@ -92,7 +92,7 @@ export class Studio{
   const pub=this.store.command(m.guildId,match[1].toLowerCase());if(!pub)return false;
   // Command responses are restricted to their approved publication channel; interactive actions are disabled on copies.
   if(pub.channel!==m.channelId||this.blocked(m.guildId,m.channelId)||!m.channel.isSendable())return true;
-  await m.channel.send(renderDraft(pub.draft,pub.id,true));return true;
+  await m.channel.send(renderDraft(pub.draft,pub.id,false,true));return true;
  }
  async interaction(raw:Interaction){
   if(!(raw.isButton()||raw.isStringSelectMenu()||raw.isModalSubmit())||!raw.customId.startsWith(ns))return false;
@@ -119,6 +119,7 @@ export class Studio{
    if(action==='revoke'){authorizePanelPublication(u,i.memberPermissions?.has(P.ManageGuild)??false);const pub=this.store.published(g,selected(i));if(!pub||pub.owner!==u)throw new RuleError('Publicação inválida.');if(!this.store.revoke(g,u,pub.id))throw new RuleError('Publicação indisponível.');await i.reply(notice('Publicação desativada','Comando e ações desativados. Remova a mensagem antiga manualmente.'));return true;}
    if(action==='responses'){
     const rows=this.store.responses(g,u),c=base('RESPOSTAS DE FORMULÁRIOS',rows.length?'Exportação privada das últimas '+rows.length+' respostas.':'Nenhuma resposta registrada.');
+    if(rows.length)c.addFileComponents(new FileBuilder().setURL('attachment://respostas-studio.json'));
     c.addActionRowComponents(row(button('clearask','Limpar respostas',ButtonStyle.Danger)));
     await i.reply({...payload(c),flags:privateFlags,...(rows.length?{files:[{attachment:Buffer.from(JSON.stringify(rows,null,2)),name:'respostas-studio.json'}]}:{})});return true;
    }
@@ -166,7 +167,7 @@ export class Studio{
    if(action==='versions'){await answer(i,payload(base('HISTÓRICO DE VERSÕES','Restaure uma versão anterior como nova revisão.').addActionRowComponents(menu('restore:'+token(p),'Escolher versão',this.store.versions(p).map(v=>({label:'Versão '+v,value:String(v)}))))));return true;}
    if(action==='restore'){await answer(i,editor(this.store.restore(g,u,id,p.revision,Number(selected(i)))));return true;}
    if(action==='duplicate'){await answer(i,editor(this.store.create(g,u,{...p.draft,name:('Cópia de '+p.draft.name).slice(0,80),slug:''})));return true;}
-   if(action==='export'){await i.reply({...notice('Modelo exportado','Arquivo JSON do projeto.'),files:[{attachment:Buffer.from(JSON.stringify(p.draft,null,2)),name:'studio-projeto.json'}]});return true;}
+   if(action==='export'){const c=base('MODELO EXPORTADO','Arquivo JSON do projeto.').addFileComponents(new FileBuilder().setURL('attachment://studio-projeto.json'));await i.reply({...payload(c),flags:privateFlags,files:[{attachment:Buffer.from(JSON.stringify(p.draft)),name:'studio-projeto.json'}]});return true;}
    if(action==='deleteask'){await answer(i,payload(base('EXCLUIR RASCUNHO','Publicações existentes não serão apagadas.').addActionRowComponents(row(button('delete:'+token(p),'Excluir',ButtonStyle.Danger),button('back:'+token(p),'Cancelar')))));return true;}
    if(action==='delete'){this.store.remove(g,u,id,p.revision);await answer(i,library(this.store,g,u));return true;}
    if(action==='publish'||action==='confirm'){
