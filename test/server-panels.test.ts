@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageFlags,MessageFlagsBitField} from 'discord.js';
 import type {ButtonInteraction} from 'discord.js';
-import {recruitmentInteraction,recruitmentStartId,RULES,rulesPanel,staffRulesPanel,STAFF_RULES,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,recruitmentSecondModal,HELPER_QUESTIONS,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
+import {recruitmentInteraction,recruitmentStartId,RULES,rulesPanel,staffRulesPanel,staffMediaFile,staffImageFormat,STAFF_RULES,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,recruitmentSecondModal,HELPER_QUESTIONS,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
  const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
@@ -88,4 +88,17 @@ test('regras da staff usam container V2 e comando exclusivo separado das regras 
  assert.deepEqual(parseServerPanelCommand('.regras'),{command:'regras',args:''});
  assert.equal(parseServerPanelCommand('.regra outro'),null);
  assert(isKnownPrefixCommand('.regra staff'));
+});
+
+test('regras da staff aceitam GIF e fotos na galeria sem conversão',()=>{
+ const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aG1sAAAAASUVORK5CYII=','base64');
+ const jpg=Buffer.from([255,216,255,224,0,2,255,217]);
+ const webp=Buffer.from('524946460c000000574542505650384c00000000','hex');
+ const files=[staffMediaFile(gif,'a.GIF',0),staffMediaFile(png,'b.png',1),staffMediaFile(jpg,'c.jpeg',2),staffMediaFile(webp,'d.webp',3)];
+ const p=staffRulesPanel(files),json=p.components[0].toJSON();
+ assert.equal(json.components[0].type,12);
+ for(const f of files)assert(JSON.stringify(json).includes('attachment://'+f.name));
+ assert.equal(p.files[0].attachment,gif);assert.equal(p.files[1].attachment,png);assert.equal(staffRulesPanel().files.length,0);
+ assert.throws(()=>staffMediaFile(gif,'fake.png',0));assert.throws(()=>staffMediaFile(Buffer.from('not an image'),'fake.gif',0));assert.equal(staffImageFormat(Buffer.alloc(4*1024*1024+1)),undefined);
 });
