@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
 import {EmbedBuilder} from 'discord.js';
-import {panelText,panelSeparator} from './panel-style.ts';
+import {panelText,panelSeparator,staffPanelNotice} from './panel-style.ts';
 import {authorizePanelPublication} from './owners.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import {authorizeAction} from './moderation.ts';
@@ -265,8 +265,15 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
    store.configure(m.guildId,c.id,posted.id,dest.id,enabled);if(uploaded)store.saveBanner(m.guildId,uploaded);
    if(cfg){const previous=await m.guild.channels.fetch(cfg.channel).catch(()=>null);if(previous?.type===ChannelType.GuildText){const old=await previous.messages.fetch(cfg.message).catch(()=>null);if(old?.author.id===me.id)await old.edit({...containerPayload([embed('Recrutamento | Vexora','Este painel foi substituído. Utilize o painel atual de vagas.')]),attachments:[]}).catch(()=>{});}}
   }
-  await removeInvocation(m);
- }catch(e){if(m.channel.isSendable())await m.channel.send({content:e instanceof RuleError?e.message:'Não foi possível publicar o painel.',allowedMentions:noMentions}).catch(()=>{});}finally{if(locked)publishing.delete(m.guildId);}
+  const removed=await removeInvocation(m);
+  if(command==='regra staff'&&!removed)await m.author.send(staffPanelNotice('Regras da staff','Painel publicado, mas não consegui apagar o comando.')).catch(()=>{});
+ }catch(e){
+  const message=e instanceof RuleError?e.message:'Não foi possível publicar o painel.';
+  if(command==='regra staff'){
+   const sent=await m.author.send(staffPanelNotice('Não foi possível publicar',message)).catch(()=>null);
+   if(!sent&&m.channel.isSendable())await m.channel.send(staffPanelNotice('Não foi possível publicar',message)).catch(()=>{});
+  }else if(m.channel.isSendable())await m.channel.send({content:message,allowedMentions:noMentions}).catch(()=>{});
+ }finally{if(locked)publishing.delete(m.guildId);}
  return true;
 }
 const active=new Set<string>(),recent=new Map<string,number>();

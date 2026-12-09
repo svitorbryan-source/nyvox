@@ -1,8 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageFlags,MessageFlagsBitField} from 'discord.js';
-import type {ButtonInteraction} from 'discord.js';
-import {recruitmentInteraction,recruitmentStartId,RULES,rulesPanel,staffRulesPanel,staffMediaFile,staffImageFormat,STAFF_RULES,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,recruitmentSecondModal,HELPER_QUESTIONS,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
+import type {ButtonInteraction,Message} from 'discord.js';
+import {serverPanelCommand,recruitmentInteraction,recruitmentStartId,RULES,rulesPanel,staffRulesPanel,staffMediaFile,staffImageFormat,STAFF_RULES,isRulesGif,recruitmentPanel,recruitmentModal,RecruitmentStore,recruitmentSecondModal,HELPER_QUESTIONS,reviewButtons,rejectionModal,eligibility,parseServerPanelCommand,recruitmentDestination} from '../src/server-panels.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 test('regras organizadas por categorias e GIF como anexo sem conversão',()=>{
  const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
@@ -106,4 +106,16 @@ test('regras da staff aceitam GIF e fotos na galeria sem conversão',()=>{
 test('regras staff no plural e espaço após o ponto usam o painel privado',()=>{
  for(const cmd of ['.regras staff','. regras staff','. regra staff','.REGRAS  STAFF']){assert.deepEqual(parseServerPanelCommand(cmd),{command:'regra staff',args:''});assert(isKnownPrefixCommand(cmd));}
  assert.deepEqual(parseServerPanelCommand('.regras'),{command:'regras',args:''});
+});
+
+test('regras staff: erros de publicação usam container V2 privado e sem embed',async()=>{
+ const replies:unknown[]=[];
+ const m={content:'.regras staff',author:{id:'invalid',send:async(p:unknown)=>{replies.push(p);return {};}}};
+ const store=new RecruitmentStore(':memory:');
+ try{
+ assert(await serverPanelCommand(m as unknown as Message<true>,()=>false,store));
+ const p=replies[0] as ReturnType<typeof staffRulesPanel>;
+ assert.equal(p.flags,MessageFlags.IsComponentsV2);assert.equal(p.components[0].toJSON().type,17);
+ assert(!('content' in p));assert(!('embeds' in p));assert.deepEqual(p.allowedMentions.parse,[]);
+ }finally{store.close();}
 });
