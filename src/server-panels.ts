@@ -14,7 +14,6 @@ import {privateDestination} from './staff-logs.ts';
 import {RuleError} from './economy.ts';
 import {embed} from './views.ts';
 const noMentions={parse:[] as []};
-const color=0x8b5cf6;
 const prefix='nyvox:recruit:';
 const snow=/^\d{17,20}$/;
 const maxGif=4*1024*1024;
@@ -111,7 +110,7 @@ async function attachedStaffMedia(m:Message<true>){
  return files;
 }
 export function staffRulesPanel(files:StaffMedia[]=[]){
- const container=new ContainerBuilder().setAccentColor(color);
+ const container=new ContainerBuilder();
  if(files.length)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(...files.map((file,i)=>new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription('Imagem '+(i+1)+' das regras da staff'))));
  container.addTextDisplayComponents(panelText('# CÓDIGO DE CONDUTA | VEXORA™\nRegras internas da equipe.\n\n-# 🔴 Alta • 🟡 Média • 🟢 Baixa')).addSeparatorComponents(panelSeparator());
  for(const [title,items] of STAFF_RULES)container.addTextDisplayComponents(panelText('**'+title+'**\n'+items.map(([level,rule])=>level+' '+rule).join('\n')));

@@ -37,3 +37,9 @@ test('informações: erros de comando e de botão também usam containers V2',as
  const reply=notices[1] as ReturnType<typeof staffInfoPanel>;
  assert.equal(reply.flags,MessageFlags.IsComponentsV2|MessageFlags.Ephemeral);assert(!('content' in reply));assert(!('embeds' in reply));assert.equal(reply.components[0].toJSON().type,17);
 });
+
+test('painéis de informações e respostas mantêm o visual neutro sem faixa lateral',()=>{
+ for(const p of [staffInfoPanel(),punishmentInfoPanel(),rolesInfoPanel()]){
+ const j=p.components[0].toJSON();assert.equal(j.type,17);assert.equal(j.accent_color,undefined);assert.equal(p.flags,MessageFlags.IsComponentsV2);
+ }
+});

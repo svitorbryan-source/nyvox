@@ -6,12 +6,11 @@ import {removeInvocation} from './command-cleanup.ts';
 import {RuleError} from './economy.ts';
 
 const prefix='nyvox:staffinfo:',noMentions={parse:[] as []};
-const color=0x8b5cf6;
 export function staffInfoCommandName(content:string){return /^\.\s*informacoes(?:\s|$)/i.test(content.normalize('NFD').replace(/[\u0300-\u036f]/g,''));}
 const exactCommand=(content:string)=>/^\.\s*informacoes\s*$/i.test(content.normalize('NFD').replace(/[\u0300-\u036f]/g,''));
 type Blocked=(g:string,c:string)=>boolean;
 function isPrivate(c:TextChannel){const p=c.permissionsFor(c.guild.roles.everyone);return Boolean(p&&!p.has(P.ViewChannel));}
-function base(title:string){return new ContainerBuilder().setAccentColor(color).addTextDisplayComponents(panelText('## '+title));}
+function base(title:string){return new ContainerBuilder().addTextDisplayComponents(panelText('# '+title));}
 function payload(c:ContainerBuilder){return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};}
 function part(c:ContainerBuilder,body:string){return c.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText(body));}
 export function staffInfoPanel(){

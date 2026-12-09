@@ -78,7 +78,7 @@ test('regras da staff usam container V2 e comando exclusivo separado das regras 
  const p=staffRulesPanel(),json=p.components[0].toJSON(),s=JSON.stringify(json);
  assert.equal(p.flags,MessageFlags.IsComponentsV2);
  assert.equal(json.type,17);
- assert.equal(json.accent_color,0x8b5cf6);
+ assert.equal(json.accent_color,undefined);
  assert.deepEqual(p.allowedMentions.parse,[]);
  assert.equal(STAFF_RULES.length,4);
  for(const title of ['Conduta','Moderação','Segurança e organização','Comunicação'])assert(s.includes(title));
