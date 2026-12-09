@@ -1,0 +1,9 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {MessageFlags} from 'discord.js';
+import {partnershipCommandName,partnershipInvite,partnershipBanner,partnershipDetails,partnershipModal,partnershipPayload} from '../src/partnerships.ts';
+import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
+import {PUBLIC_CATEGORIES} from '../src/help.ts';
+test('parceria é prefixo reconhecido e não aparece na ajuda pública',()=>{assert(partnershipCommandName('.parceria'));assert(!partnershipCommandName('.parceriabiox'));assert(isKnownPrefixCommand('.parceria'));assert(!PUBLIC_CATEGORIES.some(c=>c.items.some(i=>i[0]==='parceria')));});
+test('somente convite oficial, imagens permitidas e limites do formulário',()=>{assert.equal(partnershipInvite('https://discord.com/invite/teste'),'https://discord.gg/teste');for(const u of ['https://discord.gg.evil.example/x','http://discord.gg/teste','https://discord.gg@evil.example/teste','https://discord.com/channels/123'])assert.throws(()=>partnershipInvite(u));assert.throws(()=>partnershipBanner('http://localhost/a.png'));assert.throws(()=>partnershipBanner('https://cdn.discordapp.com.evil.example/a.png'));assert.equal(partnershipBanner(''),'');assert.throws(()=>partnershipDetails('','texto','https://discord.gg/teste',''));assert.equal(partnershipModal('x').toJSON().components.length,4);});
+test('painel V2 tem banner antes do texto, markdown e botão oficial sem pings',()=>{const d=partnershipDetails('Parceiro','**Olá** @everyone','https://discord.gg/teste','https://i.imgur.com/banner.png');const p=partnershipPayload(d);assert.equal(p.flags,MessageFlags.IsComponentsV2);assert.deepEqual(p.allowedMentions.parse,[]);const j=p.components[0].toJSON();assert.equal(j.components[0].type,12);assert.match(JSON.stringify(j),/\*\*Olá\*\*/);assert.match(JSON.stringify(j),/Entrar no servidor/);assert.match(JSON.stringify(j),/https:\/\/discord\.gg\/teste/);});
