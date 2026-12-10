@@ -15,7 +15,7 @@ test('painel contém imagem original e botão BioX sem menções',()=>{
  const attachment=Buffer.from([137,80,78,71,13,10,26,10]);assert.equal(imageExt(attachment),'png');assert.throws(()=>imageExt(Buffer.from('<html>')));
  const p=bioxPromoPayload({attachment,name:'biox-banner.png'},'## BioX V82\n- Melhorias de desempenho');const s=JSON.stringify(p.components.map(c=>c.toJSON()));
  assert(s.includes('BioX V82'));assert(s.includes('Melhorias de desempenho'));assert(!s.includes('Vexora'));assert(s.includes('Acessar BioX'));assert(s.includes(BIOX_URL));assert(s.includes('attachment://biox-banner.png'));assert.equal(p.files[0].attachment,attachment);assert.deepEqual(p.allowedMentions.parse,[]);
- assert.throws(()=>promoAuthorized('123456789012345678',true,'biox','g'));assert.throws(()=>promoAuthorized('1339727259300397178',false,'biox','g'));assert.throws(()=>promoAuthorized('1339727259300397178',true,'geral','g'));
+ assert.throws(()=>promoAuthorized('123456789012345678',true,'biox','g'));assert.throws(()=>promoAuthorized('1339727259300397178',false,'biox','g'));assert.doesNotThrow(()=>promoAuthorized('1339727259300397178',true,'geral',process.env.VEXORA_GUILD_ID?.trim()||'g'));
 });
 
 test('comando de divulgação BioX preserva consultas públicas e menções',()=>{
@@ -33,11 +33,23 @@ test('banner local válido, dentro do container V2 sem faixa lateral',()=>{
 test('texto livre multilinha, sem título ou mensagem fixos',()=>{
  const content='.biox ## BioX V82\n- Novo editor\n- Correções';
  assert.equal(bioxPromoCommand(content,'biox',true),true);
- assert.equal(bioxPromoCommand(content,'biox',false),false);
- assert.equal(bioxPromoCommand(content,'geral',true),false);
+ assert.equal(bioxPromoCommand(content,'biox',false),true); // explicit authorization error, not profile parser
+ assert.equal(bioxPromoCommand(content,'geral',true),true);
+ assert.equal(bioxPromoCommand(content,'📢・atualizações-biox',true),true);
+ assert.equal(bioxPromoCommand(content,'geral',false),true);
  assert.equal(bioxUpdateText(content),'## BioX V82\n- Novo editor\n- Correções');
  assert.throws(()=>bioxUpdateText('.biox'));
  assert.throws(()=>bioxUpdateText('.biox '+'a'.repeat(1801)));
  assert.equal(bioxPromoCommand('.biox <@!123456789012345678>','biox',true),false);
  assert.equal(bioxUpdateText('.parceriabiox Novidade'),'Novidade');
+});
+
+test('texto de anúncio não é encaminhado para a consulta de perfis',()=>{
+ for(const channel of ['biox','📢・atualizações-biox','geral']){
+  assert.equal(bioxPromoCommand('.biox Nova atualização',channel,true),true);
+  assert.equal(bioxPromoCommand('.biox <@123456789012345678>',channel,true),false);
+  assert.equal(bioxPromoCommand('.biox <@!123456789012345678>',channel,false),false);
+ }
+ assert.equal(bioxPromoCommand('.biox','geral',false),false);
+ assert.throws(()=>promoAuthorized('123456789012345678',true,'geral','g'));
 });
