@@ -55,12 +55,17 @@ export function bioxPromoPayload(file:{attachment:Buffer;name:string},body:strin
  return {components:[container],files:[file],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
 export function isBioxChannel(channel:string){return channel.normalize('NFD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase()==='biox';}
-export function bioxPromoCommand(content:string,channel:string,owner:boolean){return /^\.parceriabiox(?:\s|$)/i.test(content)||(owner&&isBioxChannel(channel)&&/^\.biox(?:\s|$)/i.test(content)&&!/^\.biox\s+<@!?\d{17,20}>\s*$/i.test(content));}
+export function bioxPromoCommand(content:string,channel:string,owner:boolean){
+ const value=content.trim();
+ if(/^\.parceriabiox(?:\s|$)/i.test(value))return true;
+ if(/^\.biox\s+<@!?\d{17,20}>$/i.test(value))return false;
+ if(/^\.biox\s+\S/i.test(value))return true;
+ return owner&&isBioxChannel(channel)&&/^\.biox$/i.test(value);
+}
 export function bundledBioxBanner(){const attachment=readFileSync(new URL('../assets/biox-banner.webp',import.meta.url));if(imageExt(attachment)!=='webp'||attachment.length>MAX_BYTES)throw new RuleError('Banner BioX inválido.');return {attachment,name:'biox-banner.webp'};}
-export function promoAuthorized(user:string,manageGuild:boolean,channel:string,guildId:string){
+export function promoAuthorized(user:string,manageGuild:boolean,_channel:string,guildId:string){
  if(!ownerFor(user)||!manageGuild)throw new RuleError('Somente donos do Nyvox com Gerenciar servidor podem publicar atualizações da BioX.');
  const fixed=process.env.VEXORA_GUILD_ID?.trim();if(fixed&&fixed!==guildId)throw new RuleError('Publique apenas no servidor configurado.');
- if(!isBioxChannel(channel))throw new RuleError('Use o comando no canal #biox.');
 }
 const busy=new Set<string>();
 export async function publishBioxPromo(m:Message){
