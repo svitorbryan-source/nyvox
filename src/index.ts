@@ -57,6 +57,7 @@ import {Social} from './social.ts';
 import {SocialStore} from './social-store.ts';
 import {StudioStore} from './studio-store.ts';
 import {Studio} from './studio.ts';
+import {QuestAlerts,QuestStore} from './quest-alerts.ts';
 const token=required('DISCORD_TOKEN');
 const path=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
 const db=new Economy(path);
@@ -76,6 +77,7 @@ const staffLogStore=new StaffLogStore(path);
 const staffLogs=new StaffLogs(staffLogStore);
 const staffPanelBlocked=(g:string,c:string)=>communityBlocked(g,c)||staffLogStore.list(g).some(x=>x.channel===c);
 const studio=new Studio(new StudioStore(path),staffPanelBlocked);
+const questAlerts=new QuestAlerts(new QuestStore(path),staffPanelBlocked);
 const moderation=new ModerationStore(path);
 const staffRank=new StaffRank(new StaffRankStore(path),tickets,staffPanelBlocked);
 const giveaways=new Giveaways(path);
@@ -86,6 +88,7 @@ const voicePanels=new VoicePanels(new VoicePanelStore(path),communityBlocked);
 const social=new Social(new SocialStore(path),staffPanelBlocked,(id,g,u,action)=>db.audit(id,g,u,action));
 const partnerships=new Partnerships(staffPanelBlocked,(id,g,u,action)=>db.audit(id,g,u,action));
 social.attach(client);
+client.once(Events.ClientReady,()=>questAlerts.start(client));
 voicePanels.attach(client);
 staffRank.attach(client);
 guard.attach(client);
@@ -296,6 +299,7 @@ client.on(Events.MessageCreate,async m=>{
       }
       return;
     }
+    if(await questAlerts.command(m))return;
     if(await studio.command(m))return;
     if(await partnerships.command(m))return;
     if(await social.command(m))return;
@@ -453,5 +457,5 @@ client.once(Events.ClientReady,()=>{void settleGiveaways();});
 const communityTimer=setInterval(()=>{void tickCommunity(client,community,communityBlocked);void tickRequests(client,requests,communityBlocked);},30000);communityTimer.unref();
 client.once(Events.ClientReady,()=>{void tickCommunity(client,community,communityBlocked);});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
