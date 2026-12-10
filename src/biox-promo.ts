@@ -37,31 +37,36 @@ async function originalBanner(url:string){
  if(!response.ok||!response.body||Number(response.headers.get('content-length')||0)>MAX_BYTES)throw new RuleError('Não consegui obter o banner original. Anexe a imagem ao comando (até 8 MB).');
  const chunks:Buffer[]=[];let size=0;const reader=response.body.getReader();
  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>MAX_BYTES){await reader.cancel();throw new RuleError('Banner acima de 8 MB.');}chunks.push(Buffer.from(value));}}finally{reader.releaseLock();}
- const attachment=Buffer.concat(chunks);return {attachment,name:'vexora-biox.'+imageExt(attachment)};
+ const attachment=Buffer.concat(chunks);return {attachment,name:'biox-banner.'+imageExt(attachment)};
 }
-export function bioxPromoPayload(file:{attachment:Buffer;name:string}){
+export function bioxUpdateText(content:string){
+ const match=/^\.(?:biox|parceriabiox)(?:\s+([\s\S]*))?$/i.exec(content.trim());
+ const body=match?.[1]?.trim()??'';
+ if(!body||body.length>1800)throw new RuleError('Use .biox seguido do texto da atualização (1 a 1800 caracteres).');
+ return body;
+}
+export function bioxPromoPayload(file:{attachment:Buffer;name:string},body:string){
+ if(!body.trim()||body.length>1800)throw new RuleError('Informe o texto da atualização (1 a 1800 caracteres).');
  const container=new ContainerBuilder()
  .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription('BioX')))
- .addTextDisplayComponents(panelText('## ✦ Vexora × BioX\n**Sua identidade digital, do seu jeito.**\n\nCrie um perfil único e reúna seus links em um só lugar.'))
- .addTextDisplayComponents(panelText('🎨 Personalização de perfil\n🎵 Músicas e efeitos visuais\n✨ Animações e badges\n🔗 Integração com Discord'))
+ .addTextDisplayComponents(panelText(body))
  .addSeparatorComponents(panelSeparator())
- .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Criar meu perfil').setStyle(ButtonStyle.Link).setURL(BIOX_URL)))
- .addTextDisplayComponents(panelText('-# Vexora • Parceria BioX'));
+ .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Acessar BioX').setStyle(ButtonStyle.Link).setURL(BIOX_URL)));
  return {components:[container],files:[file],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
 export function isBioxChannel(channel:string){return channel.normalize('NFD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase()==='biox';}
-export function bioxPromoCommand(content:string,channel:string,owner:boolean){return /^\.parceriabiox(?:\s|$)/i.test(content)||(owner&&isBioxChannel(channel)&&/^\.biox\s*$/i.test(content));}
+export function bioxPromoCommand(content:string,channel:string,owner:boolean){return /^\.parceriabiox(?:\s|$)/i.test(content)||(owner&&isBioxChannel(channel)&&/^\.biox(?:\s|$)/i.test(content)&&!/^\.biox\s+<@!?\d{17,20}>\s*$/i.test(content));}
 export function bundledBioxBanner(){const attachment=readFileSync(new URL('../assets/biox-banner.webp',import.meta.url));if(imageExt(attachment)!=='webp'||attachment.length>MAX_BYTES)throw new RuleError('Banner BioX inválido.');return {attachment,name:'biox-banner.webp'};}
 export function promoAuthorized(user:string,manageGuild:boolean,channel:string,guildId:string){
- if(!ownerFor(user)||!manageGuild)throw new RuleError('Somente donos do Nyvox com Gerenciar servidor podem publicar a parceria.');
- const fixed=process.env.VEXORA_GUILD_ID?.trim();if(fixed&&fixed!==guildId)throw new RuleError('Publique apenas na Vexora configurada.');
+ if(!ownerFor(user)||!manageGuild)throw new RuleError('Somente donos do Nyvox com Gerenciar servidor podem publicar atualizações da BioX.');
+ const fixed=process.env.VEXORA_GUILD_ID?.trim();if(fixed&&fixed!==guildId)throw new RuleError('Publique apenas no servidor configurado.');
  if(!isBioxChannel(channel))throw new RuleError('Use o comando no canal #biox.');
 }
 const busy=new Set<string>();
 export async function publishBioxPromo(m:Message){
  if(!bioxPromoCommand(m.content,'name' in m.channel?m.channel.name??'':'',Boolean(ownerFor(m.author.id))))return false;
  if(!m.inGuild()||!m.channel.isSendable()||!('name' in m.channel))throw new RuleError('Use em um canal de texto do servidor.');
- if(!/^\.(?:parceriabiox|biox)\s*$/i.test(m.content))throw new RuleError('Use .biox no canal #biox, sem argumentos.');
+ const body=bioxUpdateText(m.content);
  promoAuthorized(m.author.id,m.member?.permissions.has(P.ManageGuild)??false,m.channel.name,m.guildId);
  const me=m.guild.members.me??await m.guild.members.fetchMe();
  if(!m.channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.AttachFiles]))throw new RuleError('Conceda ao Nyvox acesso, envio, leitura do histórico e anexar arquivos.');
@@ -70,7 +75,7 @@ export async function publishBioxPromo(m:Message){
  busy.add(m.channelId);
  try{
   let file=bundledBioxBanner();
-  if(/^\.parceriabiox\s*$/i.test(m.content)&&(m.reference||m.attachments.size)){
+  if(/^\.parceriabiox(?:\s|$)/i.test(m.content)&&(m.reference||m.attachments.size)){
   let source=m;
   if(m.reference){
    if(m.reference.channelId!==m.channelId||m.reference.guildId&&m.reference.guildId!==m.guildId)throw new RuleError('Responda à mensagem original neste mesmo canal.');
@@ -80,10 +85,10 @@ export async function publishBioxPromo(m:Message){
   const url=bannerURL({attachments:source.attachments.filter(a=>a.contentType?.startsWith('image/')??/\.(png|jpe?g|webp|gif)$/i.test(a.name)).map(a=>a.url),images:source.embeds.flatMap(e=>e.image?.url?[e.image.url]:[]),components:source.components.map(c=>c.toJSON())});
   file=await originalBanner(url);
   }
-  await m.channel.send({...bioxPromoPayload(file),nonce:m.id,enforceNonce:true});
+  await m.channel.send({...bioxPromoPayload(file,body),nonce:m.id,enforceNonce:true});
   // Never edit or delete the original message, which may belong to another application.
   if(!await removeInvocation(m)){console.error('Não foi possível apagar o comando BioX.');
-   await m.author.send({content:'A parceria foi publicada, mas não consegui apagar seu comando. Apague apenas a mensagem do comando manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});
+   await m.author.send({content:'A atualização foi publicada, mas não consegui apagar seu comando. Apague apenas a mensagem do comando manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});
   }
   return true;
  }finally{busy.delete(m.channelId);}
