@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bannerURL,safeBannerURL,imageExt,bioxPromoPayload,promoAuthorized} from '../src/biox-promo.ts';
+import {bannerURL,safeBannerURL,imageExt,bioxPromoPayload,promoAuthorized,bioxPromoCommand,bundledBioxBanner,bioxUpdateText} from '../src/biox-promo.ts';
 import {BIOX_URL} from '../src/biox.ts';
 const url='https://cdn.discordapp.com/attachments/123456789012345678/123456789012345679/banner.png?ex=abc';
 test('banner original extraído de galeria ou anexo, apenas CDN autorizado',()=>{
@@ -13,7 +13,31 @@ test('banner original extraído de galeria ou anexo, apenas CDN autorizado',()=>
 });
 test('painel contém imagem original e botão BioX sem menções',()=>{
  const attachment=Buffer.from([137,80,78,71,13,10,26,10]);assert.equal(imageExt(attachment),'png');assert.throws(()=>imageExt(Buffer.from('<html>')));
- const p=bioxPromoPayload({attachment,name:'vexora-biox.png'});const s=JSON.stringify(p.components.map(c=>c.toJSON()));
- assert(s.includes('Vexora × BioX'));assert(s.includes('Criar meu perfil'));assert(s.includes(BIOX_URL));assert(s.includes('attachment://vexora-biox.png'));assert.equal(p.files[0].attachment,attachment);assert.deepEqual(p.allowedMentions.parse,[]);
+ const p=bioxPromoPayload({attachment,name:'biox-banner.png'},'## BioX V82\n- Melhorias de desempenho');const s=JSON.stringify(p.components.map(c=>c.toJSON()));
+ assert(s.includes('BioX V82'));assert(s.includes('Melhorias de desempenho'));assert(!s.includes('Vexora'));assert(s.includes('Acessar BioX'));assert(s.includes(BIOX_URL));assert(s.includes('attachment://biox-banner.png'));assert.equal(p.files[0].attachment,attachment);assert.deepEqual(p.allowedMentions.parse,[]);
  assert.throws(()=>promoAuthorized('123456789012345678',true,'biox','g'));assert.throws(()=>promoAuthorized('1339727259300397178',false,'biox','g'));assert.throws(()=>promoAuthorized('1339727259300397178',true,'geral','g'));
+});
+
+test('comando de divulgação BioX preserva consultas públicas e menções',()=>{
+ assert.equal(bioxPromoCommand('.biox','📌・biox',true),true);
+ assert.equal(bioxPromoCommand('.biox','geral',true),false);
+ assert.equal(bioxPromoCommand('.biox','biox',false),false);
+ assert.equal(bioxPromoCommand('.biox <@123456789012345678>','biox',true),false);
+ assert.equal(bioxPromoCommand('.parceriabiox','biox',true),true);
+});
+test('banner local válido, dentro do container V2 sem faixa lateral',()=>{
+ const f=bundledBioxBanner();assert.equal(imageExt(f.attachment),'webp');assert.equal(f.attachment.length,4400);
+ const p=bioxPromoPayload(f,'Atualização disponível.');assert.equal(p.components.length,1);const c=p.components[0].toJSON();assert.equal(c.type,17);assert.equal(c.accent_color,undefined);assert.equal(c.components[0].type,12);assert.ok(JSON.stringify(c).includes('attachment://biox-banner.webp'));
+});
+
+test('texto livre multilinha, sem título ou mensagem fixos',()=>{
+ const content='.biox ## BioX V82\n- Novo editor\n- Correções';
+ assert.equal(bioxPromoCommand(content,'biox',true),true);
+ assert.equal(bioxPromoCommand(content,'biox',false),false);
+ assert.equal(bioxPromoCommand(content,'geral',true),false);
+ assert.equal(bioxUpdateText(content),'## BioX V82\n- Novo editor\n- Correções');
+ assert.throws(()=>bioxUpdateText('.biox'));
+ assert.throws(()=>bioxUpdateText('.biox '+'a'.repeat(1801)));
+ assert.equal(bioxPromoCommand('.biox <@!123456789012345678>','biox',true),false);
+ assert.equal(bioxUpdateText('.parceriabiox Novidade'),'Novidade');
 });
