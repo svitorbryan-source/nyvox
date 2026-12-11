@@ -5,7 +5,7 @@ import {ticketInteraction,refreshTicketPanels} from './tickets.ts';
 import {ChangelogStore,autoChangelogs,changelogInteraction,manualChangelog} from './changelog.ts';
 import {helpInteraction} from './help.ts';
 import {publishBioxPromo} from './biox-promo.ts';
-import {SitesStore,publishSites} from './sites.ts';
+import {SitesStore,publishSites,projectsInteraction} from './sites.ts';
 import {publishSay} from './say.ts';
 import {StaffLogStore,StaffLogs} from './staff-logs.ts';
 import {ModerationStore,moderationCommand,banInteraction,quickPunishmentCommand} from './moderation.ts';
@@ -114,6 +114,7 @@ client.once(Events.ClientReady,async c=>{
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
   if(await studio.interaction(i))return;
+  if(await projectsInteraction(i,sites,staffPanelBlocked))return;
   if(i.isButton()&&await staffInfoInteraction(i,staffPanelBlocked))return;
   if(await partnerships.interaction(i))return;
   if(await social.interaction(i))return;
