@@ -9,6 +9,7 @@ import {removeInvocation} from './command-cleanup.ts';
 
 type Site='pdtools'|'evolv';
 type Config={pdtools:string|null;channel:string|null;message:string|null};
+export const PDTOOLS_URL='https://pdtools.vercel.app/';
 const names={pdtools:'PDTools',evolv:'Evolv'} as const;
 export function siteUrl(value:string){
  if(value.length>500)throw new RuleError('Link muito longo.');
@@ -17,7 +18,7 @@ export function siteUrl(value:string){
 export class SitesStore{
  private db:DatabaseSync;
  constructor(path:string){this.db=new DatabaseSync(path);this.db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS sites_center(guild TEXT PRIMARY KEY,pdtools TEXT,channel TEXT,message TEXT);');}
- get(guild:string):Config{return this.db.prepare('SELECT pdtools,channel,message FROM sites_center WHERE guild=?').get(guild) as Config|undefined??{pdtools:null,channel:null,message:null};}
+ get(guild:string):Config{const row=this.db.prepare('SELECT pdtools,channel,message FROM sites_center WHERE guild=?').get(guild) as Config|undefined;return {pdtools:row?.pdtools??PDTOOLS_URL,channel:row?.channel??null,message:row?.message??null};}
  link(guild:string,value:string){const url=siteUrl(value);this.db.prepare('INSERT INTO sites_center(guild,pdtools) VALUES(?,?) ON CONFLICT(guild) DO UPDATE SET pdtools=excluded.pdtools').run(guild,url);}
  panel(guild:string,channel:string,message:string){this.db.prepare('INSERT INTO sites_center(guild,channel,message) VALUES(?,?,?) ON CONFLICT(guild) DO UPDATE SET channel=excluded.channel,message=excluded.message').run(guild,channel,message);}
  close(){this.db.close();}
