@@ -5,6 +5,7 @@ import {ticketInteraction,refreshTicketPanels} from './tickets.ts';
 import {ChangelogStore,autoChangelogs,changelogInteraction,manualChangelog} from './changelog.ts';
 import {helpInteraction} from './help.ts';
 import {publishBioxPromo} from './biox-promo.ts';
+import {SitesStore,publishSites} from './sites.ts';
 import {publishSay} from './say.ts';
 import {StaffLogStore,StaffLogs} from './staff-logs.ts';
 import {ModerationStore,moderationCommand,banInteraction,quickPunishmentCommand} from './moderation.ts';
@@ -77,6 +78,7 @@ const staffLogStore=new StaffLogStore(path);
 const staffLogs=new StaffLogs(staffLogStore);
 const staffPanelBlocked=(g:string,c:string)=>communityBlocked(g,c)||staffLogStore.list(g).some(x=>x.channel===c);
 const studio=new Studio(new StudioStore(path),staffPanelBlocked);
+const sites=new SitesStore(path);
 const questAlerts=new QuestAlerts(new QuestStore(path),staffPanelBlocked);
 const moderation=new ModerationStore(path);
 const staffRank=new StaffRank(new StaffRankStore(path),tickets,staffPanelBlocked);
@@ -317,6 +319,7 @@ client.on(Events.MessageCreate,async m=>{
     if(await serverPanelCommand(m,communityBlocked,recruitment))return;
     if(await communityCommand(m,community,db,communityBlocked))return;
     if(await publishSay(m,(id,g,u)=>{db.audit(id,g,u,'Mensagem .say publicada');db.activity(g,u);}))return;
+    if(await publishSites(m,sites,staffPanelBlocked))return;
     if(await publishBioxPromo(m))return;
     if(/^\.\s*changeatualizar(?:\s|$)/i.test(m.content)){
       try{
