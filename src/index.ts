@@ -8,7 +8,7 @@ import {publishBioxPromo} from './biox-promo.ts';
 import {SitesStore,publishSites,projectsInteraction} from './sites.ts';
 import {publishSay} from './say.ts';
 import {StaffLogStore,StaffLogs} from './staff-logs.ts';
-import {ModerationStore,moderationCommand,banInteraction,quickPunishmentCommand} from './moderation.ts';
+import {ModerationStore,moderationCommand,moderationStatus,banInteraction,quickPunishmentCommand} from './moderation.ts';
 import {VoicePanelStore,VoicePanels} from './voice-panels.ts';
 import {ChannelModStore,extraModeration} from './moderation-extra.ts';
 import { Economy, RuleError } from './economy.ts';
@@ -288,7 +288,13 @@ client.on(Events.MessageCreate,async m=>{
   }catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
   try{if(await guard.filter(m))return;}catch{console.warn('Nyvox Guard: falha ao verificar mensagem.');}
   try{staffRank.observe(m);}catch{console.error('Falha ao registrar atividade da staff.');}
-  // Ticket messages are exclusively for human support, not AI or XP/prefix commands.
+  // Explicit staff moderation uses its own permission and hierarchy checks, before the ticket/ordinary-command gates.
+  if(m.content.startsWith('.')){
+    if(await moderationStatus(m))return;
+    if(await quickPunishmentCommand(m,moderation))return;
+    if(await moderationCommand(m,moderation,staffLogs))return;
+  }
+  // Ticket messages remain exclusively for human support, not AI or XP/ordinary prefix commands.
   if(tickets.byChannel(m.guildId,m.channelId))return;
   try{await social.observe(m);}catch{console.warn('Nyvox Social: falha ao registrar mensagem.');}
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
@@ -312,8 +318,6 @@ client.on(Events.MessageCreate,async m=>{
     if(await staffLogs.prefix(m))return;
     if(await voicePanels.command(m))return;
     if(await extraModeration(m,channelMod,moderation,staffLogs,communityBlocked))return;
-    if(await quickPunishmentCommand(m,moderation))return;
-    if(await moderationCommand(m,moderation,staffLogs))return;
     if(await welcomeCommand(m,welcome,communityBlocked))return;
     if(await staffPanelCommand(m,staffPanel,staffPanelBlocked))return;
     if(await staffInfoCommand(m,staffPanelBlocked,(id,g,u,action)=>db.audit(id,g,u,action)))return;

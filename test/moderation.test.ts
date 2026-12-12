@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {PermissionFlagsBits as P,PermissionsBitField} from 'discord.js';
 import type {GuildMember,Message,Role,ButtonInteraction} from 'discord.js';
-import {ModerationStore,quickPunishmentCommand,banConfirmation,banInteraction,parseModeration,parseMuteDuration,resolveRole,authorizeAction,moderationCommand,moderationNotice} from '../src/moderation.ts';
+import {ModerationStore,quickPunishmentCommand,banConfirmation,banInteraction,parseModeration,parseMuteDuration,resolveRole,authorizeAction,moderationCommand,moderationNotice,moderationError,moderationStatus} from '../src/moderation.ts';
 import {StaffLogs,StaffLogStore,resolveLogRoles} from '../src/staff-logs.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 const g='111111111111111111',owner='222222222222222222',actorId='333333333333333333',targetId='444444444444444444',bot='555555555555555555',roleId='666666666666666666',other='777777777777777777';
@@ -135,4 +135,23 @@ test('ban requires actor confirmation, cancel/replay are safe, and quick punishm
  await moderationCommand(msg('.ban '+targetId),s,logger);assert.equal(bans,2);await banInteraction(click(prompt().components[1].components[1].custom_id),s,logger);
  assert(answers.length>0);
  }finally{s.close();}
+});
+
+test('moderation diagnoses Discord REST failures without exposing upstream payloads',()=>{
+ assert(moderationError({code:50013,message:'secret'}).includes('permissões'));assert(!moderationError({code:50013,message:'secret'}).includes('secret'));
+ assert(moderationError({code:50001}).includes('acesso'));assert(moderationError({code:10007}).includes('Membro'));assert(moderationError(new Error('secret')).includes('.modstatus'));
+ assert(isKnownPrefixCommand('.modstatus'));
+});
+test('diagnostic is read-only and reports channel and role permissions',async()=>{
+ const all=P.ManageRoles|P.ModerateMembers|P.BanMembers|P.KickMembers;
+ const a=member(actorId,10,all),me=member(bot,20,all);
+ const out:string[]=[];
+ const m={content:'.modstatus',author:{id:actorId},guild:{members:{fetch:async()=>a,fetchMe:async()=>me}},channel:{isSendable:()=>true,isThread:()=>false,permissionsFor:()=>new PermissionsBitField(P.SendMessages),send:async(x:{content:string})=>out.push(x.content)}} as unknown as Message<true>;
+ assert(await moderationStatus(m));assert(out[0].includes('Gerenciar cargos (.up): você OK | Nyvox OK'));assert(out[0].includes('apagar comandos: FALTANDO'));
+});
+test('moderation falls back to DM when the channel cannot send errors',async()=>{
+ const store=new ModerationStore(':memory:');try{
+  const out:string[]=[];const m={content:'.up',guild:{members:{fetch:async()=>member(actorId,10,0n)}},author:{id:actorId,send:async(x:{content:string})=>out.push(x.content)},channel:{isSendable:()=>true,send:async()=>{throw Error('no send');}}} as unknown as Message<true>;
+  assert(await moderationCommand(m,store,{emit:async()=>{}} as unknown as StaffLogs));assert(out[0].includes('permissão necessária'));
+ }finally{store.close();}
 });

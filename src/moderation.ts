@@ -75,6 +75,38 @@ export function moderationNotice(action:Action,id:string,reason:string,duration?
  return labels[action]+(action==='up'?'.':' — **Motivo:** '+why);
 }
 const busy=new Set<string>(),noMentions={parse:[] as []};
+export function moderationError(e:unknown){
+ if(e instanceof RuleError)return '⚠️ '+e.message;
+ const code=e&&typeof e==='object'&&'code' in e?Number(e.code):0;
+ if(code===50013)return '⚠️ O Discord recusou por falta de permissões. Confira as permissões do Nyvox e a posição dos cargos.';
+ if(code===50001)return '⚠️ O Nyvox não tem acesso ao canal ou membro necessário.';
+ if(code===10007)return '⚠️ Membro não encontrado neste servidor.';
+ if(code===10011)return '⚠️ Cargo não encontrado neste servidor.';
+ return '❌ Não foi possível concluir o comando. Consulte .modstatus para verificar as permissões.';
+}
+async function moderationResponse(m:Message<true>,text:string){
+ if(m.channel.isSendable()){try{await m.channel.send({content:text,allowedMentions:noMentions});return;}catch{}}
+ await m.author.send({content:text,allowedMentions:noMentions}).catch(()=>{});
+}
+export async function moderationStatus(m:Message<true>){
+ if(!/^\.modstatus(?:\s|$)/i.test(m.content.trim()))return false;
+ try{
+  const actor=await m.guild.members.fetch({user:m.author.id,force:true});
+  if(!ownerFor(actor.id)&&!actor.permissions.any([P.ManageRoles,P.BanMembers,P.KickMembers,P.ModerateMembers,P.ManageMessages]))throw new RuleError('Diagnóstico exclusivo da equipe de moderação.');
+  const me=await m.guild.members.fetchMe({force:true});
+  const args=/^\.modstatus(?:\s+(?:<@!?(\d{17,20})>|(\d{17,20})))?$/i.exec(m.content.trim());
+  if(!args)throw new RuleError('Use .modstatus ou .modstatus @membro.');
+  const mark=(b:boolean)=>b?'OK':'FALTANDO';
+  const rows=[['Gerenciar cargos (.up)',P.ManageRoles],['Banir membros (.ban)',P.BanMembers],['Expulsar membros (.kick)',P.KickMembers],['Moderar membros (.warn/.mute)',P.ModerateMembers]] as const;
+  const lines=['**Diagnóstico de moderação**',...rows.map(([label,p])=>label+': você '+mark(actor.permissions.has(p))+' | Nyvox '+mark(me.permissions.has(p)))];
+  const c=m.channel.permissionsFor(me);
+  lines.push('Canal — enviar mensagens: '+mark(Boolean(c?.has(m.channel.isThread()?P.SendMessagesInThreads:P.SendMessages)))+' | apagar comandos: '+mark(Boolean(c?.has(P.ManageMessages))));
+  const id=args[1]??args[2];
+  if(id){const target=await m.guild.members.fetch({user:id,force:true});lines.push('**Membro selecionado**');for(const action of ['up','ban','kick','warn','mute'] as const){if(action==='up'){lines.push('.up: '+(target.manageable&&me.permissions.has(P.ManageRoles)?'hierarquia do bot permite; o cargo escolhido também será validado':'hierarquia ou permissão insuficiente'));continue;}try{authorizeAction(action,actor,target,me);lines.push('.'+action+': permitido pelas verificações atuais');}catch(e){lines.push('.'+action+': '+(e instanceof RuleError?e.message:'não foi possível verificar'));}}}
+  await moderationResponse(m,lines.join('\n'));
+ }catch(e){await moderationResponse(m,moderationError(e));}
+ return true;
+}
 const banPrefix='nyvox:ban:';
 type PendingBan={guild:string;channel:string;message:string;actor:string;target:string;reason:string;expires:number;timer:ReturnType<typeof setTimeout>};
 const pendingBans=new Map<string,PendingBan>();
@@ -134,15 +166,15 @@ export async function quickPunishmentCommand(m:Message<true>,store:ModerationSto
 }
 export async function moderationCommand(m:Message<true>,store:ModerationStore,logs:StaffLogs){
  if(!/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute|timeout|untimeout)(?:\s|$)/i.test(m.content))return false;
- const fail=async(text:string)=>{if(m.channel.isSendable())await m.channel.send({content:text,allowedMentions:noMentions}).catch(()=>{});};
+ const fail=(text:string)=>moderationResponse(m,text);
  let key:string|undefined,caseId:string|undefined;
  try{
   const name=/^\.\s*(up|ban|kick|warn|fakeban|mute|unmute|timeout|untimeout)/i.exec(m.content)![1].toLowerCase(),action=(name==='timeout'?'mute':name==='untimeout'?'unmute':name) as Action;
   const actor=await m.guild.members.fetch({user:m.author.id,force:true});
-  if(!actor.permissions.has(perms[action]))throw new RuleError('Você não tem a permissão necessária.');
+  if(!actor.permissions.has(perms[action]))throw new RuleError('Você não tem a permissão necessária para .'+action+'. Consulte .modstatus.');
   if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
   const channel=m.channel;
-  if(!await removeInvocation(m))throw new RuleError('Conceda Gerenciar mensagens ao Nyvox neste canal. Nenhuma ação foi aplicada.');
+  if(!await removeInvocation(m))throw new RuleError('Conceda Gerenciar mensagens ao Nyvox neste canal. Nenhuma ação foi aplicada. Consulte .modstatus.');
   const p=parseModeration(m.content);if(!p)return true;
   key=m.guildId+':'+p.target;if(busy.has(key)){key=undefined;throw new RuleError('Já existe uma ação em andamento para este membro.');}busy.add(key);
   const target=await m.guild.members.fetch({user:p.target,force:true}).catch(()=>null);if(!target)throw new RuleError('Membro não encontrado neste servidor.');
@@ -162,7 +194,7 @@ export async function moderationCommand(m:Message<true>,store:ModerationStore,lo
    if(p.action==='mute')await target.timeout(duration!.ms,auditReason);
    if(p.action==='unmute')await target.timeout(null,auditReason);
    store.finish(m.guildId,caseId,true);
-  }catch{store.finish(m.guildId,caseId,false);throw new RuleError('O Discord não confirmou a ação. Confira as permissões e a hierarquia.');}
+  }catch(e){store.finish(m.guildId,caseId,false);throw e;}
   const fields=[{name:'Membro',value:'<@'+target.id+'>'},{name:'Responsável',value:'<@'+actor.id+'>'},{name:'Motivo',value:escapeMarkdown(reason)},{name:'Caso',value:caseId}];
   if(duration)fields.push({name:'Duração',value:duration.label});
   if(role)fields.push({name:'Cargo',value:'<@&'+role.id+'>'});
@@ -170,9 +202,9 @@ export async function moderationCommand(m:Message<true>,store:ModerationStore,lo
   if(p.action==='fakeban')fields.push({name:'Status',value:'Simulação — nenhum banimento aplicado.'});
   const {logView}=await import('./staff-logs.ts');
   const view=logView(names[p.action],fields).setDescription('Registro de moderação').setThumbnail(target.displayAvatarURL({size:128}));
-  await logs.emit(m.guild,p.action==='up'||p.action==='fakeban'?'logs':'punicoes',names[p.action],fields,view);
   await channel.send({content:moderationNotice(p.action,target.id,reason,duration?.label,role?.id),allowedMentions:{parse:[],users:[target.id]}}).catch(()=>fail('A ação foi registrada, mas não consegui publicar a confirmação. Caso '+caseId+'.'));
- }catch(e){await fail(e instanceof RuleError?'⚠️ '+e.message:'❌ Não foi possível concluir o comando.');}
+  await logs.emit(m.guild,p.action==='up'||p.action==='fakeban'?'logs':'punicoes',names[p.action],fields,view).catch(()=>{console.warn('Nyvox: falha no registro de moderação.');});
+ }catch(e){await fail(moderationError(e));}
  finally{if(key)busy.delete(key);}
  return true;
 }
