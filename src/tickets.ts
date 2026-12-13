@@ -43,8 +43,8 @@ async function downloadTicketImage(a:Attachment){
  return {name:'ticket-nyvox.'+format,attachment:data};
 }
 
-export function ticketPanel(name='Vexora',thumbnail?:string,allowBanner=true,banner?:{name:string;attachment:Buffer}){
- const {container,files:artFiles}=panelHeader('ticket',name+' | Tickets',thumbnail,false);
+export function ticketPanel(name='Vexora',thumbnail?:string,_allowBanner=true,banner?:{name:string;attachment:Buffer}){
+ const {container}=panelHeader('ticket',name+' | Tickets',thumbnail,false);
  const files=banner?[{name:banner.name,attachment:banner.attachment}]:[];
  if(banner)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+banner.name).setDescription('Imagem do painel de atendimento')));
  container.addSeparatorComponents(panelSeparator())
@@ -105,7 +105,7 @@ async function setup(i:ChatInputCommandInteraction,store:TicketStore){
   await i.deferReply({flags:MessageFlags.Ephemeral});
   const role=i.options.getRole('equipe',true),me=await verifyBot(g,role.id);
   const upload=i.options.getAttachment('imagem');
-  if(upload){if(!i.channel?.isTextBased()||!('permissionsFor' in i.channel)||!i.channel.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox a permissão Anexar arquivos neste canal.');store.saveBanner(g.id,await downloadTicketImage(upload));}
+  if(upload)store.saveBanner(g.id,await downloadTicketImage(upload));
   const panel=await getChannel(g,i.channelId);
   if(store.byChannel(g.id,i.channelId))throw new RuleError('Publique o painel no canal de abertura, fora de um atendimento privado.');
   if(!panel||panel.type!==ChannelType.GuildText||!panel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.EmbedLinks,P.ReadMessageHistory]))throw new RuleError('Execute em um canal de texto onde o Nyvox possa enviar e ler mensagens.');
