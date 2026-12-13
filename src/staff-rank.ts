@@ -1,3 +1,4 @@
+import {onClientReady} from './ready.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {ChannelType,ContainerBuilder,Events,MessageFlags,MessageType,PermissionFlagsBits as P} from 'discord.js';
 import type {Client,Guild,GuildMember,Message,TextChannel} from 'discord.js';
@@ -156,7 +157,7 @@ export class StaffRank{
   }finally{this.ticking=false;}
  }
  attach(client:Client){
-  client.once(Events.ClientReady,()=>{void this.tick(client).catch(()=>{});});
+  onClientReady(client,()=>{void this.tick(client).catch(()=>{});});
   this.timer=setInterval(()=>{void this.tick(client).catch(()=>{});},600000);this.timer.unref();
  }
  close(){if(this.timer)clearInterval(this.timer);this.store.close();}
