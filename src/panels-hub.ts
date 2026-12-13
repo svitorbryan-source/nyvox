@@ -50,7 +50,7 @@ function isSafeHttpUrl(raw: string): boolean {
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
     const host = url.hostname.toLowerCase();
     return !['localhost', '127.0.0.1', '::1', '0.0.0.0'].includes(host) &&
-      !/^10\\./.test(host) && !/^192\\.168\\./.test(host) &&
+      !/^10\./.test(host) && !/^192\.168\./.test(host) && !/^172\.(1[6-9]|2[0-9]|3[01])\./.test(host);
       !/^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host);
   } catch { return false; }
 }
@@ -192,11 +192,11 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
 }
 
 function isImageAttachment(url: string, contentType: string | null): boolean {
-  return Boolean(contentType?.startsWith('image/')) || /\\.(png|jpe?g|webp|gif)(\\?|$)/i.test(url);
+  return Boolean(contentType?.startsWith('image/')) || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url);
 }
 export async function handlePanelsHubPrefix(message: Message): Promise<boolean> {
   if (!message.guild) return false;
-  const match = /^\\.\\s*pain(?:eis|éis)(?:\\s+(https?:\\/\\/\\S+))?\\s*$/i.exec(message.content.trim());
+  const match = /^\.\s*pain(?:eis|éis)(?:\s+(https?:\/\/\S+))?\s*$/i.exec(message.content.trim());
   if (!match) return false;
   if (!isOwner(message.author.id)) return true;
   if (!message.channel.isTextBased() || !('send' in message.channel)) return true;
@@ -338,7 +338,7 @@ export async function handlePanelsHubModal(interaction: ModalSubmitInteraction):
       `Atue como especialista em ${tema}.`, `Contexto e objetivo: ${contexto}.`,
       'Responda de forma clara, estruturada, com exemplos práticos, boas práticas e tratamento de erros.',
     ].join('\n\n');
-    await interaction.reply({ components: [privateContainer('### Prompt Gerado\\n**Tema:** ' + tema + '\\n\\n```text\\n' + promptText + '\\n```')], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+    await interaction.reply({ components: [privateContainer("### Prompt Gerado\n**Tema:** " + tema + "\n\n```text\n" + promptText + "\n```")], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     return true;
   }
   if (id === MODAL_QR_TEXT || id === MODAL_QR_WIFI || id === MODAL_QR_TEMP) {
@@ -396,7 +396,7 @@ export async function handlePanelsHubModal(interaction: ModalSubmitInteraction):
   }
   if (id === MODAL_PROFILE_FAV) {
     const targetId = interaction.fields.getTextInputValue('fav_uid').trim();
-    if (!/^\\d{17,20}$/.test(targetId)) {
+    if (!/^\d{17,20}$/.test(targetId)) {
       await interaction.reply({ components: [privateContainer('ID de usuário inválido.')], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
       return true;
     }
