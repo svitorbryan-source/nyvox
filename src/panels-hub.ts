@@ -338,7 +338,7 @@ export async function handlePanelsHubModal(interaction: ModalSubmitInteraction):
       `Atue como especialista em ${tema}.`, `Contexto e objetivo: ${contexto}.`,
       'Responda de forma clara, estruturada, com exemplos práticos, boas práticas e tratamento de erros.',
     ].join('\n\n');
-    await interaction.reply({ components: [privateContainer(`### Prompt Gerado\n**Tema:** ${tema}\n\n\\`\\`\\`text\n${promptText}\n\\`\\`\\``)], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+    await interaction.reply({ components: [privateContainer('### Prompt Gerado\\n**Tema:** ' + tema + '\\n\\n```text\\n' + promptText + '\\n```')], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     return true;
   }
   if (id === MODAL_QR_TEXT || id === MODAL_QR_WIFI || id === MODAL_QR_TEMP) {
