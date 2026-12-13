@@ -367,14 +367,17 @@ client.on(Events.MessageCreate,async m=>{
         authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false);
         if(!/^\.\s*(?:microbit|criarservidor|automation|cloud|rich|appbuilder|videoai)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
         if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
-        if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens para publicar o painel sem exibir o comando.');
         const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
         const kind=panelCommand[1].toLowerCase();
         await m.channel.send(kind==='videoai'?mediaStudioPanel():kind==='appbuilder'?appBuilderPanel(attach):kind==='rich'?richPanel(attach):kind==='cloud'?cloudPanel(attach):kind==='automation'?automationPanel(attach):kind==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
-        if(!await removeInvocation(m)){await m.author.send({content:'Painel publicado. Não consegui apagar o comando; apague apenas sua mensagem manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});}
+        if(!await removeInvocation(m)){
+          await m.channel.send({content:'Painel publicado. Não consegui apagar a mensagem do comando; apague-a manualmente.',allowedMentions:{parse:[]}});
+        }
       }catch(e){
         if(!(e instanceof RuleError))console.error('Falha ao publicar painel:',e instanceof Error?e.name:'Erro');
-        await m.author.send({content:e instanceof RuleError?e.message:'Não foi possível publicar o painel.',allowedMentions:{parse:[]}}).catch(()=>{});
+        const message=e instanceof RuleError?e.message:'Não foi possível publicar o painel. Verifique as permissões do bot e os logs.';
+        if(m.channel.isSendable())await m.channel.send({content:message,allowedMentions:{parse:[]}}).catch(()=>{});
+        else await m.author.send({content:message,allowedMentions:{parse:[]}}).catch(()=>{});
       }
       return;
     }
