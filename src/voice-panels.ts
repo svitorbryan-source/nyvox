@@ -1,3 +1,4 @@
+import {onClientReady} from './ready.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,Events,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,PermissionFlagsBits as P,SectionBuilder,ThumbnailBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
 import type {Client,Guild,GuildMember,Message,VoiceChannel,VoiceState,ButtonInteraction,ModalSubmitInteraction,StringSelectMenuInteraction,TextChannel} from 'discord.js';
@@ -100,7 +101,7 @@ export class VoicePanels{
  attach(client:Client){client.on(Events.VoiceStateUpdate,(a,b)=>{this.sync(b);if(a.channelId!==b.channelId){void this.createRoom(b);if(a.channelId)void this.clean(a.guild,a.channelId);}});
   client.on(Events.ShardDisconnect,()=>this.sessions.clear());client.on(Events.GuildDelete,g=>{for(const [k,s] of this.sessions)if(s.guild===g.id)this.sessions.delete(k);});
   const tick=async()=>{if(this.ticking||!client.isReady())return;this.ticking=true;try{this.sample(client);for(const cfg of this.store.configs()){const g=client.guilds.cache.get(cfg.guild);if(!g?.available)continue;await this.rankUpdate(g).catch(()=>{});for(const r of this.store.rooms(g.id))await this.clean(g,r.channel);}}finally{this.ticking=false;}};
-  client.once(Events.ClientReady,()=>{void tick();});this.timer=setInterval(()=>{void tick();},300000);this.timer.unref();
+  onClientReady(client,()=>{void tick();});this.timer=setInterval(()=>{void tick();},300000);this.timer.unref();
  }
  async command(m:Message<true>){const match=/^\.\s*(rankvoice|tempvoice|painel\s+(?:rankvoice|tempvoice))(?:\s+([\s\S]*))?$/i.exec(m.content.trim());if(!match)return false;
   try{const name=match[1].toLowerCase().replace(/\s+/g,' '),args=(match[2]??'').trim().split(/\s+/).filter(Boolean),g=m.guild,c=m.channel;
