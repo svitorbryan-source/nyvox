@@ -935,4 +935,156 @@ client.on(Events.MessageCreate, async (m) => {
     } catch {
       console.error('Falha ao registrar atividade.');
     }
-    
+    return;
+  }
+  try {
+    if(/^\.\s*ping\s*$/i.test(m.content)){
+      if(m.channel.isSendable()){
+        const started=performance.now();
+        await m.channel.send({content:pingText(client.ws.ping),allowedMentions:{parse:[]}});
+        const elapsed=Math.round(performance.now()-started);
+        if(elapsed>=500)console.warn('Nyvox ping: envio REST '+elapsed+'ms; Gateway '+(Number.isFinite(client.ws.ping)&&client.ws.ping>=0?Math.round(client.ws.ping)+'ms':'indisponível'));
+      }
+      return;
+    }
+    if(await questAlerts.command(m))return;
+    if(await studio.command(m))return;
+    if(await partnerships.command(m))return;
+    if(await social.command(m))return;
+    if(await guard.command(m))return;
+    if(await staffRank.command(m))return;
+    if(await eventReviewCommand(m,requests,community,db,communityBlocked))return;
+    if(await staffLogs.prefix(m))return;
+    if(await voicePanels.command(m))return;
+    if(await extraModeration(m,channelMod,moderation,staffLogs,communityBlocked))return;
+    if(await welcomeCommand(m,welcome,communityBlocked))return;
+    if(await staffPanelCommand(m,staffPanel,staffPanelBlocked))return;
+    if(await staffInfoCommand(m,staffPanelBlocked,(id,g,u,action)=>db.audit(id,g,u,action)))return;
+    if(await serverPanelCommand(m,communityBlocked,recruitment))return;
+    if(await communityCommand(m,community,db,communityBlocked))return;
+    if(await publishSay(m,(id,g,u)=>{db.audit(id,g,u,'Mensagem .say publicada');db.activity(g,u);}))return;
+    if(await publishSites(m,sites,staffPanelBlocked))return;
+    if(await publishBioxPromo(m))return;
+    if(/^\.\s*changeatualizar(?:\s|$)/i.test(m.content)){
+      try{
+        authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,m.guild?.ownerId===m.author.id);
+        if(!/^\.\s*changeatualizar\s*$/i.test(m.content))throw new RuleError('Use .changeatualizar sem argumentos.');
+        if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens neste canal.');
+        const result=await manualChangelog(m.guild,changelogs);
+        const status=result.status==='posted'?'Atualização publicada.':'A versão atual já foi publicada.';
+        const deleted=await removeInvocation(m);
+        await m.author.send({content:status+' Canal: <#'+result.channel+'>.'+(deleted?'':' Não consegui apagar sua mensagem.'),allowedMentions:{parse:[]}}).catch(()=>{});
+      }catch(e){
+        await m.author.send({content:e instanceof RuleError?e.message:'Não foi possível atualizar o changelog.',allowedMentions:{parse:[]}}).catch(()=>{});
+      }
+      return;
+    }
+    const parsed=parsePrefix(m.content);
+    if(!parsed) return;
+    const target=parsed.targetId?m.mentions.users.get(parsed.targetId):undefined;
+    if(parsed.targetId && !target) throw new RuleError('Mencione um membro válido.');
+    const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
+    await runCommand({
+      guildId:m.guildId,user:m.author,id:m.id,commandName:parsed.name,ping:client.ws.ping,biox,bioxUsername:parsed.bioxUsername,
+      target,amount:parsed.amount,item:parsed.item,play:parsed.play,
+      channelId:m.channelId,winners:parsed.winners,canManageGuild:m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,guildCount:client.guilds.cache.size,memberCount:m.guild.memberCount,
+      minutes:parsed.minutes,time:parsed.time,prize:parsed.prize,code:parsed.code,category:parsed.category,message:parsed.message,
+      reply:(embed,components=[])=>commandReply(m,{...(parsed.name==='encerrar'||parsed.name==='resortear'?{...brandedPayload(embed,attach),components}:brandedContainerPayload(embed,attach,components)),allowedMentions:{parse:[],repliedUser:false}}),
+      privateReply:async embed=>{try{await m.author.send({...containerPayload([embed]),allowedMentions:{parse:[]}});}catch{throw new RuleError('Ative suas mensagens privadas para receber a resposta do Nyvox.');}},
+      setupNotifications:()=>notificationChannel(m.guild),
+      say:async()=>{throw new RuleError('Use .say diretamente.');},
+      notice:async embed=>{
+        if(!m.deletable)throw new RuleError('Para publicar sem mostrar seu comando, conceda ao Nyvox a permissão Gerenciar mensagens neste canal. Você também pode usar /recado.');
+        if(!m.channel.isSendable())throw new RuleError('Não é possível publicar neste canal.');
+        await m.channel.send({...brandedContainerPayload(embed,attach),allowedMentions:{parse:[]}});
+        if(!await removeInvocation(m)){
+          await commandReply(m,{content:'Recado publicado, mas não consegui apagar seu comando. Apague-o manualmente.',allowedMentions:{parse:[],repliedUser:false}}).catch(()=>{});
+        }
+      },
+    },db,giveaways);
+    if(parsed.name!=='missoes')db.activity(m.guildId,m.author.id);
+    if(parsed.name==='participar'&&parsed.code)void refreshGiveaway(m.guildId,parsed.code);
+  } catch(e) {
+    if(!(e instanceof RuleError)) console.error('Falha no comando de prefixo:',e instanceof Error?e.name:'Erro');
+    try {await commandReply(m,{embeds:[embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')],allowedMentions:{parse:[],repliedUser:false}});}
+    catch {console.error('Não foi possível responder à mensagem.');}
+  } finally {
+    if(!await cleanupInvocation(m)&&silentCommandOwner(m.author.id)&&isKnownPrefixCommand(m.content))console.warn('Nyvox: comando não apagado; confira Gerenciar mensagens e permissões do canal.');
+  }
+});
+const refreshes=new Map<string,Promise<void>>();
+function refreshGiveaway(g:string,id:string){
+  const prev=refreshes.get(id)??Promise.resolve();
+  const task=prev.catch(()=>{}).then(async()=>{
+    const row=giveaways.get(g,id),post=giveaways.post(id);
+    if(!row||!post||row.closed||row.ends_at<=Date.now())return;
+    const ch=await client.channels.fetch(row.channel_id);
+    if(!ch?.isTextBased()||ch.isDMBased())return;
+    const msg=await ch.messages.fetch(post);
+    const current=giveaways.get(g,id);if(!current||current.closed||current.ends_at<=Date.now())return;
+    const updated=giveawayView(current,giveaways.count(id),[],giveaways.winnerCount(id));
+    await msg.edit(giveawayUpdatePayload(msg,updated,id));
+  }).catch(()=>{});
+  refreshes.set(id,task);
+  void task.finally(()=>{if(refreshes.get(id)===task)refreshes.delete(id);});
+  return task;
+}
+let polling=false;
+async function checkOffers(){
+  if(polling||!client.isReady())return;
+  polling=true;
+  try{
+    async function destination(guild:string,channel:string){
+      const target=await client.channels.fetch(channel);
+      if(!target?.isSendable()||!('guildId' in target)||target.guildId!==guild||db.alertChannel(guild)!==channel)throw new Error('Canal indisponível');
+      return target;
+    }
+    try{await pollXbox(db,async (guild,channel,notice)=>{
+      const target=await destination(guild,channel);
+      await target.send(containerPayload([embed('🎮 Xbox Wire',escapeMarkdown(notice.title)+'\n'+notice.url+'\nConsulte as datas, requisitos e elegibilidade na publicação oficial.')]));
+    });}catch{console.warn('Fonte Xbox indisponível.');}
+    await pollOffers(db,async (guild,channel,offer)=>{
+      const target=await destination(guild,channel);
+      const e=embed('🎁 '+offer.provider,escapeMarkdown(offer.title)+'\n\n'+offer.note+'\n\n[Ver oferta oficial]('+offer.url+')');
+      if(offer.expires!==undefined)e.addFields({name:'Disponível até',value:'<t:'+Math.floor(offer.expires/1000)+':f> · <t:'+Math.floor(offer.expires/1000)+':R>'});
+      await target.send({...containerPayload([e]),allowedMentions:{parse:[]}});
+    });
+  }catch{console.error('Consulta de ofertas indisponível.');}
+  finally{polling=false;}
+}
+const offerTimer=setInterval(()=>{void checkOffers();},1800000);offerTimer.unref();
+onClientReady(client,()=>{void checkOffers();});
+let running=false;
+async function settleGiveaways(){
+  if(running||!client.isReady())return;
+  running=true;
+  try{
+    for(const due of giveaways.due()){
+      try{
+        const row=giveaways.finish(due.guild_id,due.id);
+        await refreshes.get(row.id);
+        const channel=await client.channels.fetch(row.channel_id);
+        if(!channel?.isSendable())throw new Error('Canal indisponível');
+        const result=giveawayView(row,giveaways.count(row.id),giveaways.winners(row.guild_id,row.id),giveaways.winnerCount(row.id));
+        const attach='permissionsFor' in channel ? channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false : false;
+        await channel.send({...brandedContainerPayload(result,attach),allowedMentions:{parse:[]},nonce:row.id,enforceNonce:true});
+        const post=giveaways.post(row.id);
+        if(post&&channel.isTextBased()){
+          try{const message=await channel.messages.fetch(post);await message.edit(giveawayUpdatePayload(message,result,row.id,true));}catch{console.error('Não foi possível atualizar o painel do sorteio:',row.id);}
+        }
+        giveaways.announced(row.id);
+      }catch{giveaways.retry(due.id);console.error('Não foi possível anunciar sorteio:',due.id);}
+    }
+  }catch{console.error('Falha ao consultar sorteios.');}
+  finally{running=false;}
+}
+onClientReady(client,()=>{void refreshTicketPanels(client,tickets);void autoChangelogs(client,changelogs);});
+const changelogTimer=setInterval(()=>{if(client.isReady())void autoChangelogs(client,changelogs);},120000);changelogTimer.unref();
+const timer=setInterval(()=>{void settleGiveaways();},15000);
+timer.unref();
+onClientReady(client,()=>{void settleGiveaways();});
+const communityTimer=setInterval(()=>{void tickCommunity(client,community,communityBlocked);void tickRequests(client,requests,communityBlocked);},30000);communityTimer.unref();
+onClientReady(client,()=>{void tickCommunity(client,community,communityBlocked);});
+client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
