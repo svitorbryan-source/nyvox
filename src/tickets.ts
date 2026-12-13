@@ -125,7 +125,7 @@ async function setup(i:ChatInputCommandInteraction,store:TicketStore){
 /** Prefix setup for the Vexora ticket panel. The command message may be sent in any staff channel;
  * the public panel is always published in the configured support channel. */
 export async function ticketPanelPrefix(m:Message,store:TicketStore):Promise<boolean>{
- if(!/^\.\\s*painel\\s+ticket\\s*$/i.test(m.content))return false;
+ if(!/^\.\s*painel\s+ticket\s*$/i.test(m.content))return false;
  const reply=async(content:string)=>{if(m.channel.isSendable())await m.channel.send({content,allowedMentions:noMentions}).catch(()=>{});};
  try{
   if(!m.guild||!m.member||(!m.member.permissions.has(P.ManageGuild)&&m.author.id!==m.guild.ownerId))
