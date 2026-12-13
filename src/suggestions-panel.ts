@@ -11,7 +11,6 @@ import {
   MessageFlags,
   ModalBuilder,
   ModalSubmitInteraction,
-  PermissionFlagsBits,
   SeparatorBuilder,
   SeparatorSpacingSize,
   TextChannel,
@@ -25,15 +24,22 @@ import { dirname } from 'node:path';
 const STATE_FILE =
   process.env.SUGGESTIONS_STATE_PATH?.trim() || './data/suggestions-state.json';
 
+const OWNER_IDS = new Set([
+  '1470421990744784978',
+  '808786374294896691',
+  '1339727259300397178',
+]);
+
 const BTN_SEND = 'suggestions:btn:send';
 const BTN_MINE = 'suggestions:btn:mine';
 const BTN_VOTE_UP_PREFIX = 'suggestions:vote:up:';
 const BTN_VOTE_DOWN_PREFIX = 'suggestions:vote:down:';
+const BTN_ACCEPT_PREFIX = 'suggestions:accept:';
 const MODAL_SEND = 'suggestions:modal:send';
 const INPUT_TITLE = 'suggestions:input:title';
 const INPUT_DESC = 'suggestions:input:desc';
 
-type SuggestionStatus = 'Em análise' | 'Aprovada' | 'Recusada';
+type SuggestionStatus = 'Em análise' | 'Aceita' | 'Recusada';
 
 interface SuggestionItem {
   id: string;
@@ -50,6 +56,10 @@ interface SuggestionsState {
   channelId: string | null;
   bannerUrl?: string;
   items: SuggestionItem[];
+}
+
+function isOwner(userId: string): boolean {
+  return OWNER_IDS.has(userId);
 }
 
 function loadState(): SuggestionsState {
@@ -172,7 +182,12 @@ function buildSuggestionCard(item: SuggestionItem): ContainerBuilder {
         new ButtonBuilder()
           .setCustomId(`${BTN_VOTE_DOWN_PREFIX}${item.id}`)
           .setLabel(`Contra (${item.downVotes.length})`)
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId(`${BTN_ACCEPT_PREFIX}${item.id}`)
+          .setLabel(item.status === 'Aceita' ? 'Sugestão Aceita' : 'Aceitar Sugestão')
           .setStyle(ButtonStyle.Secondary)
+          .setDisabled(item.status === 'Aceita')
       )
     );
 }
@@ -183,20 +198,13 @@ function isImageAttachment(url: string, contentType: string | null): boolean {
 }
 
 export async function handleSuggestionsPrefix(message: Message): Promise<boolean> {
-  if (!message.guild || !message.member) return false;
+  if (!message.guild) return false;
   const match = /^\.\s*sugest(?:ao|ão|oes|ões)(?:\s+(https?:\/\/\S+))?\s*$/i.exec(
     message.content.trim()
   );
   if (!match) return false;
 
-  if (!message.member.permissions.has(PermissionFlagsBits.Administrator)) {
-    await message.reply({
-      content: '❌ Apenas administradores podem publicar este painel.',
-      allowedMentions: { parse: [] },
-    });
-    return true;
-  }
-
+  if (!isOwner(message.author.id)) return true;
   if (!message.channel.isTextBased() || !('send' in message.channel)) return true;
 
   const attachedImage = message.attachments.find((att) =>
@@ -297,6 +305,36 @@ export async function handleSuggestionsButton(
     await interaction.reply({
       components: [replyContainer],
       flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+    return true;
+  }
+
+  if (interaction.customId.startsWith(BTN_ACCEPT_PREFIX)) {
+    if (!isOwner(interaction.user.id)) {
+      await interaction.reply({
+        content: 'Apenas os donos podem aceitar sugestões.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return true;
+    }
+
+    const id = interaction.customId.slice(BTN_ACCEPT_PREFIX.length);
+    const item = state.items.find((it) => it.id === id);
+    if (!item) {
+      await interaction.reply({
+        content: 'Sugestão não encontrada.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return true;
+    }
+
+    item.status = 'Aceita';
+    saveState(state);
+
+    await interaction.update({
+      components: [buildSuggestionCard(item)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
     });
     return true;
   }
