@@ -1,0 +1,388 @@
+import {
+  ActionRowBuilder,
+  AttachmentBuilder,
+  ButtonBuilder,
+  ButtonInteraction,
+  ButtonStyle,
+  ContainerBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
+  Message,
+  MessageFlags,
+  ModalBuilder,
+  ModalSubmitInteraction,
+  PermissionFlagsBits,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextChannel,
+  TextDisplayBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+} from 'discord.js';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+const STATE_FILE =
+  process.env.SUGGESTIONS_STATE_PATH?.trim() || './data/suggestions-state.json';
+
+const BTN_SEND = 'suggestions:btn:send';
+const BTN_MINE = 'suggestions:btn:mine';
+const BTN_VOTE_UP_PREFIX = 'suggestions:vote:up:';
+const BTN_VOTE_DOWN_PREFIX = 'suggestions:vote:down:';
+const MODAL_SEND = 'suggestions:modal:send';
+const INPUT_TITLE = 'suggestions:input:title';
+const INPUT_DESC = 'suggestions:input:desc';
+
+type SuggestionStatus = 'Em análise' | 'Aprovada' | 'Recusada';
+
+interface SuggestionItem {
+  id: string;
+  authorId: string;
+  title: string;
+  description: string;
+  status: SuggestionStatus;
+  upVotes: string[];
+  downVotes: string[];
+  createdAt: string;
+}
+
+interface SuggestionsState {
+  channelId: string | null;
+  bannerUrl?: string;
+  items: SuggestionItem[];
+}
+
+function loadState(): SuggestionsState {
+  try {
+    if (existsSync(STATE_FILE)) {
+      const parsed = JSON.parse(
+        readFileSync(STATE_FILE, 'utf8')
+      ) as Partial<SuggestionsState>;
+      return {
+        channelId: typeof parsed.channelId === 'string' ? parsed.channelId : null,
+        bannerUrl: typeof parsed.bannerUrl === 'string' ? parsed.bannerUrl : undefined,
+        items: Array.isArray(parsed.items) ? parsed.items : [],
+      };
+    }
+  } catch (err) {
+    console.error('[Sugestões] Falha ao carregar estado:', err);
+  }
+  return {
+    channelId: null,
+    bannerUrl: undefined,
+    items: [],
+  };
+}
+
+function saveState(state: SuggestionsState): void {
+  try {
+    mkdirSync(dirname(STATE_FILE), { recursive: true });
+    writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[Sugestões] Falha ao salvar estado:', err);
+  }
+}
+
+let state: SuggestionsState = loadState();
+
+export function buildSuggestionsPanel(bannerUrl?: string): ContainerBuilder {
+  const container = new ContainerBuilder();
+
+  if (bannerUrl) {
+    container.addMediaGalleryComponents(
+      new MediaGalleryBuilder().addItems(
+        new MediaGalleryItemBuilder()
+          .setURL(bannerUrl)
+          .setDescription('Sugestões da Comunidade')
+      )
+    );
+  }
+
+  return container
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          '## Sugestões da Comunidade',
+          'Envie ideias objetivas para melhorar o servidor e o bot.',
+        ].join('\n')
+      )
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder()
+        .setDivider(true)
+        .setSpacing(SeparatorSpacingSize.Small)
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          '### Como funciona',
+          '**01 ·** Clique em **Enviar Sugestão** e descreva sua ideia com clareza.',
+          '**02 ·** A comunidade vota a favor ou contra nas sugestões publicadas.',
+          '**03 ·** A equipe analisa e registra a decisão.',
+        ].join('\n')
+      )
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder()
+        .setDivider(true)
+        .setSpacing(SeparatorSpacingSize.Small)
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(BTN_SEND)
+          .setLabel('Enviar Sugestão')
+          .setStyle(ButtonStyle.Primary),
+        new ButtonBuilder()
+          .setCustomId(BTN_MINE)
+          .setLabel('Minhas Sugestões')
+          .setStyle(ButtonStyle.Secondary)
+      )
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder()
+        .setDivider(true)
+        .setSpacing(SeparatorSpacingSize.Small)
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        '-# Um voto por membro. Proibido ofensas, flood, dados pessoais ou ideias repetidas.'
+      )
+    );
+}
+
+function buildSuggestionCard(item: SuggestionItem): ContainerBuilder {
+  return new ContainerBuilder()
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          `### Sugestão #${item.id} · ${item.title}`,
+          item.description,
+          `Autor: <@${item.authorId}> · Status: **${item.status}**`,
+          `A favor: **${item.upVotes.length}** · Contra: **${item.downVotes.length}**`,
+        ].join('\n')
+      )
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`${BTN_VOTE_UP_PREFIX}${item.id}`)
+          .setLabel(`A favor (${item.upVotes.length})`)
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId(`${BTN_VOTE_DOWN_PREFIX}${item.id}`)
+          .setLabel(`Contra (${item.downVotes.length})`)
+          .setStyle(ButtonStyle.Secondary)
+      )
+    );
+}
+
+function isImageAttachment(url: string, contentType: string | null): boolean {
+  if (contentType?.startsWith('image/')) return true;
+  return /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url);
+}
+
+export async function handleSuggestionsPrefix(message: Message): Promise<boolean> {
+  if (!message.guild || !message.member) return false;
+  const match = /^\.\s*sugest(?:ao|ão|oes|ões)(?:\s+(https?:\/\/\S+))?\s*$/i.exec(
+    message.content.trim()
+  );
+  if (!match) return false;
+
+  if (!message.member.permissions.has(PermissionFlagsBits.Administrator)) {
+    await message.reply({
+      content: '❌ Apenas administradores podem publicar este painel.',
+      allowedMentions: { parse: [] },
+    });
+    return true;
+  }
+
+  if (!message.channel.isTextBased() || !('send' in message.channel)) return true;
+
+  const attachedImage = message.attachments.find((att) =>
+    isImageAttachment(att.url, att.contentType)
+  );
+  const customUrl = match[1];
+  const files: AttachmentBuilder[] = [];
+  let bannerSource: string | undefined;
+
+  if (attachedImage) {
+    const extMatch = /\.(png|jpe?g|webp|gif)/i.exec(
+      attachedImage.name || attachedImage.url
+    );
+    const filename = `sugestao-banner.${extMatch ? extMatch[1].toLowerCase() : 'png'}`;
+    files.push(new AttachmentBuilder(attachedImage.url, { name: filename }));
+    bannerSource = `attachment://${filename}`;
+  } else if (customUrl) {
+    bannerSource = customUrl;
+  } else if (existsSync('assets/sugestao-banner.png')) {
+    files.push(
+      new AttachmentBuilder('assets/sugestao-banner.png', {
+        name: 'sugestao-banner.png',
+      })
+    );
+    bannerSource = 'attachment://sugestao-banner.png';
+  } else if (state.bannerUrl) {
+    bannerSource = state.bannerUrl;
+  }
+
+  const container = buildSuggestionsPanel(bannerSource);
+  const sent = await (message.channel as TextChannel).send({
+    components: [container],
+    files,
+    flags: MessageFlags.IsComponentsV2,
+  });
+
+  state.channelId = sent.channelId;
+  state.bannerUrl = bannerSource?.startsWith('attachment://') ? undefined : bannerSource;
+  saveState(state);
+
+  await message.reply({
+    content: `✅ Painel de **Sugestão** enviado em <#${state.channelId}>.`,
+    allowedMentions: { parse: [] },
+  });
+
+  return true;
+}
+
+export async function handleSuggestionsButton(
+  interaction: ButtonInteraction
+): Promise<boolean> {
+  if (interaction.customId === BTN_SEND) {
+    const modal = new ModalBuilder()
+      .setCustomId(MODAL_SEND)
+      .setTitle('Enviar Sugestão');
+
+    const titleInput = new TextInputBuilder()
+      .setCustomId(INPUT_TITLE)
+      .setLabel('Título curto da sugestão')
+      .setPlaceholder('Ex.: Canal de voz para eventos')
+      .setStyle(TextInputStyle.Short)
+      .setRequired(true);
+
+    const descInput = new TextInputBuilder()
+      .setCustomId(INPUT_DESC)
+      .setLabel('Explique sua ideia')
+      .setPlaceholder('Descreva o problema e como a sugestão ajuda')
+      .setStyle(TextInputStyle.Paragraph)
+      .setRequired(true);
+
+    modal.addComponents(
+      new ActionRowBuilder<TextInputBuilder>().addComponents(titleInput),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(descInput)
+    );
+
+    await interaction.showModal(modal);
+    return true;
+  }
+
+  if (interaction.customId === BTN_MINE) {
+    const mine = state.items.filter((it) => it.authorId === interaction.user.id);
+    const body =
+      mine.length > 0
+        ? mine
+            .slice(-5)
+            .reverse()
+            .map(
+              (it) =>
+                `**#${it.id} · ${it.title}** — **${it.status}** (${it.upVotes.length} a favor / ${it.downVotes.length} contra)`
+            )
+            .join('\n')
+        : 'Você ainda não enviou nenhuma sugestão.';
+
+    const replyContainer = new ContainerBuilder().addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(['### Minhas Sugestões', body].join('\n'))
+    );
+
+    await interaction.reply({
+      components: [replyContainer],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+    return true;
+  }
+
+  const isUp = interaction.customId.startsWith(BTN_VOTE_UP_PREFIX);
+  const isDown = interaction.customId.startsWith(BTN_VOTE_DOWN_PREFIX);
+  if (isUp || isDown) {
+    const id = interaction.customId.slice(
+      isUp ? BTN_VOTE_UP_PREFIX.length : BTN_VOTE_DOWN_PREFIX.length
+    );
+    const item = state.items.find((it) => it.id === id);
+    if (!item) {
+      await interaction.reply({
+        content: 'Sugestão não encontrada.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return true;
+    }
+
+    const uid = interaction.user.id;
+    item.upVotes = item.upVotes.filter((x) => x !== uid);
+    item.downVotes = item.downVotes.filter((x) => x !== uid);
+
+    if (isUp) {
+      item.upVotes.push(uid);
+    } else {
+      item.downVotes.push(uid);
+    }
+
+    saveState(state);
+
+    await interaction.update({
+      components: [buildSuggestionCard(item)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    return true;
+  }
+
+  return false;
+}
+
+export async function handleSuggestionsModal(
+  interaction: ModalSubmitInteraction
+): Promise<boolean> {
+  if (interaction.customId !== MODAL_SEND) return false;
+
+  const title = interaction.fields.getTextInputValue(INPUT_TITLE).trim();
+  const description = interaction.fields.getTextInputValue(INPUT_DESC).trim();
+
+  const item: SuggestionItem = {
+    id: String(state.items.length + 1).padStart(3, '0'),
+    authorId: interaction.user.id,
+    title,
+    description,
+    status: 'Em análise',
+    upVotes: [],
+    downVotes: [],
+    createdAt: new Date().toISOString(),
+  };
+
+  state.items.push(item);
+  saveState(state);
+
+  if (interaction.channel && 'send' in interaction.channel) {
+    await (interaction.channel as TextChannel).send({
+      components: [buildSuggestionCard(item)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+  }
+
+  const confirmContainer = new ContainerBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      [
+        '### Sugestão registrada',
+        `Protocolo: **#${item.id}** · **${item.title}**`,
+        'Sua sugestão foi publicada para votação e análise da equipe.',
+      ].join('\n')
+    )
+  );
+
+  await interaction.reply({
+    components: [confirmContainer],
+    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+  });
+
+  return true;
+}
