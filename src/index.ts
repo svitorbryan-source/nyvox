@@ -364,7 +364,7 @@ client.on(Events.MessageCreate,async m=>{
     if(panelCommand){
       try{
         authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false);
-        if(!/^\.\s*(?:microbit|criarservidor|automation|cloud|rich|appbuilder)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
+        if(!/^\.\s*(?:microbit|criarservidor|automation|cloud|rich|appbuilder|videoai)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
         if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
         if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens para publicar o painel sem exibir o comando.');
         const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
