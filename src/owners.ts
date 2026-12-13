@@ -45,11 +45,11 @@ export function authorizeSay(userId:string,message:string,env:Env=configuredEnv(
   return body;
 }
 
-export function authorizePanelPublication(userId:string,canManageGuild:boolean,env:Env=configuredEnv()){
+export function authorizePanelPublication(userId:string,canManageGuild:boolean,isGuildOwner=false,env:Env=configuredEnv()){
  const owner=ownerFor(userId,env);
- if(!owner)throw new RuleError('Comando exclusivo dos donos do Nyvox.');
- if(!canManageGuild)throw new RuleError('Gerenciar servidor é necessário para publicar este painel.');
- return owner;
+ if(!owner&&!isGuildOwner)throw new RuleError('Comando exclusivo dos donos do Nyvox ou do proprietário deste servidor.');
+ if(!canManageGuild&&!isGuildOwner)throw new RuleError('Gerenciar servidor é necessário para publicar este painel.');
+ return owner??{name:'Proprietário do servidor',role:'Proprietário',key:'GUILD_OWNER'};
 }
 
 export function teamUserIds(env:Env=configuredEnv()){
