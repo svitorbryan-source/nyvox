@@ -62,7 +62,7 @@ function field(id: string, label: string, placeholder: string, style = TextInput
     new TextInputBuilder().setCustomId(id).setLabel(label).setPlaceholder(placeholder).setStyle(style).setMaxLength(max).setRequired(true),
   );
 }
-function modal(kind: 'video' | 'image' | 'qr') {
+export function mediaStudioModal(kind: 'video' | 'image' | 'qr') {
   if (kind === 'video') return new ModalBuilder().setCustomId(PREFIX + 'submit:video').setTitle('Editor automático • vídeo')
     .addComponents(
       field('objective', 'Objetivo do vídeo', 'Ex.: Reels, TikTok, gameplay, trailer...', TextInputStyle.Short, 120),
@@ -223,7 +223,7 @@ export async function mediaStudioInteraction(i: ButtonInteraction | ModalSubmitI
     if (i.isButton()) {
       const kind = i.customId.slice(PREFIX.length);
       if (kind !== 'video' && kind !== 'image' && kind !== 'qr') throw new RuleError('Ação inválida.');
-      await i.showModal(modal(kind)); return true;
+      await i.showModal(mediaStudioModal(kind)); return true;
     }
     const kind = i.customId.slice((PREFIX + 'submit:').length);
     if (kind === 'qr') {
