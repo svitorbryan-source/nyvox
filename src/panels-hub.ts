@@ -309,7 +309,7 @@ export async function handlePanelsHubButton(interaction: ButtonInteraction): Pro
     ])); return true;
   }
   if (id === PROFILE_BTN_PNG) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     try {
       const p = getOrCreateProfile(interaction.user.id);
       const png = await renderProfileCardPng(interaction.user, p, interaction.guild?.memberCount);
@@ -342,7 +342,7 @@ export async function handlePanelsHubModal(interaction: ModalSubmitInteraction):
     return true;
   }
   if (id === MODAL_QR_TEXT || id === MODAL_QR_WIFI || id === MODAL_QR_TEMP) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     try {
       let opts: Parameters<typeof generateQrPngBuffer>[0];
       let description: string;
