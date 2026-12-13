@@ -52,7 +52,6 @@ const PROFILE_BTN_PNG = 'profile_card:btn:png';
 const PROFILE_BTN_FAV = 'profile_card:btn:fav';
 
 const MODAL_PROMPT = 'panels_hub:modal:prompt';
-const MODAL_MICROBIT = 'panels_hub:modal:microbit';
 const MODAL_QR_TEXT = 'qr_studio:modal:text';
 const MODAL_QR_WIFI = 'qr_studio:modal:wifi';
 const MODAL_QR_TEMP = 'qr_studio:modal:temp';
@@ -90,6 +89,15 @@ interface HubStoreData {
 
 function isOwner(userId: string): boolean {
   return OWNER_IDS.has(userId);
+}
+
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
 }
 
 function loadState(): PanelsHubState {
@@ -249,7 +257,7 @@ async function renderProfileCardPng(
   ctx.fillStyle = profile.bgHex || '#111214';
   ctx.fillRect(0, 0, width, height);
 
-  if (profile.bannerUrl) {
+  if (profile.bannerUrl && isSafeHttpUrl(profile.bannerUrl)) {
     try {
       const bannerImg = await loadImage(profile.bannerUrl);
       ctx.drawImage(bannerImg, 0, 0, width, 110);
@@ -265,9 +273,12 @@ async function renderProfileCardPng(
   ctx.fillStyle = 'rgba(17, 18, 20, 0.88)';
   ctx.fillRect(0, 110, width, height - 110);
 
+  const defaultAvatar = user.displayAvatarURL({ extension: 'png', size: 256 });
   const avatarSrc =
-    profile.customAvatarUrl ||
-    user.displayAvatarURL({ extension: 'png', size: 256 });
+    profile.customAvatarUrl && isSafeHttpUrl(profile.customAvatarUrl)
+      ? profile.customAvatarUrl
+      : defaultAvatar;
+
   const avatarSize = 128;
   const avatarX = 36;
   const avatarY = 58;
@@ -712,419 +723,4 @@ export async function handlePanelsHubButton(
           .setLabel('Validade em minutos (1 a 1440)')
           .setPlaceholder('15')
           .setStyle(TextInputStyle.Short)
-          .setRequired(false)
-          .setMaxLength(4)
-      )
-    );
-
-    await interaction.showModal(modal);
-    return true;
-  }
-
-  if (customId === BTN_PROFILE) {
-    const profile = getOrCreateProfile(interaction.user.id);
-    const profileContainer = new ContainerBuilder()
-      .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          [
-            '### Profile Editor • Vexora',
-            'Personalize sua identidade na Vexora.',
-            `**Status:** ${profile.statusText || 'não definido'}`,
-            `**Bio:** ${profile.bio || 'não configurada'}`,
-            `**Cores:** destaque \`${profile.accentHex}\` | fundo \`${profile.bgHex}\``,
-            `**Banner / Avatar customizado:** ${
-              profile.bannerUrl || profile.customAvatarUrl
-                ? 'configurado'
-                : 'padrão'
-            }`,
-            `**Emblemas:** ${
-              profile.badges.length > 0 ? profile.badges.join(', ') : 'nenhum'
-            }`,
-            `**Perfis favoritos:** ${profile.favorites.length}`,
-            `**Mensagens registradas:** ${profile.messagesCount}`,
-          ].join('\n')
-        )
-      )
-      .addActionRowComponents(
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder()
-            .setCustomId(PROFILE_BTN_EDIT)
-            .setLabel('Editar Perfil')
-            .setStyle(ButtonStyle.Primary),
-          new ButtonBuilder()
-            .setCustomId(PROFILE_BTN_PNG)
-            .setLabel('Gerar Cartão PNG')
-            .setStyle(ButtonStyle.Success),
-          new ButtonBuilder()
-            .setCustomId(PROFILE_BTN_FAV)
-            .setLabel('Favoritar Usuário')
-            .setStyle(ButtonStyle.Secondary)
-        )
-      );
-
-    await interaction.reply({
-      components: [profileContainer],
-      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  if (customId === PROFILE_BTN_EDIT) {
-    const current = getOrCreateProfile(interaction.user.id);
-    const modal = new ModalBuilder()
-      .setCustomId(MODAL_PROFILE_EDIT)
-      .setTitle('Profile Editor • Vexora');
-
-    modal.addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('prof_status')
-          .setLabel('Status personalizado')
-          .setValue(current.statusText)
-          .setStyle(TextInputStyle.Short)
-          .setRequired(false)
-          .setMaxLength(80)
-      ),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('prof_bio')
-          .setLabel('Biografia e informações')
-          .setValue(current.bio)
-          .setStyle(TextInputStyle.Paragraph)
-          .setRequired(false)
-          .setMaxLength(300)
-      ),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('prof_colors')
-          .setLabel('Cores (DestaqueHex, FundoHex)')
-          .setValue(`${current.accentHex}, ${current.bgHex}`)
-          .setStyle(TextInputStyle.Short)
-          .setRequired(false)
-          .setMaxLength(30)
-      ),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('prof_banner')
-          .setLabel('URL do Banner (opcional)')
-          .setValue(current.bannerUrl)
-          .setStyle(TextInputStyle.Short)
-          .setRequired(false)
-          .setMaxLength(300)
-      ),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('prof_avatar')
-          .setLabel('URL do Avatar (opcional)')
-          .setValue(current.customAvatarUrl)
-          .setStyle(TextInputStyle.Short)
-          .setRequired(false)
-          .setMaxLength(300)
-      )
-    );
-
-    await interaction.showModal(modal);
-    return true;
-  }
-
-  if (customId === PROFILE_BTN_PNG) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const profile = getOrCreateProfile(interaction.user.id);
-    const png = await renderProfileCardPng(
-      interaction.user,
-      profile,
-      interaction.guild?.memberCount
-    );
-    const file = new AttachmentBuilder(png, {
-      name: `profile-${interaction.user.id}.png`,
-    });
-    const container = new ContainerBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '### Cartão de Perfil • Vexora\nCartão gerado em PNG.'
-      )
-    );
-
-    await interaction.editReply({
-      components: [container],
-      files: [file],
-      flags: MessageFlags.IsComponentsV2,
-    });
-    return true;
-  }
-
-  if (customId === PROFILE_BTN_FAV) {
-    const modal = new ModalBuilder()
-      .setCustomId(MODAL_PROFILE_FAV)
-      .setTitle('Favoritar Perfil');
-
-    modal.addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('fav_uid')
-          .setLabel('ID do usuário no Discord')
-          .setStyle(TextInputStyle.Short)
-          .setRequired(true)
-          .setMaxLength(30)
-      )
-    );
-
-    await interaction.showModal(modal);
-    return true;
-  }
-
-  return false;
-}
-
-export async function handlePanelsHubModal(
-  interaction: ModalSubmitInteraction
-): Promise<boolean> {
-  const { customId } = interaction;
-
-  if (customId === MODAL_PROMPT) {
-    const tema = interaction.fields.getTextInputValue('prompt_tema').trim();
-    const contexto = interaction.fields.getTextInputValue('prompt_contexto').trim();
-
-    const promptText = [
-      `Atue como especialista em **${tema}**.`,
-      `Contexto e objetivo: ${contexto}.`,
-      'Responda de forma clara, estruturada, com exemplos práticos, boas práticas e tratamento de erros.',
-    ].join('\n\n');
-
-    const container = new ContainerBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        `### Prompt Gerado\n**Tema:** ${tema}\n\n\`\`\`text\n${promptText}\n\`\`\``
-      )
-    );
-
-    await interaction.reply({
-      components: [container],
-      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  if (customId === MODAL_MICROBIT) {
-    const objetivo = interaction.fields
-      .getTextInputValue('microbit_objetivo')
-      .trim();
-    const estilo =
-      interaction.fields.getTextInputValue('microbit_estilo').trim() ||
-      'MakeCode';
-
-    const comando = `/microbit objetivo:${JSON.stringify(objetivo)} estilo:${JSON.stringify(estilo)}`;
-
-    const container = new ContainerBuilder()
-      .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          [
-            '### micro:bit',
-            `**Objetivo:** ${objetivo}`,
-            `**Estilo:** ${estilo}`,
-            `**Comando:** \`${comando}\``,
-          ].join('\n')
-        )
-      )
-      .addActionRowComponents(
-        new ActionRowBuilder<ButtonBuilder>().addComponents(
-          new ButtonBuilder()
-            .setLabel('Entrar no micro:bit')
-            .setStyle(ButtonStyle.Link)
-            .setURL('https://makecode.microbit.org/')
-        )
-      );
-
-    await interaction.reply({
-      components: [container],
-      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  if (customId === MODAL_QR_TEXT) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const content = interaction.fields.getTextInputValue('qr_content').trim();
-    const darkColor = normalizeHex(
-      interaction.fields.getTextInputValue('qr_dark'),
-      '#000000'
-    );
-    const lightColor = normalizeHex(
-      interaction.fields.getTextInputValue('qr_light'),
-      '#FFFFFF'
-    );
-
-    const { buffer } = await generateQrPngBuffer({
-      mode: 'text',
-      content,
-      darkColor,
-      lightColor,
-    });
-
-    const file = new AttachmentBuilder(buffer, { name: 'qrcode.png' });
-    const container = new ContainerBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        `### QR Code Gerado\n**Cores:** \`${darkColor}\` / \`${lightColor}\``
-      )
-    );
-
-    await interaction.editReply({
-      components: [container],
-      files: [file],
-      flags: MessageFlags.IsComponentsV2,
-    });
-    return true;
-  }
-
-  if (customId === MODAL_QR_WIFI) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const wifiSsid = interaction.fields.getTextInputValue('wifi_ssid').trim();
-    const wifiPassword = interaction.fields.getTextInputValue('wifi_pass');
-    const rawSec = interaction.fields
-      .getTextInputValue('wifi_sec')
-      .trim()
-      .toUpperCase();
-    const wifiSecurity: 'WPA' | 'WEP' | 'nopass' =
-      rawSec === 'WEP' || rawSec === 'NOPASS'
-        ? rawSec === 'NOPASS'
-          ? 'nopass'
-          : 'WEP'
-        : 'WPA';
-
-    const { buffer } = await generateQrPngBuffer({
-      mode: 'wifi',
-      content: wifiSsid,
-      wifiSsid,
-      wifiPassword,
-      wifiSecurity,
-      darkColor: '#000000',
-      lightColor: '#FFFFFF',
-    });
-
-    const file = new AttachmentBuilder(buffer, { name: 'qrcode-wifi.png' });
-    const container = new ContainerBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        `### QR Code Wi-Fi Gerado\n**Rede:** \`${wifiSsid}\` • **Segurança:** \`${wifiSecurity}\``
-      )
-    );
-
-    await interaction.editReply({
-      components: [container],
-      files: [file],
-      flags: MessageFlags.IsComponentsV2,
-    });
-    return true;
-  }
-
-  if (customId === MODAL_QR_TEMP) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const content = interaction.fields
-      .getTextInputValue('qr_temp_content')
-      .trim();
-    const minsParsed = Number.parseInt(
-      interaction.fields.getTextInputValue('qr_temp_mins').trim() || '15',
-      10
-    );
-    const ttlMinutes = Number.isFinite(minsParsed) ? minsParsed : 15;
-
-    const { buffer, expiresAt } = await generateQrPngBuffer({
-      mode: 'temp',
-      content,
-      darkColor: '#000000',
-      lightColor: '#FFFFFF',
-      ttlMinutes,
-    });
-
-    const file = new AttachmentBuilder(buffer, {
-      name: 'qrcode-temporario.png',
-    });
-    const expStr = expiresAt ? new Date(expiresAt).toISOString() : '—';
-    const container = new ContainerBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        `### QR Code Temporário Gerado\n**Validade:** ${ttlMinutes} min\n**Expira em (UTC):** \`${expStr}\``
-      )
-    );
-
-    await interaction.editReply({
-      components: [container],
-      files: [file],
-      flags: MessageFlags.IsComponentsV2,
-    });
-    return true;
-  }
-
-  if (customId === MODAL_PROFILE_EDIT) {
-    const store = loadHubData();
-    const current = getOrCreateProfile(interaction.user.id);
-    const statusText = interaction.fields.getTextInputValue('prof_status').trim();
-    const bio = interaction.fields.getTextInputValue('prof_bio').trim();
-    const colorsRaw = interaction.fields.getTextInputValue('prof_colors').trim();
-    const bannerUrl = interaction.fields.getTextInputValue('prof_banner').trim();
-    const customAvatarUrl = interaction.fields
-      .getTextInputValue('prof_avatar')
-      .trim();
-
-    const [accentRaw, bgRaw] = colorsRaw.split(',').map((s) => s.trim());
-    const accentHex = normalizeHex(accentRaw || '', current.accentHex);
-    const bgHex = normalizeHex(bgRaw || '', current.bgHex);
-
-    store.profiles[interaction.user.id] = {
-      ...current,
-      statusText,
-      bio,
-      accentHex,
-      bgHex,
-      bannerUrl,
-      customAvatarUrl,
-      updatedAt: new Date().toISOString(),
-    };
-    saveHubData(store);
-
-    const container = new ContainerBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '### Alterações Salvas no Perfil\nSeu perfil na Vexora foi atualizado.'
-      )
-    );
-
-    await interaction.reply({
-      components: [container],
-      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  if (customId === MODAL_PROFILE_FAV) {
-    const targetId = interaction.fields.getTextInputValue('fav_uid').trim();
-    const store = loadHubData();
-    const current = getOrCreateProfile(interaction.user.id);
-
-    if (!/^\d{17,20}$/.test(targetId)) {
-      const err = new ContainerBuilder().addTextDisplayComponents(
-        new TextDisplayBuilder().setContent('ID de usuário inválido.')
-      );
-      await interaction.reply({
-        components: [err],
-        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-      });
-      return true;
-    }
-
-    if (!current.favorites.includes(targetId)) {
-      current.favorites.push(targetId);
-      store.profiles[interaction.user.id] = current;
-      saveHubData(store);
-    }
-
-    const ok = new ContainerBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        `### Favorito Salvo\nUsuário \`${targetId}\` salvo nos favoritos (total: ${current.favorites.length}).`
-      )
-    );
-
-    await interaction.reply({
-      components: [ok],
-      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  return false;
-}
+          .setRequired(
