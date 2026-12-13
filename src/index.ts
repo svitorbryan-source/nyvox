@@ -1,5 +1,5 @@
 import {containerPayload,v2Edit} from './container-view.ts';
-import { Client, Events, REST, Routes, GatewayIntentBits, Partials, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder } from 'discord.js';
+import { Client, Events, REST, Routes, GatewayIntentBits, Partials, MessageFlags, ActivityType, PermissionFlagsBits, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, ContainerBuilder, TextDisplayBuilder, SeparatorBuilder, SeparatorSpacingSize } from 'discord.js';
 import {TicketStore} from './ticket-store.ts';
 import {ticketInteraction,refreshTicketPanels} from './tickets.ts';
 import {ChangelogStore,autoChangelogs,changelogInteraction,manualChangelog} from './changelog.ts';
@@ -119,7 +119,39 @@ onClientReady(client,async c=>{
   }catch(e){console.error('Falha ao sincronizar slash commands: '+commandErrorCode(e)+'. Use npm run register.');}
 });
 const managementBusy=new Set<string>();
+const panelsHubId='nyvox:panels:';
+function panelsHubPanel(){
+  const c=new ContainerBuilder().setAccentColor(0x8b5cf6)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('# Nyvox • Central de painéis\\nAcesse as ferramentas do servidor em um só lugar.'))
+    .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('**🎬 Media Studio**\\nEditor de vídeo, editor de imagem e QR Code.\\n\\n**🧩 Microbit**\\nFerramentas e recursos Microbit.\\n\\n**⚙️ Automation Builder**\\nConfiguração de automações.\\n\\n**☁️ Cloud**\\nPainel de recursos Cloud.\\n\\n**🛠️ Criar Servidor**\\nModelos e configuração de servidor.'))
+    .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small))
+    .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(panelsHubId+'media').setLabel('Media Studio').setEmoji('🎬').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(panelsHubId+'microbit').setLabel('Microbit').setEmoji('🧩').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(panelsHubId+'automation').setLabel('Automation').setEmoji('⚙️').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(panelsHubId+'cloud').setLabel('Cloud').setEmoji('☁️').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(panelsHubId+'server').setLabel('Criar Servidor').setEmoji('🛠️').setStyle(ButtonStyle.Secondary)
+    ));
+  return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
+}
+async function panelsHubInteraction(i:import('discord.js').ButtonInteraction){
+  if(!i.customId.startsWith(panelsHubId))return false;
+  try{
+    if(!i.inGuild())throw new RuleError('Use este painel em um servidor.');
+    authorizePanelPublication(i.user.id,i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)??false,i.guild?.ownerId===i.user.id);
+    const attach=i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false;
+    const kind=i.customId.slice(panelsHubId.length);
+    const panel=kind==='media'?mediaStudioPanel():kind==='microbit'?microbitPanel(attach):kind==='automation'?automationPanel(attach):kind==='cloud'?cloudPanel(attach):kind==='server'?serverPanelPayload(attach):null;
+    if(!panel)throw new RuleError('Painel inválido.');
+    await i.reply({...panel,flags:(panel.flags??MessageFlags.IsComponentsV2)|MessageFlags.Ephemeral});
+  }catch(e){
+    await i.reply({content:e instanceof RuleError?e.message:'Não foi possível abrir este painel.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}).catch(()=>{});
+  }
+  return true;
+}
 client.on(Events.InteractionCreate,async i=>{
+  if(i.isButton()&&await panelsHubInteraction(i))return;
   if(i.isButton()&&await handleEventsButton(i))return;
   if(i.isModalSubmit()&&await handleEventsModal(i))return;
   if(i.isButton()&&await handleSuggestionsButton(i))return;
@@ -298,6 +330,18 @@ client.on(Events.InteractionCreate,async i=>{
 client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
   try{if(await mediaStudioMessage(m))return;}catch(e){console.error('Nyvox Media Studio:',e instanceof Error?e.name:'erro');return;}
+    if(/^\.\s*painéis\s*$/i.test(m.content)){
+      try{
+        authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,m.guild?.ownerId===m.author.id);
+        if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
+        await m.channel.send(panelsHubPanel());
+        await removeInvocation(m);
+      }catch(e){
+        const message=e instanceof RuleError?e.message:'Não foi possível publicar a central de painéis.';
+        if(m.channel.isSendable())await m.channel.send({content:message,allowedMentions:{parse:[]}}).catch(()=>{});
+      }
+      return;
+    }
     const panelCommand=/^\.\s*(microbit|criarservidor|automation|cloud|rich|appbuilder|painel|videoai)(?:\s|$)/i.exec(m.content);
     if(panelCommand){
       try{
