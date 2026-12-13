@@ -13,6 +13,7 @@ import {VoicePanelStore,VoicePanels} from './voice-panels.ts';
 import {ChannelModStore,extraModeration} from './moderation-extra.ts';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed, definitions } from './commands.ts';
+import { handleHoneypotMessage } from './honeypot.ts';
 import { giveawayButton, giveawayView, brandedPayload, brandedContainerPayload, giveawayUpdatePayload } from './views.ts';
 import { serverInteraction,serverPanelPayload } from './server-tools.ts';
 import {microbitPanel,microbitInteraction} from './microbit.ts';
@@ -282,6 +283,7 @@ client.on(Events.InteractionCreate,async i=>{
 });
 client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
+  try{if(await handleHoneypotMessage(m))return;}catch{console.warn('Honeypot: falha ao verificar mensagem.');}
   try{if(await antiScamMessage(m,antiScam))return;}catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
   try{
     if(await antiScamCommand(m,antiScam)){await cleanupInvocation(m);return;}
