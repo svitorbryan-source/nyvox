@@ -69,7 +69,10 @@ export async function handleHoneypotPrefix(message: Message): Promise<boolean> {
   if (!match) return false;
 
   if (!message.member.permissions.has(PermissionFlagsBits.Administrator)) {
-    await message.reply({ content: '❌ Apenas administradores podem usar `.honeypot`.', allowedMentions: { parse: [] } });
+    await message.reply({
+      content: '❌ Apenas administradores podem usar `.honeypot`.',
+      allowedMentions: { parse: [] },
+    });
     return true;
   }
 
@@ -80,7 +83,9 @@ export async function handleHoneypotPrefix(message: Message): Promise<boolean> {
   const bannerSource = customUrl ?? 'attachment://honeypot-banner.png';
 
   if (!customUrl) {
-    files.push(new AttachmentBuilder('assets/honeypot-banner.png', { name: 'honeypot-banner.png' }));
+    files.push(
+      new AttachmentBuilder('assets/honeypot-banner.png', { name: 'honeypot-banner.png' })
+    );
   }
 
   const container = buildHoneypotPanel(blockedAccountsCount, bannerSource);
