@@ -1,6 +1,5 @@
 import {
   AttachmentBuilder,
-  ChatInputCommandInteraction,
   ContainerBuilder,
   MediaGalleryBuilder,
   MediaGalleryItemBuilder,
@@ -9,7 +8,6 @@ import {
   PermissionFlagsBits,
   SeparatorBuilder,
   SeparatorSpacingSize,
-  SlashCommandBuilder,
   TextChannel,
   TextDisplayBuilder,
 } from 'discord.js';
@@ -65,41 +63,29 @@ export function buildHoneypotPanel(
     );
 }
 
-export const honeypotCommandData = new SlashCommandBuilder()
-  .setName('honeypot')
-  .setDescription('Configura e envia o painel de armadilha (Honeypot) neste canal')
-  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-  .addStringOption((opt) =>
-    opt
-      .setName('banner_url')
-      .setDescription('URL direta da imagem do banner (opcional)')
-      .setRequired(false)
-  );
+export async function handleHoneypotPrefix(message: Message): Promise<boolean> {
+  if (!message.guild || !message.member) return false;
+  const match = /^\.\s*honeypot(?:\s+(https?:\/\/\S+))?\s*$/i.exec(message.content.trim());
+  if (!match) return false;
 
-export async function handleHoneypotCommand(
-  interaction: ChatInputCommandInteraction
-): Promise<void> {
-  if (!interaction.guild || !interaction.channel?.isTextBased()) {
-    await interaction.reply({
-      content: '❌ Use este comando dentro de um canal de texto do servidor.',
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
+  if (!message.member.permissions.has(PermissionFlagsBits.Administrator)) {
+    await message.reply({ content: '❌ Apenas administradores podem usar `.honeypot`.', allowedMentions: { parse: [] } });
+    return true;
   }
 
-  const customUrl = interaction.options.getString('banner_url');
+  if (!message.channel.isTextBased() || !('send' in message.channel)) return true;
+
+  const customUrl = match[1];
   const files: AttachmentBuilder[] = [];
   const bannerSource = customUrl ?? 'attachment://honeypot-banner.png';
 
   if (!customUrl) {
-    files.push(
-      new AttachmentBuilder('assets/honeypot-banner.png', { name: 'honeypot-banner.png' })
-    );
+    files.push(new AttachmentBuilder('assets/honeypot-banner.png', { name: 'honeypot-banner.png' }));
   }
 
   const container = buildHoneypotPanel(blockedAccountsCount, bannerSource);
 
-  const sentMessage = await (interaction.channel as TextChannel).send({
+  const sentMessage = await (message.channel as TextChannel).send({
     components: [container],
     files,
     flags: MessageFlags.IsComponentsV2,
@@ -107,18 +93,20 @@ export async function handleHoneypotCommand(
 
   honeypotChannelId = sentMessage.channelId;
 
-  await interaction.reply({
+  await message.reply({
     content: `✅ Painel **Honeypot** ativado em <#${honeypotChannelId}>!`,
-    flags: MessageFlags.Ephemeral,
+    allowedMentions: { parse: [] },
   });
+
+  return true;
 }
 
-export async function handleHoneypotMessage(message: Message): Promise<void> {
-  if (!message.guild || message.author.bot) return;
-  if (!honeypotChannelId || message.channelId !== honeypotChannelId) return;
+export async function handleHoneypotMessage(message: Message): Promise<boolean> {
+  if (!message.guild || message.author.bot) return false;
+  if (!honeypotChannelId || message.channelId !== honeypotChannelId) return false;
 
   const member = message.member;
-  if (!member || member.permissions.has(PermissionFlagsBits.Administrator)) return;
+  if (!member || member.permissions.has(PermissionFlagsBits.Administrator)) return false;
 
   try {
     await message.guild.members.ban(message.author.id, {
@@ -130,7 +118,9 @@ export async function handleHoneypotMessage(message: Message): Promise<void> {
       'Honeypot: softban automático concluído.'
     );
     blockedAccountsCount += 1;
+    return true;
   } catch (err) {
     console.error('[Honeypot] Falha ao aplicar softban:', err);
+    return false;
   }
 }
