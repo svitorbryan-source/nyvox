@@ -835,7 +835,7 @@ client.on(Events.MessageCreate, async (m) => {
         ) ?? false;
       const kind = panelCommand[1].toLowerCase();
       await m.channel.send(
-        kind === 'painel' || kind === 'videoai'
+        kind === 'videoai' || kind === 'videoia'
           ? mediaStudioPanel()
           : kind === 'appbuilder'
             ? appBuilderPanel(attach)
