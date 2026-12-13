@@ -119,7 +119,7 @@ export function staffRulesPanel(files:StaffMedia[]=[]){
 }
 async function attachedGif(m:Message<true>,kind:'rules'|'recruitment'='rules'){
  const attachments=[...m.attachments.values()];
- if(!attachments.length){try{const data=readFileSync(new URL(kind==='rules'?'../assets/regras.gif':'../assets/vagas.gif',import.meta.url));if(isRulesGif(data))return data;}catch{}return undefined;}
+ if(!attachments.length){if(kind==='recruitment')return undefined;try{const data=readFileSync(new URL('../assets/regras.gif',import.meta.url));if(isRulesGif(data))return data;}catch{}return undefined;}
  if(attachments.length!==1)throw new RuleError('Anexe somente um GIF de até 4 MB.');
  const a=attachments[0],url=new URL(a.url);
  if(a.size>maxGif||!a.name.toLowerCase().endsWith('.gif')||url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)||url.username||url.password||url.port)throw new RuleError('Anexe somente um GIF de até 4 MB pelo Discord.');
@@ -136,7 +136,7 @@ export class RecruitmentStore{
  constructor(path:string){this.db=new DatabaseSync(path);this.db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_recruitment(guild TEXT PRIMARY KEY,channel TEXT NOT NULL,message TEXT NOT NULL,destination TEXT NOT NULL,enabled INTEGER NOT NULL CHECK(enabled IN (0,1))); CREATE TABLE IF NOT EXISTS nyvox_recruit_apps(id TEXT PRIMARY KEY,guild TEXT NOT NULL,channel TEXT NOT NULL,message TEXT NOT NULL,candidate TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')),reviewer TEXT NOT NULL DEFAULT '',reason TEXT NOT NULL DEFAULT ''); CREATE UNIQUE INDEX IF NOT EXISTS nyvox_recruit_pending ON nyvox_recruit_apps(guild,candidate) WHERE status='pending'; CREATE TABLE IF NOT EXISTS nyvox_recruit_banner(guild TEXT PRIMARY KEY,gif BLOB NOT NULL);");}
  close(){this.db.close();}
  banner(guild:string){const row=this.db.prepare('SELECT gif FROM nyvox_recruit_banner WHERE guild=?').get(guild) as {gif:Uint8Array}|undefined;return row?Buffer.from(row.gif):undefined;}
- saveBanner(guild:string,gif:Buffer){if(!isRulesGif(gif))throw new RuleError('GIF inválido.');this.db.prepare('INSERT INTO nyvox_recruit_banner VALUES (?,?) ON CONFLICT(guild) DO UPDATE SET gif=excluded.gif').run(guild,gif);}
+ saveBanner(guild:string,gif:Buffer){if(!staffImageFormat(gif))throw new RuleError('Imagem inválida.');this.db.prepare('INSERT INTO nyvox_recruit_banner VALUES (?,?) ON CONFLICT(guild) DO UPDATE SET gif=excluded.gif').run(guild,gif);}
  get(guild:string){return this.db.prepare('SELECT * FROM nyvox_recruitment WHERE guild=?').get(guild) as RecruitmentConfig|undefined;}
  configure(guild:string,channel:string,message:string,destination:string,enabled=true){this.db.prepare('INSERT INTO nyvox_recruitment VALUES (?,?,?,?,?) ON CONFLICT(guild) DO UPDATE SET channel=excluded.channel,message=excluded.message,destination=excluded.destination,enabled=excluded.enabled').run(guild,channel,message,destination,Number(enabled));}
  toggle(guild:string,enabled:boolean){if(!this.db.prepare('UPDATE nyvox_recruitment SET enabled=? WHERE guild=?').run(Number(enabled),guild).changes)throw new RuleError('Publique primeiro o painel com .painel vagas #canal-privado.');}
@@ -149,8 +149,10 @@ export class RecruitmentStore{
 }
 export function recruitmentPanel(destination:string,_enabled=true,gif?:Buffer){
  const c=new ContainerBuilder();
- const files=gif&&isRulesGif(gif)?[{name:'recrutamento-vexora.gif',attachment:gif}]:[];
- if(files.length)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://recrutamento-vexora.gif').setDescription('GIF animado de pássaros em preto e branco')));
+ const format=gif?staffImageFormat(gif):undefined;
+ const file=format?{name:'recrutamento-vexora.'+format,attachment:gif!}:undefined;
+ const files=file?[file]:[];
+ if(file)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription('Imagem do recrutamento')));
  c.addTextDisplayComponents(panelText('# RECRUTAMENTO | VEXORA™\n**Deseja fazer parte da nossa equipe como Helper?**')).addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('### Requisitos Básicos:\n• Ter no mínimo 15 anos.\n• Ter maturidade e ser ativo no servidor.\n• Conhecer as regras e ter vontade de aprender.\n• Ter disponibilidade de horário para ajudar a equipe.\n• Não possuir punições graves ativas no servidor.'))
  .addSeparatorComponents(panelSeparator())
@@ -254,7 +256,10 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
    const dest=await destinationFor(m.guild,id,blocked);
    if(dest.id===c.id)throw new RuleError('O canal de candidaturas deve ser diferente do canal do painel.');
    const enabled=cfg?Boolean(cfg.enabled):true;
-   const uploaded=await attachedGif(m,'recruitment'),gif=uploaded??store.banner(m.guildId);
+   const uploadedFiles=await attachedStaffMedia(m);
+   if(uploadedFiles.length>1)throw new RuleError('Anexe somente uma imagem para o painel de vagas.');
+   const uploaded=uploadedFiles[0]?.attachment;
+   const gif=uploaded??store.banner(m.guildId);
    if(gif&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
    if(cfg?.channel===c.id){
     const old=await c.messages.fetch(cfg.message).catch(()=>null);
