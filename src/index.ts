@@ -65,6 +65,7 @@ import {StudioStore} from './studio-store.ts';
 import {Studio} from './studio.ts';
 import {QuestAlerts,QuestStore} from './quest-alerts.ts';
 import {mediaStudioPanel,mediaStudioInteraction,mediaStudioMessage} from './media-studio.ts';
+import {onClientReady} from './ready.ts';
 const token=required('DISCORD_TOKEN');
 const path=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
 const db=new Economy(path);
@@ -96,7 +97,7 @@ const voicePanels=new VoicePanels(new VoicePanelStore(path),communityBlocked);
 const social=new Social(new SocialStore(path),staffPanelBlocked,(id,g,u,action)=>db.audit(id,g,u,action));
 const partnerships=new Partnerships(staffPanelBlocked,(id,g,u,action)=>db.audit(id,g,u,action));
 social.attach(client);
-client.once(Events.ClientReady,()=>questAlerts.start(client));
+onClientReady(client,()=>questAlerts.start(client));
 voicePanels.attach(client);
 staffRank.attach(client);
 guard.attach(client);
@@ -104,9 +105,9 @@ staffLogs.attach(client,communityBlocked);
 attachWelcome(client,welcome,communityBlocked);
 let hostHttp:HostHttp|undefined;
 try{hostHttp=await startHostHttp(()=>client.isReady());hostHttp.setGuard(guardWeb(client,guard));}catch(e){console.error('Nyvox HTTP: '+activityStartupDiagnostic(e));}
-client.once(Events.ClientReady,c=>{if(!hostHttp){recordActivityStartupFailure(new Error('HTTP indisponível'));return;}void startActivityServer(apps,c.user.id,hostHttp).catch(e=>{recordActivityStartupFailure(e);console.error('Nyvox Activity: '+activityStartupDiagnostic(e));});});
-client.once(Events.ClientReady,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('Spotify', {type:ActivityType.Listening});});
-client.once(Events.ClientReady,async c=>{
+onClientReady(client,c=>{if(!hostHttp){recordActivityStartupFailure(new Error('HTTP indisponível'));return;}void startActivityServer(apps,c.user.id,hostHttp).catch(e=>{recordActivityStartupFailure(e);console.error('Nyvox Activity: '+activityStartupDiagnostic(e));});});
+onClientReady(client,c=>{console.log(`Online como ${c.user.tag}`); c.user.setActivity('Spotify', {type:ActivityType.Listening});});
+onClientReady(client,async c=>{
   if(process.env.NYVOX_REGISTER_SLASH==='false')return;
   try{
     const rest=new REST({version:'10'}).setToken(token);
@@ -451,7 +452,7 @@ async function checkOffers(){
   finally{polling=false;}
 }
 const offerTimer=setInterval(()=>{void checkOffers();},1800000);offerTimer.unref();
-client.once(Events.ClientReady,()=>{void checkOffers();});
+onClientReady(client,()=>{void checkOffers();});
 let running=false;
 async function settleGiveaways(){
   if(running||!client.isReady())return;
@@ -476,13 +477,13 @@ async function settleGiveaways(){
   }catch{console.error('Falha ao consultar sorteios.');}
   finally{running=false;}
 }
-client.once(Events.ClientReady,()=>{void refreshTicketPanels(client,tickets);void autoChangelogs(client,changelogs);});
+onClientReady(client,()=>{void refreshTicketPanels(client,tickets);void autoChangelogs(client,changelogs);});
 const changelogTimer=setInterval(()=>{if(client.isReady())void autoChangelogs(client,changelogs);},120000);changelogTimer.unref();
 const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
-client.once(Events.ClientReady,()=>{void settleGiveaways();});
+onClientReady(client,()=>{void settleGiveaways();});
 const communityTimer=setInterval(()=>{void tickCommunity(client,community,communityBlocked);void tickRequests(client,requests,communityBlocked);},30000);communityTimer.unref();
-client.once(Events.ClientReady,()=>{void tickCommunity(client,community,communityBlocked);});
+onClientReady(client,()=>{void tickCommunity(client,community,communityBlocked);});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
 for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
 try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(changelogTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
