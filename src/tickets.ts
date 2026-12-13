@@ -31,7 +31,7 @@ function ticketImageFormat(data:Buffer){
  if(data.length>=20&&data.subarray(0,4).toString('ascii')==='RIFF'&&data.subarray(8,12).toString('ascii')==='WEBP'&&['VP8 ','VP8L','VP8X'].includes(data.subarray(12,16).toString('ascii')))return 'webp';
 }
 async function downloadTicketImage(a:Attachment){
- const ext=/\\.(gif|png|jpe?g|webp)$/i.exec(a.name??'')?.[1].toLowerCase().replace('jpeg','jpg');
+ const ext=/\.(gif|png|jpe?g|webp)$/i.exec(a.name??'')?.[1].toLowerCase().replace('jpeg','jpg');
  const url=new URL(a.url);
  if(a.size>4*1024*1024||!ext||url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)||url.username||url.password||url.port)throw new RuleError('Anexe PNG, JPG, GIF ou WEBP válido de até 4 MB pelo Discord.');
  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)});
