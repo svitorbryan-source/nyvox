@@ -6,6 +6,7 @@ import { notificationChannel } from './notification-channel.ts';
 import {ticketDefinition} from './tickets.ts';
 import {changelogDefinition} from './changelog.ts';
 import {logsDefinition} from './staff-logs.ts';
+import { honeypotCommandData, handleHoneypotCommand } from './honeypot.ts';
 import {VERSION} from './release.ts';
 import {v1Definitions,v1Names,runV1} from './v1.ts';
 import { extraDefinitions, extra } from './extra.ts';
@@ -26,6 +27,7 @@ export const definitions = [
   ticketDefinition,
   changelogDefinition,
   logsDefinition,
+  honeypotCommandData,
   command('ajuda','Conheça os comandos do bot').addStringOption(o=>o.setName('categoria').setDescription('Escolha uma categoria').addChoices(...PUBLIC_CATEGORIES.map(c=>({name:c.title,value:c.id})))),
   command('sobre','Informações sobre o Nyvox'),
   command('donos','Conheça os donos do Nyvox'),
@@ -84,6 +86,7 @@ export type CommandContext = {
 };
 export async function execute(i:ChatInputCommandInteraction, db:Economy, giveaways:Giveaways, biox:BioxLinks) {
   if (!i.guildId) throw new RuleError('Use este comando em um servidor.');
+  if(i.commandName==='honeypot')return handleHoneypotCommand(i);
   if(v1Names.has(i.commandName))return runV1(i,db);
   if(i.commandName==='biox')await i.deferReply();
   if(i.commandName==='vincular'||i.commandName==='desvincular')await i.deferReply({flags:MessageFlags.Ephemeral});
@@ -179,4 +182,5 @@ export async function runCommand(i:CommandContext, db:Economy, giveaways:Giveawa
     }
     default: return extra(i,db,giveaways);
   }
-}
+                                       }
+      
