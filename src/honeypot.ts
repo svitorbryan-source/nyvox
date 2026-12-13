@@ -11,23 +11,28 @@ import {
   TextChannel,
   TextDisplayBuilder,
 } from 'discord.js';
+import { existsSync } from 'node:fs';
 
 let honeypotChannelId: string | null = null;
 let blockedAccountsCount = 17;
 
 export function buildHoneypotPanel(
   blockedCount: number = blockedAccountsCount,
-  bannerUrl: string = 'attachment://honeypot-banner.png'
+  bannerUrl?: string
 ): ContainerBuilder {
-  return new ContainerBuilder()
-    .setAccentColor(0xf59e0b)
-    .addMediaGalleryComponents(
+  const container = new ContainerBuilder().setAccentColor(0xf59e0b);
+
+  if (bannerUrl) {
+    container.addMediaGalleryComponents(
       new MediaGalleryBuilder().addItems(
         new MediaGalleryItemBuilder()
           .setURL(bannerUrl)
           .setDescription('Honeypot — Contas Hackeadas • Self Bots • Ferramentas')
       )
-    )
+    );
+  }
+
+  return container
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
@@ -80,12 +85,13 @@ export async function handleHoneypotPrefix(message: Message): Promise<boolean> {
 
   const customUrl = match[1];
   const files: AttachmentBuilder[] = [];
-  const bannerSource = customUrl ?? 'attachment://honeypot-banner.png';
+  let bannerSource: string | undefined = customUrl;
 
-  if (!customUrl) {
+  if (!customUrl && existsSync('assets/honeypot-banner.png')) {
     files.push(
       new AttachmentBuilder('assets/honeypot-banner.png', { name: 'honeypot-banner.png' })
     );
+    bannerSource = 'attachment://honeypot-banner.png';
   }
 
   const container = buildHoneypotPanel(blockedAccountsCount, bannerSource);
