@@ -32,6 +32,13 @@ const INPUT_TITLE = 'events:input:title';
 const INPUT_IDEA = 'events:input:idea';
 const INPUT_PRIZE = 'events:input:prize';
 
+export interface ActiveEventItem {
+  id: string;
+  title: string;
+  details: string;
+  prize?: string;
+}
+
 interface EventOrder {
   id: string;
   userId: string;
@@ -46,7 +53,7 @@ interface EventsState {
   channelId: string | null;
   bannerUrl?: string;
   orders: EventOrder[];
-  activeEvents: string[];
+  activeEvents: ActiveEventItem[];
 }
 
 function loadState(): EventsState {
@@ -67,10 +74,7 @@ function loadState(): EventsState {
     channelId: null,
     bannerUrl: undefined,
     orders: [],
-    activeEvents: [
-      'Quiz Rápido da Comunidade — participação gratuita no canal de eventos.',
-      'Desafio Criativo Semanal — envie sua criação até domingo.',
-    ],
+    activeEvents: [],
   };
 }
 
@@ -84,6 +88,20 @@ function saveState(state: EventsState): void {
 }
 
 let state: EventsState = loadState();
+
+export function getActiveEvents(): ActiveEventItem[] {
+  return [...state.activeEvents];
+}
+
+export function addActiveEvent(item: Omit<ActiveEventItem, 'id'>): ActiveEventItem {
+  const created: ActiveEventItem = {
+    id: String(state.activeEvents.length + 1).padStart(3, '0'),
+    ...item,
+  };
+  state.activeEvents.push(created);
+  saveState(state);
+  return created;
+}
 
 export function buildEventsPanel(bannerUrl?: string): ContainerBuilder {
   const container = new ContainerBuilder();
@@ -227,21 +245,21 @@ export async function handleEventsButton(interaction: ButtonInteraction): Promis
     const titleInput = new TextInputBuilder()
       .setCustomId(INPUT_TITLE)
       .setLabel('Nome ou tipo do evento')
-      .setPlaceholder('Ex.: Quiz de Conhecimentos, Torneio, Sorteio')
+      .setPlaceholder('Ex.: Quiz, Torneio, Sorteio')
       .setStyle(TextInputStyle.Short)
       .setRequired(true);
 
     const ideaInput = new TextInputBuilder()
       .setCustomId(INPUT_IDEA)
       .setLabel('Como vai funcionar?')
-      .setPlaceholder('Explique as regras, horário e dinâmica do evento')
+      .setPlaceholder('Explique as regras, horário e dinâmica')
       .setStyle(TextInputStyle.Paragraph)
       .setRequired(true);
 
     const prizeInput = new TextInputBuilder()
       .setCustomId(INPUT_PRIZE)
-      .setLabel('Prêmio proposto (se houver)')
-      .setPlaceholder('Ex.: Cargo especial, moedas, badge ou nenhum')
+      .setLabel('Prêmio proposto (opcional)')
+      .setPlaceholder('Ex.: Cargo, moedas ou nenhum')
       .setStyle(TextInputStyle.Short)
       .setRequired(false);
 
@@ -264,7 +282,7 @@ export async function handleEventsButton(interaction: ButtonInteraction): Promis
             .reverse()
             .map(
               (o) =>
-                `**#${o.id} · ${o.title}** — Status: **${o.status}**${
+                `**#${o.id} · ${o.title}** — **${o.status}**${
                   o.prize ? ` · Prêmio: ${o.prize}` : ''
                 }`
             )
@@ -287,8 +305,15 @@ export async function handleEventsButton(interaction: ButtonInteraction): Promis
   if (interaction.customId === BTN_ACTIVE) {
     const body =
       state.activeEvents.length > 0
-        ? state.activeEvents.map((ev, idx) => `**0${idx + 1} ·** ${ev}`).join('\n')
-        : 'Não há eventos ativos no momento. Fique de olho nos avisos do canal.';
+        ? state.activeEvents
+            .map(
+              (ev, idx) =>
+                `**0${idx + 1} · ${ev.title}** — ${ev.details}${
+                  ev.prize ? ` · Prêmio: ${ev.prize}` : ''
+                }`
+            )
+            .join('\n')
+        : 'Não há eventos ativos no momento.';
 
     const replyContainer = new ContainerBuilder().addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
