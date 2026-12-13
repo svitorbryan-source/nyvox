@@ -1,3 +1,4 @@
+import {onClientReady} from './ready.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,TextInputBuilder,TextInputStyle,MessageFlags,PermissionFlagsBits as P,GatewayIntentBits,Events,ChannelType,MessageType,escapeMarkdown} from 'discord.js';
 import type {Client,Guild,Message,Interaction} from 'discord.js';
 import {SocialStore,birthdayDate} from './social-store.ts';
@@ -39,7 +40,7 @@ export class Social{
  private queue(g:Guild,fn:()=>Promise<void>){const task=(this.queues.get(g.id)??Promise.resolve()).catch(()=>{}).then(fn).catch(()=>{});this.queues.set(g.id,task);void task.finally(()=>{if(this.queues.get(g.id)===task)this.queues.delete(g.id);});}
  attach(c:Client){
  const refresh=(g:Guild)=>this.queue(g,async()=>{const s=await this.snapshot(g);if(s)this.snapshots.set(g.id,s);else this.snapshots.delete(g.id);});
- c.once(Events.ClientReady,()=>{for(const g of c.guilds.cache.values())refresh(g);void this.tick(c);});
+ onClientReady(c,()=>{for(const g of c.guilds.cache.values())refresh(g);void this.tick(c);});
  c.on(Events.GuildCreate,refresh);
  c.on(Events.GuildDelete,g=>{this.snapshots.delete(g.id);});
  c.on(Events.InviteCreate,i=>{const g=i.guild&&c.guilds.cache.get(i.guild.id);if(g?.available)refresh(g);});
