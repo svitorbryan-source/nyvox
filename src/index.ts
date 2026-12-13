@@ -13,7 +13,7 @@ import {VoicePanelStore,VoicePanels} from './voice-panels.ts';
 import {ChannelModStore,extraModeration} from './moderation-extra.ts';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed, definitions } from './commands.ts';
-import { handleHoneypotMessage } from './honeypot.ts';
+import { handleHoneypotMessage, handleHoneypotPrefix } from './honeypot.ts';
 import { giveawayButton, giveawayView, brandedPayload, brandedContainerPayload, giveawayUpdatePayload } from './views.ts';
 import { serverInteraction,serverPanelPayload } from './server-tools.ts';
 import {microbitPanel,microbitInteraction} from './microbit.ts';
@@ -202,7 +202,6 @@ client.on(Events.InteractionCreate,async i=>{
       }
       const action=parts[2],owner=parts[3],id=parts[4];
       if(owner!==i.user.id||!/^\d{17,20}$/.test(id??'')||(action!=='encerrar'&&action!=='resortear'))throw new RuleError('Ação inválida.');
-      // A confirmation is consumed before mutating state to prevent repeat clicks.
       if(i.message.components.length===0)throw new RuleError('Este menu já foi utilizado.');
       const key=i.message.id;
       if(managementBusy.has(key))throw new RuleError('Esta ação já está em processamento.');
@@ -284,19 +283,18 @@ client.on(Events.InteractionCreate,async i=>{
 client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
   try{if(await handleHoneypotMessage(m))return;}catch{console.warn('Honeypot: falha ao verificar mensagem.');}
+  try{if(await handleHoneypotPrefix(m))return;}catch{console.warn('Honeypot: falha ao executar comando.');}
   try{if(await antiScamMessage(m,antiScam))return;}catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
   try{
     if(await antiScamCommand(m,antiScam)){await cleanupInvocation(m);return;}
   }catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
   try{if(await guard.filter(m))return;}catch{console.warn('Nyvox Guard: falha ao verificar mensagem.');}
   try{staffRank.observe(m);}catch{console.error('Falha ao registrar atividade da staff.');}
-  // Explicit staff moderation uses its own permission and hierarchy checks, before the ticket/ordinary-command gates.
   if(m.content.startsWith('.')){
     if(await moderationStatus(m))return;
     if(await quickPunishmentCommand(m,moderation))return;
     if(await moderationCommand(m,moderation,staffLogs))return;
   }
-  // Ticket messages remain exclusively for human support, not AI or XP/ordinary prefix commands.
   if(tickets.byChannel(m.guildId,m.channelId))return;
   try{await social.observe(m);}catch{console.warn('Nyvox Social: falha ao registrar mensagem.');}
   if(!m.content.startsWith('.')){try{if(m.content.trim().length>=5)db.activity(m.guildId,m.author.id);}catch{console.error('Falha ao registrar atividade.');}return;}
@@ -392,7 +390,6 @@ client.on(Events.MessageCreate,async m=>{
     if(!await cleanupInvocation(m)&&silentCommandOwner(m.author.id)&&isKnownPrefixCommand(m.content))console.warn('Nyvox: comando não apagado; confira Gerenciar mensagens e permissões do canal.');
   }
 });
-// Serialize display updates per giveaway and calculate the count from SQLite.
 const refreshes=new Map<string,Promise<void>>();
 function refreshGiveaway(g:string,id:string){
   const prev=refreshes.get(id)??Promise.resolve();
