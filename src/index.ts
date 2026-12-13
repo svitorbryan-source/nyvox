@@ -298,15 +298,15 @@ client.on(Events.InteractionCreate,async i=>{
 client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
   try{if(await mediaStudioMessage(m))return;}catch(e){console.error('Nyvox Media Studio:',e instanceof Error?e.name:'erro');return;}
-    const panelCommand=/^\.\s*(microbit|criarservidor|automation|cloud|rich|appbuilder|videoai)(?:\s|$)/i.exec(m.content);
+    const panelCommand=/^\.\s*(microbit|criarservidor|automation|cloud|rich|appbuilder|painel|videoai)(?:\s|$)/i.exec(m.content);
     if(panelCommand){
       try{
         authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,m.guild?.ownerId===m.author.id);
-        if(!/^\.\s*(?:microbit|criarservidor|automation|cloud|rich|appbuilder|videoai)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
+        if(!/^\.\s*(?:microbit|criarservidor|automation|cloud|rich|appbuilder|painel|videoai)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
         if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
         const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
         const kind=panelCommand[1].toLowerCase();
-        await m.channel.send(kind==='videoai'?mediaStudioPanel():kind==='appbuilder'?appBuilderPanel(attach):kind==='rich'?richPanel(attach):kind==='cloud'?cloudPanel(attach):kind==='automation'?automationPanel(attach):kind==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
+        await m.channel.send((kind==='painel'||kind==='videoai')?mediaStudioPanel():kind==='appbuilder'?appBuilderPanel(attach):kind==='rich'?richPanel(attach):kind==='cloud'?cloudPanel(attach):kind==='automation'?automationPanel(attach):kind==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
         if(!await removeInvocation(m)){
           await m.channel.send({content:'Painel publicado. Não consegui apagar a mensagem do comando; apague-a manualmente.',allowedMentions:{parse:[]}});
         }
