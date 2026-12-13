@@ -11,7 +11,6 @@ import {
   MessageFlags,
   ModalBuilder,
   ModalSubmitInteraction,
-  PermissionFlagsBits,
   SeparatorBuilder,
   SeparatorSpacingSize,
   TextChannel,
@@ -24,9 +23,17 @@ import { dirname } from 'node:path';
 
 const STATE_FILE = process.env.EVENTS_STATE_PATH?.trim() || './data/events-state.json';
 
+const OWNER_IDS = new Set([
+  '1470421990744784978',
+  '808786374294896691',
+  '1339727259300397178',
+]);
+
 const BTN_REQUEST = 'events:btn:request';
 const BTN_MY_ORDERS = 'events:btn:my_orders';
 const BTN_ACTIVE = 'events:btn:active';
+const BTN_APPROVE_PREFIX = 'events:order:approve:';
+const BTN_REJECT_PREFIX = 'events:order:reject:';
 const MODAL_REQUEST = 'events:modal:request';
 const INPUT_TITLE = 'events:input:title';
 const INPUT_IDEA = 'events:input:idea';
@@ -51,9 +58,14 @@ interface EventOrder {
 
 interface EventsState {
   channelId: string | null;
+  pendingChannelId: string | null;
   bannerUrl?: string;
   orders: EventOrder[];
   activeEvents: ActiveEventItem[];
+}
+
+function isOwner(userId: string): boolean {
+  return OWNER_IDS.has(userId);
 }
 
 function loadState(): EventsState {
@@ -62,6 +74,8 @@ function loadState(): EventsState {
       const parsed = JSON.parse(readFileSync(STATE_FILE, 'utf8')) as Partial<EventsState>;
       return {
         channelId: typeof parsed.channelId === 'string' ? parsed.channelId : null,
+        pendingChannelId:
+          typeof parsed.pendingChannelId === 'string' ? parsed.pendingChannelId : null,
         bannerUrl: typeof parsed.bannerUrl === 'string' ? parsed.bannerUrl : undefined,
         orders: Array.isArray(parsed.orders) ? parsed.orders : [],
         activeEvents: Array.isArray(parsed.activeEvents) ? parsed.activeEvents : [],
@@ -72,6 +86,7 @@ function loadState(): EventsState {
   }
   return {
     channelId: null,
+    pendingChannelId: null,
     bannerUrl: undefined,
     orders: [],
     activeEvents: [],
@@ -91,16 +106,6 @@ let state: EventsState = loadState();
 
 export function getActiveEvents(): ActiveEventItem[] {
   return [...state.activeEvents];
-}
-
-export function addActiveEvent(item: Omit<ActiveEventItem, 'id'>): ActiveEventItem {
-  const created: ActiveEventItem = {
-    id: String(state.activeEvents.length + 1).padStart(3, '0'),
-    ...item,
-  };
-  state.activeEvents.push(created);
-  saveState(state);
-  return created;
 }
 
 export function buildEventsPanel(bannerUrl?: string): ContainerBuilder {
@@ -135,7 +140,7 @@ export function buildEventsPanel(bannerUrl?: string): ContainerBuilder {
         [
           '### Como funciona',
           '**01 ·** Clique em **Pedir Evento** e informe a ideia e o prêmio.',
-          '**02 ·** Aguarde a análise da equipe — você recebe a resposta na sua DM.',
+          '**02 ·** Aguarde a análise da equipe nos pedidos pendentes.',
           '**03 ·** Entre nos eventos ativos gratuitamente.',
         ].join('\n')
       )
@@ -173,24 +178,82 @@ export function buildEventsPanel(bannerUrl?: string): ContainerBuilder {
     );
 }
 
+function buildPendingOrderCard(order: EventOrder): ContainerBuilder {
+  const container = new ContainerBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      [
+        `### Pedido #${order.id} · ${order.title}`,
+        order.idea,
+        `Autor: <@${order.userId}> · Prêmio: ${order.prize} · Status: **${order.status}**`,
+      ].join('\n')
+    )
+  );
+
+  if (order.status === 'Pendente') {
+    container.addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`${BTN_APPROVE_PREFIX}${order.id}`)
+          .setLabel('Aprovar')
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId(`${BTN_REJECT_PREFIX}${order.id}`)
+          .setLabel('Recusar')
+          .setStyle(ButtonStyle.Secondary)
+      )
+    );
+  }
+
+  return container;
+}
+
 function isImageAttachment(url: string, contentType: string | null): boolean {
   if (contentType?.startsWith('image/')) return true;
   return /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url);
 }
 
 export async function handleEventsPrefix(message: Message): Promise<boolean> {
-  if (!message.guild || !message.member) return false;
-  const match = /^\.\s*eventos(?:\s+(https?:\/\/\S+))?\s*$/i.exec(message.content.trim());
-  if (!match) return false;
+  if (!message.guild) return false;
+  const trimmed = message.content.trim();
 
-  if (!message.member.permissions.has(PermissionFlagsBits.Administrator)) {
-    await message.reply({
-      content: '❌ Apenas administradores podem usar `.eventos`.',
+  if (/^\.\s*eventos\s+pendentes\s*$/i.test(trimmed)) {
+    if (!isOwner(message.author.id)) return true;
+    if (!message.channel.isTextBased() || !('send' in message.channel)) return true;
+
+    state.pendingChannelId = message.channel.id;
+    saveState(state);
+
+    const painel = new ContainerBuilder().addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          '### Canal de Pedidos Pendentes',
+          `Pedidos enviados em **Pedir Evento** aparecerão aqui em <#${state.pendingChannelId}>.`,
+        ].join('\n')
+      )
+    );
+
+    await (message.channel as TextChannel).send({
+      components: [painel],
+      flags: MessageFlags.IsComponentsV2,
       allowedMentions: { parse: [] },
     });
+
+    const pendentes = state.orders.filter((o) => o.status === 'Pendente');
+    for (const order of pendentes) {
+      await (message.channel as TextChannel).send({
+        components: [buildPendingOrderCard(order)],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
+
     return true;
   }
 
+  const match = /^\.\s*eventos(?:\s+(https?:\/\/\S+))?\s*$/i.exec(trimmed);
+  if (!match) return false;
+
+  if (!isOwner(message.author.id)) return true;
   if (!message.channel.isTextBased() || !('send' in message.channel)) return true;
 
   const attachedImage = message.attachments.find((att) =>
@@ -328,6 +391,53 @@ export async function handleEventsButton(interaction: ButtonInteraction): Promis
     return true;
   }
 
+  const isApprove = interaction.customId.startsWith(BTN_APPROVE_PREFIX);
+  const isReject = interaction.customId.startsWith(BTN_REJECT_PREFIX);
+  if (isApprove || isReject) {
+    if (!isOwner(interaction.user.id)) {
+      await interaction.reply({
+        content: 'Apenas os donos podem gerenciar pedidos de evento.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return true;
+    }
+
+    const id = interaction.customId.slice(
+      isApprove ? BTN_APPROVE_PREFIX.length : BTN_REJECT_PREFIX.length
+    );
+    const order = state.orders.find((o) => o.id === id);
+    if (!order) {
+      await interaction.reply({
+        content: 'Pedido não encontrado.',
+        flags: MessageFlags.Ephemeral,
+      });
+      return true;
+    }
+
+    if (isApprove) {
+      order.status = 'Aprovado';
+      if (!state.activeEvents.some((ev) => ev.id === order.id)) {
+        state.activeEvents.push({
+          id: order.id,
+          title: order.title,
+          details: order.idea,
+          prize: order.prize,
+        });
+      }
+    } else {
+      order.status = 'Recusado';
+    }
+
+    saveState(state);
+
+    await interaction.update({
+      components: [buildPendingOrderCard(order)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+    return true;
+  }
+
   return false;
 }
 
@@ -351,12 +461,25 @@ export async function handleEventsModal(interaction: ModalSubmitInteraction): Pr
   state.orders.push(order);
   saveState(state);
 
+  if (state.pendingChannelId && interaction.guild) {
+    const ch = await interaction.guild.channels
+      .fetch(state.pendingChannelId)
+      .catch(() => null);
+    if (ch && ch.isTextBased() && 'send' in ch) {
+      await (ch as TextChannel).send({
+        components: [buildPendingOrderCard(order)],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
+  }
+
   const confirmContainer = new ContainerBuilder().addTextDisplayComponents(
     new TextDisplayBuilder().setContent(
       [
         '### Pedido enviado para análise',
         `Protocolo: **#${order.id}** · Evento: **${order.title}**`,
-        'A equipe vai analisar sua proposta e você receberá a decisão por DM.',
+        'Seu pedido foi enviado para a análise da equipe.',
       ].join('\n')
     )
   );
