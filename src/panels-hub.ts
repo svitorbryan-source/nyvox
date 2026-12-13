@@ -10,7 +10,6 @@ import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import QRCode from 'qrcode';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { microbitPanel } from './microbit.ts';
 
 const STATE_FILE = process.env.PANELS_HUB_STATE_PATH?.trim() || './data/panels-hub-state.json';
 const HUB_DATA_FILE = resolve(process.cwd(), 'data', 'vexora-hub.json');
@@ -256,11 +255,6 @@ export async function handlePanelsHubButton(interaction: ButtonInteraction): Pro
     ]));
     return true;
   }
-  if (id === HUB_BTN_IDS.microbit) {
-    const allowAttachments = interaction.appPermissions?.has(PermissionFlagsBits.AttachFiles) ?? false;
-    await interaction.reply({ ...microbitPanel(allowAttachments), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
-    return true;
-  }
   if (id === HUB_BTN_IDS.qr) {
     const menu = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent('### QR Code Studio\nEscolha o tipo de QR Code para gerar o arquivo **PNG**.'))
       .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(
@@ -289,22 +283,6 @@ export async function handlePanelsHubButton(interaction: ButtonInteraction): Pro
       input('qr_temp_content', 'Link ou Texto', TextInputStyle.Paragraph, true, 1000),
       input('qr_temp_mins', 'Validade em minutos (1 a 1440)', TextInputStyle.Short, false, 4, '15'),
     ])); return true;
-  }
-  if (id === HUB_BTN_IDS.profile) {
-    const p = getOrCreateProfile(interaction.user.id);
-    const panel = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent([
-      '### Profile Editor • Vexora', 'Personalize sua identidade na Vexora.',
-      `**Status:** ${p.statusText || 'não definido'}`, `**Bio:** ${p.bio || 'não configurada'}`,
-      `**Cores:** destaque \`${p.accentHex}\` | fundo \`${p.bgHex}\` `,
-      `**Banner / Avatar customizado:** ${p.bannerUrl || p.customAvatarUrl ? 'configurado' : 'padrão'}`,
-      `**Emblemas:** ${p.badges.join(', ') || 'nenhum'}`, `**Perfis favoritos:** ${p.favorites.length}`,
-      `**Mensagens registradas:** ${p.messagesCount}`,
-    ].join('\n'))).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId(PROFILE_BTN_EDIT).setLabel('Editar Perfil').setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId(PROFILE_BTN_PNG).setLabel('Gerar Cartão PNG').setStyle(ButtonStyle.Success),
-      new ButtonBuilder().setCustomId(PROFILE_BTN_FAV).setLabel('Favoritar Usuário').setStyle(ButtonStyle.Secondary)));
-    await interaction.reply({ components: [panel], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
-    return true;
   }
   if (id === PROFILE_BTN_EDIT) {
     const p = getOrCreateProfile(interaction.user.id);
