@@ -68,13 +68,14 @@ async function commandImage(m:Message<true>,prefixName:'rankvoice-custom'|'tempv
  if(!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname))throw new RuleError('A imagem precisa ser anexada diretamente ao Discord.');
  const response=await fetch(url,{signal:AbortSignal.timeout(10000)});
  if(!response.ok)throw new RuleError('Não foi possível baixar a imagem anexada.');
- const type=response.headers.get('content-type')??attachment.contentType??'';
- if(!type.startsWith('image/'))throw new RuleError('O arquivo anexado não é uma imagem válida.');
+ const type=(response.headers.get('content-type')??attachment.contentType??'').split(';')[0].toLowerCase();
+ const extensions:Record<string,string>={'image/png':'png','image/jpeg':'jpg','image/jpg':'jpg','image/gif':'gif','image/webp':'webp'};
+ const ext=extensions[type];
+ if(!ext)throw new RuleError('Use uma imagem PNG, JPG, GIF ou WEBP.');
  const declared=Number(response.headers.get('content-length')??0);
  if(declared>8*1024*1024)throw new RuleError('A imagem deve ter no máximo 8 MB.');
  const data=Buffer.from(await response.arrayBuffer());
  if(!data.length||data.length>8*1024*1024)throw new RuleError('A imagem deve ter no máximo 8 MB.');
- const ext=type.includes('jpeg')?'jpg':type.split('/')[1]?.replace(/[^a-z0-9]/gi,'')||'png';
  return new AttachmentBuilder(data,{name:prefixName+'.'+ext});
 }
 export class VoicePanels{
