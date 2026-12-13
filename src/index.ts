@@ -15,10 +15,6 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  ContainerBuilder,
-  TextDisplayBuilder,
-  SeparatorBuilder,
-  SeparatorSpacingSize,
   escapeMarkdown,
 } from 'discord.js';
 import { TicketStore } from './ticket-store.ts';
@@ -65,7 +61,6 @@ import {
   handlePanelsHubButton,
   handlePanelsHubModal,
   handlePanelsHubPrefix,
-  incrementUserMessageCount,
 } from './panels-hub.ts';
 import {
   giveawayButton,
@@ -283,111 +278,8 @@ onClientReady(client, async (c) => {
 });
 
 const managementBusy = new Set<string>();
-const panelsHubId = 'nyvox:panels:';
-
-function panelsHubPanel() {
-  const c = new ContainerBuilder()
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        '## Painéis\nCentral de acesso às ferramentas do Nyvox.'
-      )
-    )
-    .addSeparatorComponents(
-      new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small)
-    )
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        [
-          '**1. Media Studio ·** Editor de Vídeo, Editor de Imagem, Gerar Prompt e QR Code.',
-          '**2. Microbit ·** Painel de ferramentas Microbit.',
-          '**3. Automation Builder ·** Criação e gerenciamento de automações.',
-          '**4. Cloud ·** Ferramentas de gerenciamento Cloud.',
-          '**5. Criar Servidor ·** Configuração e criação de estruturas para servidores Discord.',
-        ].join('\n')
-      )
-    )
-    .addSeparatorComponents(
-      new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small)
-    )
-    .addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder()
-          .setCustomId(panelsHubId + 'media')
-          .setLabel('Media Studio')
-          .setStyle(ButtonStyle.Primary),
-        new ButtonBuilder()
-          .setCustomId(panelsHubId + 'microbit')
-          .setLabel('Microbit')
-          .setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder()
-          .setCustomId(panelsHubId + 'automation')
-          .setLabel('Automation Builder')
-          .setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder()
-          .setCustomId(panelsHubId + 'cloud')
-          .setLabel('Cloud')
-          .setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder()
-          .setCustomId(panelsHubId + 'server')
-          .setLabel('Criar Servidor')
-          .setStyle(ButtonStyle.Success)
-      )
-    );
-  return {
-    components: [c],
-    flags: MessageFlags.IsComponentsV2 as const,
-    allowedMentions: { parse: [] as [] },
-  };
-}
-
-async function panelsHubInteraction(
-  i: import('discord.js').ButtonInteraction
-) {
-  if (!i.customId.startsWith(panelsHubId)) return false;
-  try {
-    if (!i.inGuild()) throw new RuleError('Use este painel em um servidor.');
-    authorizePanelPublication(
-      i.user.id,
-      i.memberPermissions?.has(PermissionFlagsBits.ManageGuild) ?? false,
-      i.guild?.ownerId === i.user.id
-    );
-    const attach =
-      i.appPermissions?.has(PermissionFlagsBits.AttachFiles) ?? false;
-    const kind = i.customId.slice(panelsHubId.length);
-    const panel =
-      kind === 'media'
-        ? mediaStudioPanel()
-        : kind === 'microbit'
-          ? microbitPanel(attach)
-          : kind === 'automation'
-            ? automationPanel(attach)
-            : kind === 'cloud'
-              ? cloudPanel(attach)
-              : kind === 'server'
-                ? serverPanelPayload(attach)
-                : null;
-    if (!panel) throw new RuleError('Painel inválido.');
-    await i.reply({
-      ...panel,
-      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    });
-  } catch (e) {
-    await i
-      .reply({
-        content:
-          e instanceof RuleError
-            ? e.message
-            : 'Não foi possível abrir este painel.',
-        flags: MessageFlags.Ephemeral,
-        allowedMentions: { parse: [] },
-      })
-      .catch(() => {});
-  }
-  return true;
-}
 
 client.on(Events.InteractionCreate, async (i) => {
-  if (i.isButton() && (await panelsHubInteraction(i))) return;
   if (i.isButton() && (await handleEventsButton(i))) return;
   if (i.isModalSubmit() && (await handleEventsModal(i))) return;
   if (i.isButton() && (await handleSuggestionsButton(i))) return;
@@ -892,11 +784,6 @@ client.on(Events.InteractionCreate, async (i) => {
 client.on(Events.MessageCreate, async (m) => {
   if (!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
   try {
-    incrementUserMessageCount(m.author.id);
-  } catch {
-    console.warn('Painéis: falha ao registrar mensagem.');
-  }
-  try {
     if (await mediaStudioMessage(m)) return;
   } catch (e) {
     console.error(
@@ -911,28 +798,6 @@ client.on(Events.MessageCreate, async (m) => {
     console.warn('Painéis: falha ao executar comando.');
   }
 
-  if (/^\.\s*painéis\s*$/i.test(m.content)) {
-    try {
-      authorizePanelPublication(
-        m.author.id,
-        m.member?.permissions.has(PermissionFlagsBits.ManageGuild) ?? false,
-        m.guild?.ownerId === m.author.id
-      );
-      if (!m.channel.isSendable()) throw new RuleError('Canal incompatível.');
-      await m.channel.send(panelsHubPanel());
-      await removeInvocation(m);
-    } catch (e) {
-      const message =
-        e instanceof RuleError
-          ? e.message
-          : 'Não foi possível publicar a central de painéis.';
-      if (m.channel.isSendable())
-        await m.channel
-          .send({ content: message, allowedMentions: { parse: [] } })
-          .catch(() => {});
-    }
-    return;
-  }
 
   const panelCommand =
     /^\.\s*(microbit|criarservidor|automation|cloud|rich|appbuilder|painel|videoai)(?:\s|$)/i.exec(
