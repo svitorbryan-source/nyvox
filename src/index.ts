@@ -122,9 +122,9 @@ const managementBusy=new Set<string>();
 const panelsHubId='nyvox:panels:';
 function panelsHubPanel(){
   const c=new ContainerBuilder().setAccentColor(0x8b5cf6)
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent('# Nyvox • Central de painéis\\nAcesse as ferramentas do servidor em um só lugar.'))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('# Nyvox • Central de painéis\nAcesse as ferramentas do servidor em um só lugar.'))
     .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small))
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent('**🎬 Media Studio**\\nEditor de vídeo, editor de imagem e QR Code.\\n\\n**🧩 Microbit**\\nFerramentas e recursos Microbit.\\n\\n**⚙️ Automation Builder**\\nConfiguração de automações.\\n\\n**☁️ Cloud**\\nPainel de recursos Cloud.\\n\\n**🛠️ Criar Servidor**\\nModelos e configuração de servidor.'))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('**🎬 Media Studio**\nEditor de vídeo, editor de imagem e QR Code.\n\n**🧩 Microbit**\nFerramentas e recursos Microbit.\n\n**⚙️ Automation Builder**\nConfiguração de automações.\n\n**☁️ Cloud**\nPainel de recursos Cloud.\n\n**🛠️ Criar Servidor**\nModelos e configuração de servidor.'))
     .addSeparatorComponents(new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small))
     .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder().setCustomId(panelsHubId+'media').setLabel('Media Studio').setEmoji('🎬').setStyle(ButtonStyle.Primary),
@@ -144,7 +144,7 @@ async function panelsHubInteraction(i:import('discord.js').ButtonInteraction){
     const kind=i.customId.slice(panelsHubId.length);
     const panel=kind==='media'?mediaStudioPanel():kind==='microbit'?microbitPanel(attach):kind==='automation'?automationPanel(attach):kind==='cloud'?cloudPanel(attach):kind==='server'?serverPanelPayload(attach):null;
     if(!panel)throw new RuleError('Painel inválido.');
-    await i.reply({...panel,flags:(panel.flags??MessageFlags.IsComponentsV2)|MessageFlags.Ephemeral});
+    await i.reply({...panel,flags:MessageFlags.IsComponentsV2|MessageFlags.Ephemeral});
   }catch(e){
     await i.reply({content:e instanceof RuleError?e.message:'Não foi possível abrir este painel.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}).catch(()=>{});
   }
