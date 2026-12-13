@@ -794,13 +794,23 @@ client.on(Events.MessageCreate, async (m) => {
   }
   try {
     if (await handlePanelsHubPrefix(m)) return;
-  } catch {
-    console.warn('Painéis: falha ao executar comando.');
+  } catch (e) {
+    console.error(
+      'Painéis: falha ao executar comando:',
+      e instanceof Error ? e.name : 'erro'
+    );
+    if (m.channel.isSendable()) {
+      await m.channel.send({
+        content: 'Não foi possível abrir o painel. Verifique as permissões do bot e tente novamente.',
+        allowedMentions: { parse: [] },
+      }).catch(() => {});
+    }
+    return;
   }
 
 
   const panelCommand =
-    /^\.\s*(microbit|criarservidor|automation|cloud|rich|appbuilder|painel|videoai)(?:\s|$)/i.exec(
+    /^\.\s*(microbit|criarservidor|automation|cloud|rich|appbuilder|videoai|videoia)(?:\s|$)/i.exec(
       m.content
     );
   if (panelCommand) {
@@ -811,7 +821,7 @@ client.on(Events.MessageCreate, async (m) => {
         m.guild?.ownerId === m.author.id
       );
       if (
-        !/^\.\s*(?:microbit|criarservidor|automation|cloud|rich|appbuilder|painel|videoai)\s*$/i.test(
+        !/^\.\s*(?:microbit|criarservidor|automation|cloud|rich|appbuilder|videoai|videoia)\s*$/i.test(
           m.content
         )
       )
