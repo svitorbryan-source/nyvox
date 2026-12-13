@@ -162,7 +162,7 @@ async function editImage(input: string, output: string, direction: string, name:
   const out = output.replace(/\.[^.]+$/, '.jpg'); await p.jpeg({ quality: 90, mozjpeg: true }).toFile(out); return out;
 }
 async function deliver(s: Session, content: string, file?: AttachmentBuilder) {
-  const payload = { content, ...(file ? { files: [file] } : {}), flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] as [] } };
+  const payload = { content, ...(file ? { files: [file] } : {}), flags: MessageFlags.Ephemeral as const, allowedMentions: { parse: [] as [] } };
   try { await s.interaction.followUp(payload); }
   catch {
     const c = await s.interaction.client.channels.fetch(s.channelId).catch(() => null);
