@@ -1,6 +1,6 @@
 import {onClientReady} from './ready.ts';
 import {DatabaseSync} from 'node:sqlite';
-import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,Events,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,PermissionFlagsBits as P,SectionBuilder,ThumbnailBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
+import {ActionRowBuilder,AttachmentBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,Events,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,PermissionFlagsBits as P,SectionBuilder,ThumbnailBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
 import type {Client,Guild,GuildMember,Message,VoiceChannel,VoiceState,ButtonInteraction,ModalSubmitInteraction,StringSelectMenuInteraction,TextChannel} from 'discord.js';
 import {panelHeader,panelText,panelSeparator,panelArtwork} from './panel-style.ts';
 import {removeInvocation} from './command-cleanup.ts';
@@ -31,9 +31,9 @@ export class VoicePanelStore{
  transfer(g:string,c:string,u:string){this.db.prepare('UPDATE nyvox_temp_rooms SET owner=? WHERE guild=? AND channel=?').run(u,g,c);}
  remove(g:string,c:string){this.db.prepare('DELETE FROM nyvox_temp_rooms WHERE guild=? AND channel=?').run(g,c);}
 }
-export function rankPanel(rows:{id:string;name:string;avatar:string;ms:number}[],now=Date.now(),art=false,retainedName?:string){
+export function rankPanel(rows:{id:string;name:string;avatar:string;ms:number}[],now=Date.now(),art=false,retainedName?:string,uploaded?:AttachmentBuilder){
  const c=new ContainerBuilder();
- const file=art&&!retainedName?panelArtwork('geral'):undefined,name=retainedName??file?.name;
+ const file=uploaded??(art&&!retainedName?panelArtwork('geral'):undefined),name=retainedName??file?.name;
  if(name)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+name).setDescription('Nyvox')));
 
  c.addTextDisplayComponents(panelText('## 🎧 Call Rank\nNyvox • Top 10 por tempo em call\n\n**'+rows.length+' participantes exibidos** • Atualizado <t:'+Math.floor(now/1000)+':R>')).addSeparatorComponents(panelSeparator());
@@ -43,8 +43,10 @@ export function rankPanel(rows:{id:string;name:string;avatar:string;ms:number}[]
  return {components:[c],files:file?[file]:[],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 const controls=[['rename','Renomear sala'],['private','Sala privada'],['public','Sala pública'],['lock','🔒 Bloquear'],['unlock','🔓 Desbloquear'],['kick','Kickar membro'],['transfer','Transferir dono'],['allow','Permitir membro'],['deny','Remover acesso'],['limit','Limite de usuários']] as const;
-export function tempPanel(art=true){
- const {container:c,files}=panelHeader('geral','🔊 Gerenciador de Sala Temporária',undefined,art);
+export function tempPanel(uploaded?:AttachmentBuilder){
+ const {container:c}=panelHeader('geral','🔊 Gerenciador de Sala Temporária',undefined,false);
+ if(uploaded)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+uploaded.name).setDescription('Imagem do painel TempVoice')));
+ const files=uploaded?[uploaded]:[];
  c.addTextDisplayComponents(panelText('> Configure sua sala temporária com os controles abaixo.\n> Você precisa ser o dono de uma sala ativa para usar.')).addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('**Controles disponíveis**\n**Renomear** — Altera o nome da sala.\n**Bloquear / Desbloquear** — Controla novas entradas.\n**Sala privada / pública** — Oculta ou exibe a sala.\n**Kickar** — Remove um membro da sala.\n**Transferir dono** — Passa o controle para outro membro.\n**Permitir / Remover acesso** — Gerencia membros autorizados.\n**Limite** — Número máximo de pessoas.\n\n-# As ações são aplicadas apenas à sua sala ativa. Administradores continuam com suas permissões.')).addSeparatorComponents(panelSeparator());
  const button=(id:typeof controls[number][0])=>new ButtonBuilder().setCustomId(prefix+id).setLabel(controls.find(x=>x[0]===id)![1]).setStyle(ButtonStyle.Secondary);
@@ -59,6 +61,22 @@ export function eligibleVoice(v:VoiceState,store:VoicePanelStore){
  return Boolean(rankChannel?.type===ChannelType.GuildText&&rankChannel.permissionsFor(v.guild.roles.everyone)?.has(P.ViewChannel)&&c.permissionsFor(v.guild.roles.everyone)?.has([P.ViewChannel,P.Connect])&&!store.excluded(v.guild.id,v.id));
 }
 const busy=new Set<string>();
+async function commandImage(m:Message<true>,prefixName:'rankvoice-custom'|'tempvoice-custom'){
+ const attachment=m.attachments.find(a=>a.contentType?.startsWith('image/')||/\\.(png|jpe?g|gif|webp)$/i.test(a.name??''));
+ if(!attachment)return undefined;
+ const url=new URL(attachment.url);
+ if(!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname))throw new RuleError('A imagem precisa ser anexada diretamente ao Discord.');
+ const response=await fetch(url,{signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw new RuleError('Não foi possível baixar a imagem anexada.');
+ const type=response.headers.get('content-type')??attachment.contentType??'';
+ if(!type.startsWith('image/'))throw new RuleError('O arquivo anexado não é uma imagem válida.');
+ const declared=Number(response.headers.get('content-length')??0);
+ if(declared>8*1024*1024)throw new RuleError('A imagem deve ter no máximo 8 MB.');
+ const data=Buffer.from(await response.arrayBuffer());
+ if(!data.length||data.length>8*1024*1024)throw new RuleError('A imagem deve ter no máximo 8 MB.');
+ const ext=type.includes('jpeg')?'jpg':type.split('/')[1]?.replace(/[^a-z0-9]/gi,'')||'png';
+ return new AttachmentBuilder(data,{name:prefixName+'.'+ext});
+}
 export class VoicePanels{
  private sessions=new Map<string,Session>();
  private timer?:ReturnType<typeof setInterval>;
@@ -73,7 +91,7 @@ export class VoicePanels{
  private sample(client:Client){const now=Date.now();for(const [k,s] of this.sessions){const g=client.guilds.cache.get(s.guild),v=g?.voiceStates.cache.get(s.user);if(g?.available&&v&&eligibleVoice(v,this.store)&&!this.blocked(g.id,v.channelId!)){this.flush(k,now);this.sessions.set(k,{...s,start:now});}else this.sessions.delete(k);}for(const g of client.guilds.cache.values())if(g.available)for(const v of g.voiceStates.cache.values())this.sync(v,now);}
  private async rankRows(g:Guild){const rows:{id:string;name:string;avatar:string;ms:number}[]=[];for(const r of this.store.top(g.id)){const m=g.members.cache.get(r.user)??await g.members.fetch(r.user).catch(()=>null);if(m&&!m.user.bot&&!this.store.excluded(g.id,m.id))rows.push({id:m.id,name:m.displayName,avatar:m.displayAvatarURL({size:64}),ms:r.ms});if(rows.length===10)break;}return rows;}
  private async rankUpdate(g:Guild){const cfg=this.store.config(g.id);if(!cfg?.rankChannel||!cfg.rankMessage)return;const c=await g.channels.fetch(cfg.rankChannel,{force:true}).catch(()=>null);if(c?.type!==ChannelType.GuildText||this.blocked(g.id,c.id)||!c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))return;const m=await c.messages.fetch(cfg.rankMessage).catch(()=>null);if(m?.author.id===g.client.user.id&&this.store.config(g.id)?.rankMessage===m.id){
-  const banner=m.attachments.find(a=>a.name==='geral-nyvox.png'||a.name==='geral-nyvox.jpg');
+  const banner=m.attachments.find(a=>/^rankvoice-custom\\.(png|jpe?g|gif|webp)$/i.test(a.name));
   const rows=await this.rankRows(g);if(this.store.config(g.id)?.rankMessage!==m.id)return;
   await m.edit({...rankPanel(rows,Date.now(),false,banner?.name),attachments:banner?[{id:banner.id}]:[]});
  }}
@@ -112,7 +130,9 @@ export class VoicePanels{
    if(!c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))throw new RuleError('Publique em um canal público de texto.');
    const cfg=this.store.config(g.id);
    if(name.includes('rankvoice')){if(args.length===1&&args[0]==='desativar'){for(const [k,s] of this.sessions)if(s.guild===g.id)this.sessions.delete(k);this.store.rank(g.id,'','');await removeInvocation(m);await c.send({content:'Ranking de voz desativado. O tempo já salvo permanece disponível; cada membro pode apagá-lo com .rankvoice sair.',allowedMentions:noMentions});return true;}if(args.length)throw new RuleError('Use .painel rankvoice ou .rankvoice desativar.');
-    const payload=rankPanel(await this.rankRows(g),Date.now(),c.permissionsFor(me)?.has(P.AttachFiles)??false);const old=cfg?.rankChannel===c.id?await c.messages.fetch(cfg.rankMessage).catch(()=>null):null;
+    const uploaded=await commandImage(m,'rankvoice-custom');
+    if(uploaded&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox a permissão Anexar arquivos neste canal.');
+    const payload=rankPanel(await this.rankRows(g),Date.now(),false,uploaded?.name,uploaded);const old=cfg?.rankChannel===c.id?await c.messages.fetch(cfg.rankMessage).catch(()=>null):null;
     const posted=old?.author.id===me.id?await old.edit({...payload,attachments:[]}):await c.send(payload);this.store.rank(g.id,c.id,posted.id);
     for(const v of g.voiceStates.cache.values())this.sync(v);
    }else{
@@ -120,7 +140,9 @@ export class VoicePanels{
     if(!lobby||!category||args.length!==0&&args.length!==2)throw new RuleError('Use .painel tempvoice #call-de-entrada ID_DA_CATEGORIA.');
     if(cfg?.category&&cfg.category!==category&&this.store.rooms(g.id).length)throw new RuleError('Aguarde as salas temporárias existentes ficarem vazias antes de mudar de categoria.');
     await this.roomCategory(g,{guild:g.id,lobby,category,panelChannel:c.id,panelMessage:'',rankChannel:'',rankMessage:''});
-    const payload=tempPanel(c.permissionsFor(me)?.has(P.AttachFiles)??false),old=cfg?.panelChannel===c.id?await c.messages.fetch(cfg.panelMessage).catch(()=>null):null;
+    const uploaded=await commandImage(m,'tempvoice-custom');
+    if(uploaded&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox a permissão Anexar arquivos neste canal.');
+    const payload=tempPanel(uploaded),old=cfg?.panelChannel===c.id?await c.messages.fetch(cfg.panelMessage).catch(()=>null):null;
     const posted=old?.author.id===me.id?await old.edit({...payload,attachments:[]}):await c.send(payload);this.store.temp(g.id,lobby,category,c.id,posted.id);
    }
    await removeInvocation(m);
