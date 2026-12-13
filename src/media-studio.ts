@@ -73,7 +73,6 @@ export function mediaStudioModal(kind: 'video' | 'image' | 'qr') {
     .addComponents(
       field('objective', 'Resultado desejado', 'Ex.: thumbnail, foto profissional, arte de perfil...', TextInputStyle.Short, 120),
       field('direction', 'Ajustes e formato', 'Ex.: mais brilho, cores vibrantes, 1:1, 9:16, preto e branco...'),
-      field('audio', 'Observação opcional', 'Descreva o que deve ser preservado.', TextInputStyle.Paragraph, 400),
     );
   return new ModalBuilder().setCustomId(PREFIX + 'submit:qr').setTitle('Gerar QR Code')
     .addComponents(field('payload', 'Link ou texto', 'https://exemplo.com ou texto curto', TextInputStyle.Paragraph, 1500));
