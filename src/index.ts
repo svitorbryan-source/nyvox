@@ -279,7 +279,7 @@ client.on(Events.InteractionCreate,async i=>{
   try {
     if(i.commandName==='criarservidor'){
       if(!i.inGuild())throw new RuleError('Use este comando em um servidor.');
-      authorizePanelPublication(i.user.id,i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)??false);
+      authorizePanelPublication(i.user.id,i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)??false,i.guild?.ownerId===i.user.id);
       if(!i.channel?.isSendable())throw new RuleError('Canal incompatível.');
       await i.deferReply({flags:MessageFlags.Ephemeral});
       await i.channel.send(serverPanelPayload(i.appPermissions?.has(PermissionFlagsBits.AttachFiles)??false));
@@ -301,7 +301,7 @@ client.on(Events.MessageCreate,async m=>{
     const panelCommand=/^\.\s*(microbit|criarservidor|automation|cloud|rich|appbuilder|videoai)(?:\s|$)/i.exec(m.content);
     if(panelCommand){
       try{
-        authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false);
+        authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,m.guild?.ownerId===m.author.id);
         if(!/^\.\s*(?:microbit|criarservidor|automation|cloud|rich|appbuilder|videoai)\s*$/i.test(m.content))throw new RuleError('Use .'+panelCommand[1].toLowerCase()+' sem argumentos.');
         if(!m.channel.isSendable())throw new RuleError('Canal incompatível.');
         const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
@@ -369,7 +369,7 @@ client.on(Events.MessageCreate,async m=>{
     if(await publishBioxPromo(m))return;
     if(/^\.\s*changeatualizar(?:\s|$)/i.test(m.content)){
       try{
-        authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false);
+        authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,m.guild?.ownerId===m.author.id);
         if(!/^\.\s*changeatualizar\s*$/i.test(m.content))throw new RuleError('Use .changeatualizar sem argumentos.');
         if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens neste canal.');
         const result=await manualChangelog(m.guild,changelogs);
