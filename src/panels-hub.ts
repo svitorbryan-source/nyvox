@@ -4,7 +4,6 @@ import {
   ButtonBuilder,
   ButtonInteraction,
   ButtonStyle,
-  ChatInputCommandInteraction,
   ContainerBuilder,
   MediaGalleryBuilder,
   MediaGalleryItemBuilder,
@@ -12,11 +11,9 @@ import {
   MessageFlags,
   ModalBuilder,
   ModalSubmitInteraction,
-  REST,
-  Routes,
+  PermissionFlagsBits,
   SeparatorBuilder,
   SeparatorSpacingSize,
-  SlashCommandBuilder,
   TextChannel,
   TextDisplayBuilder,
   TextInputBuilder,
@@ -27,6 +24,7 @@ import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import QRCode from 'qrcode';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { microbitPanel } from './microbit.ts';
 
 const STATE_FILE =
   process.env.PANELS_HUB_STATE_PATH?.trim() || './data/panels-hub-state.json';
@@ -239,11 +237,7 @@ async function generateQrPngBuffer(opts: {
 }
 
 async function renderProfileCardPng(
-  user:
-    | ButtonInteraction['user']
-    | ModalSubmitInteraction['user']
-    | ChatInputCommandInteraction['user']
-    | Message['author'],
+  user: ButtonInteraction['user'] | ModalSubmitInteraction['user'],
   profile: UserProfileData,
   guildMemberCount?: number
 ): Promise<Buffer> {
@@ -311,12 +305,10 @@ async function renderProfileCardPng(
   );
   ctx.stroke();
 
-  const displayName =
-    'globalName' in user && user.globalName ? user.globalName : user.username;
   const textX = avatarX + avatarSize + 28;
   ctx.fillStyle = '#FFFFFF';
   ctx.font = 'bold 28px Sans';
-  ctx.fillText(displayName, textX, 152);
+  ctx.fillText(user.globalName ?? user.username, textX, 152);
 
   ctx.fillStyle = '#B5BAC1';
   ctx.font = '16px Sans';
@@ -350,157 +342,7 @@ async function renderProfileCardPng(
   return canvas.toBuffer('image/png');
 }
 
-function buildProfileEditModal(current: UserProfileData): ModalBuilder {
-  const modal = new ModalBuilder()
-    .setCustomId(MODAL_PROFILE_EDIT)
-    .setTitle('Profile Editor • Vexora');
-
-  modal.addComponents(
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder()
-        .setCustomId('prof_status')
-        .setLabel('Status personalizado')
-        .setValue(current.statusText)
-        .setStyle(TextInputStyle.Short)
-        .setRequired(false)
-        .setMaxLength(80)
-    ),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder()
-        .setCustomId('prof_bio')
-        .setLabel('Biografia e informações')
-        .setValue(current.bio)
-        .setStyle(TextInputStyle.Paragraph)
-        .setRequired(false)
-        .setMaxLength(300)
-    ),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder()
-        .setCustomId('prof_colors')
-        .setLabel('Cores (DestaqueHex, FundoHex)')
-        .setValue(`${current.accentHex}, ${current.bgHex}`)
-        .setStyle(TextInputStyle.Short)
-        .setRequired(false)
-        .setMaxLength(30)
-    ),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder()
-        .setCustomId('prof_banner')
-        .setLabel('URL do Banner (opcional)')
-        .setValue(current.bannerUrl)
-        .setStyle(TextInputStyle.Short)
-        .setRequired(false)
-        .setMaxLength(300)
-    ),
-    new ActionRowBuilder<TextInputBuilder>().addComponents(
-      new TextInputBuilder()
-        .setCustomId('prof_avatar')
-        .setLabel('URL do Avatar (opcional)')
-        .setValue(current.customAvatarUrl)
-        .setStyle(TextInputStyle.Short)
-        .setRequired(false)
-        .setMaxLength(300)
-    )
-  );
-
-  return modal;
-}
-
-function buildProfileOverviewContainer(
-  profile: UserProfileData,
-  targetLabel?: string
-): ContainerBuilder {
-  const header = targetLabel
-    ? `### Perfil Público • ${targetLabel}`
-    : '### Profile Editor • Vexora\nPersonalize sua identidade na Vexora.';
-
-  return new ContainerBuilder()
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        [
-          header,
-          `**Status:** ${profile.statusText || 'não definido'}`,
-          `**Bio:** ${profile.bio || 'não configurada'}`,
-          `**Cores:** destaque \`${profile.accentHex}\` | fundo \`${profile.bgHex}\``,
-          `**Banner / Avatar customizado:** ${
-            profile.bannerUrl || profile.customAvatarUrl
-              ? 'configurado'
-              : 'padrão'
-          }`,
-          `**Emblemas:** ${
-            profile.badges.length > 0 ? profile.badges.join(', ') : 'nenhum'
-          }`,
-          `**Perfis favoritos:** ${profile.favorites.length}`,
-          `**Mensagens registradas:** ${profile.messagesCount}`,
-        ].join('\n')
-      )
-    )
-    .addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder()
-          .setCustomId(PROFILE_BTN_EDIT)
-          .setLabel('Editar Perfil')
-          .setStyle(ButtonStyle.Primary),
-        new ButtonBuilder()
-          .setCustomId(PROFILE_BTN_PNG)
-          .setLabel('Gerar Cartão PNG')
-          .setStyle(ButtonStyle.Success),
-        new ButtonBuilder()
-          .setCustomId(PROFILE_BTN_FAV)
-          .setLabel('Favoritar Usuário')
-          .setStyle(ButtonStyle.Secondary)
-      )
-    );
-}
-
 let state: PanelsHubState = loadState();
-
-export const HUB_SLASH_COMMANDS = [
-  new SlashCommandBuilder()
-    .setName('paineis')
-    .setDescription('Abre o hub de painéis oficiais em Components V2'),
-  new SlashCommandBuilder()
-    .setName('profile')
-    .setDescription('Gerencia ou visualiza o Profile Card na Vexora')
-    .addSubcommand((sub) =>
-      sub.setName('setup').setDescription('Configurar o perfil pela primeira vez')
-    )
-    .addSubcommand((sub) =>
-      sub.setName('edit').setDescription('Abrir o editor de perfil')
-    )
-    .addSubcommand((sub) =>
-      sub
-        .setName('view')
-        .setDescription('Ver o perfil de um membro')
-        .addUserOption((opt) =>
-          opt
-            .setName('usuario')
-            .setDescription('Membro para visualizar')
-            .setRequired(false)
-        )
-    )
-    .addSubcommand((sub) =>
-      sub
-        .setName('fav')
-        .setDescription('Salvar um ID de usuário nos perfis favoritos')
-        .addStringOption((opt) =>
-          opt
-            .setName('user_id')
-            .setDescription('ID do usuário no Discord')
-            .setRequired(true)
-        )
-    ),
-].map((cmd) => cmd.toJSON());
-
-export async function registerHubSlashCommands(
-  token: string,
-  clientId: string
-): Promise<void> {
-  const rest = new REST({ version: '10' }).setToken(token);
-  await rest.put(Routes.applicationCommands(clientId), {
-    body: HUB_SLASH_COMMANDS,
-  });
-}
 
 export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
   const container = new ContainerBuilder();
@@ -537,7 +379,7 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
           '**Sugestões ·** Enviar sugestões, votar e acompanhar status.',
           '**Showcase ·** Divulgar projetos da comunidade.',
           '**Gerar Prompt ·** Montar prompts estruturados por tema e contexto.',
-          '**micro:bit ·** Gerar comando de referência e abrir o editor oficial.',
+          '**micro:bit ·** Abrir o painel do micro:bit.',
           '**QR Code Studio ·** Criar QR Codes em PNG (link/texto, Wi-Fi, cores e temporário).',
           '**Profile Card ·** Editar perfil na Vexora, favoritos e exportar cartão PNG.',
         ].join('\n')
@@ -591,193 +433,60 @@ function isImageAttachment(url: string, contentType: string | null): boolean {
 
 export async function handlePanelsHubPrefix(message: Message): Promise<boolean> {
   if (!message.guild) return false;
-  const trimmed = message.content.trim();
-
-  const panelMatch = /^\.\s*pain(?:eis|éis)(?:\s+(https?:\/\/\S+))?\s*$/i.exec(
-    trimmed
+  const match = /^\.\s*pain(?:eis|éis)(?:\s+(https?:\/\/\S+))?\s*$/i.exec(
+    message.content.trim()
   );
-  if (panelMatch) {
-    if (!isOwner(message.author.id)) return true;
-    if (!message.channel.isTextBased() || !('send' in message.channel)) return true;
+  if (!match) return false;
 
-    const attachedImage = message.attachments.find((att) =>
-      isImageAttachment(att.url, att.contentType)
+  if (!isOwner(message.author.id)) return true;
+  if (!message.channel.isTextBased() || !('send' in message.channel)) return true;
+
+  const attachedImage = message.attachments.find((att) =>
+    isImageAttachment(att.url, att.contentType)
+  );
+  const customUrl = match[1];
+  const files: AttachmentBuilder[] = [];
+  let bannerSource: string | undefined;
+
+  if (attachedImage) {
+    const extMatch = /\.(png|jpe?g|webp|gif)/i.exec(
+      attachedImage.name || attachedImage.url
     );
-    const customUrl = panelMatch[1];
-    const files: AttachmentBuilder[] = [];
-    let bannerSource: string | undefined;
-
-    if (attachedImage) {
-      const extMatch = /\.(png|jpe?g|webp|gif)/i.exec(
-        attachedImage.name || attachedImage.url
-      );
-      const filename = `paineis-banner.${extMatch ? extMatch[1].toLowerCase() : 'png'}`;
-      files.push(new AttachmentBuilder(attachedImage.url, { name: filename }));
-      bannerSource = `attachment://${filename}`;
-    } else if (customUrl) {
-      bannerSource = customUrl;
-    } else if (existsSync('assets/paineis-banner.png')) {
-      files.push(
-        new AttachmentBuilder('assets/paineis-banner.png', {
-          name: 'paineis-banner.png',
-        })
-      );
-      bannerSource = 'attachment://paineis-banner.png';
-    } else if (state.bannerUrl) {
-      bannerSource = state.bannerUrl;
-    }
-
-    const container = buildPanelsHub(bannerSource);
-    const sent = await (message.channel as TextChannel).send({
-      components: [container],
-      files,
-      flags: MessageFlags.IsComponentsV2,
-    });
-
-    state.channelId = sent.channelId;
-    state.bannerUrl = bannerSource?.startsWith('attachment://')
-      ? undefined
-      : bannerSource;
-    saveState(state);
-
-    await message.reply({
-      content: `✅ Painel de **Painéis** enviado em <#${state.channelId}>.`,
-      allowedMentions: { parse: [] },
-    });
-
-    return true;
-  }
-
-  const profileMatch =
-    /^\.\s*profile(?:\s+(setup|edit|view|fav))?(?:\s+(.+))?\s*$/i.exec(
-      trimmed
+    const filename = `paineis-banner.${extMatch ? extMatch[1].toLowerCase() : 'png'}`;
+    files.push(new AttachmentBuilder(attachedImage.url, { name: filename }));
+    bannerSource = `attachment://${filename}`;
+  } else if (customUrl) {
+    bannerSource = customUrl;
+  } else if (existsSync('assets/paineis-banner.png')) {
+    files.push(
+      new AttachmentBuilder('assets/paineis-banner.png', {
+        name: 'paineis-banner.png',
+      })
     );
-  if (profileMatch) {
-    if (!message.channel.isTextBased() || !('send' in message.channel)) return true;
-    const sub = (profileMatch[1] || 'view').toLowerCase();
-    const arg = (profileMatch[2] || '').trim();
-
-    if (sub === 'fav') {
-      const idMatch = /(\d{17,20})/.exec(arg);
-      if (!idMatch) {
-        await message.reply({
-          content: 'Informe um ID de usuário válido (`17 a 20 dígitos`).',
-          allowedMentions: { parse: [] },
-        });
-        return true;
-      }
-      const store = loadHubData();
-      const current = getOrCreateProfile(message.author.id);
-      if (!current.favorites.includes(idMatch[1])) {
-        current.favorites.push(idMatch[1]);
-        store.profiles[message.author.id] = current;
-        saveHubData(store);
-      }
-      await message.reply({
-        content: `✅ Usuário \`${idMatch[1]}\` salvo nos favoritos (total: ${current.favorites.length}).`,
-        allowedMentions: { parse: [] },
-      });
-      return true;
-    }
-
-    const mentioned = message.mentions.users.first();
-    const idArgMatch = /(\d{17,20})/.exec(arg);
-    const targetUser =
-      sub === 'view'
-        ? mentioned ??
-          (idArgMatch
-            ? await message.client.users.fetch(idArgMatch[1]).catch(() => null)
-            : null) ??
-          message.author
-        : message.author;
-
-    const profile = getOrCreateProfile(targetUser.id);
-    const container = buildProfileOverviewContainer(
-      profile,
-      targetUser.id === message.author.id ? undefined : targetUser.username
-    );
-
-    await (message.channel as TextChannel).send({
-      components: [container],
-      flags: MessageFlags.IsComponentsV2,
-    });
-    return true;
+    bannerSource = 'attachment://paineis-banner.png';
+  } else if (state.bannerUrl) {
+    bannerSource = state.bannerUrl;
   }
 
-  return false;
-}
+  const container = buildPanelsHub(bannerSource);
+  const sent = await (message.channel as TextChannel).send({
+    components: [container],
+    files,
+    flags: MessageFlags.IsComponentsV2,
+  });
 
-export async function handlePanelsHubSlash(
-  interaction: ChatInputCommandInteraction
-): Promise<boolean> {
-  if (interaction.commandName === 'paineis') {
-    const container = buildPanelsHub(state.bannerUrl);
-    await interaction.reply({
-      components: [container],
-      flags: MessageFlags.IsComponentsV2,
-    });
-    return true;
-  }
+  state.channelId = sent.channelId;
+  state.bannerUrl = bannerSource?.startsWith('attachment://')
+    ? undefined
+    : bannerSource;
+  saveState(state);
 
-  if (interaction.commandName === 'profile') {
-    const sub = interaction.options.getSubcommand();
+  await message.reply({
+    content: `✅ Painel de **Painéis** enviado em <#${state.channelId}>.`,
+    allowedMentions: { parse: [] },
+  });
 
-    if (sub === 'setup' || sub === 'edit') {
-      const current = getOrCreateProfile(interaction.user.id);
-      await interaction.showModal(buildProfileEditModal(current));
-      return true;
-    }
-
-    if (sub === 'view') {
-      const targetUser =
-        interaction.options.getUser('usuario') ?? interaction.user;
-      const profile = getOrCreateProfile(targetUser.id);
-      const container = buildProfileOverviewContainer(
-        profile,
-        targetUser.id === interaction.user.id ? undefined : targetUser.username
-      );
-      await interaction.reply({
-        components: [container],
-        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-      });
-      return true;
-    }
-
-    if (sub === 'fav') {
-      const targetId = interaction.options.getString('user_id', true).trim();
-      if (!/^\d{17,20}$/.test(targetId)) {
-        const err = new ContainerBuilder().addTextDisplayComponents(
-          new TextDisplayBuilder().setContent('ID de usuário inválido.')
-        );
-        await interaction.reply({
-          components: [err],
-          flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-        });
-        return true;
-      }
-
-      const store = loadHubData();
-      const current = getOrCreateProfile(interaction.user.id);
-      if (!current.favorites.includes(targetId)) {
-        current.favorites.push(targetId);
-        store.profiles[interaction.user.id] = current;
-        saveHubData(store);
-      }
-
-      const ok = new ContainerBuilder().addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          `### Favorito Salvo\nUsuário \`${targetId}\` salvo nos favoritos (total: ${current.favorites.length}).`
-        )
-      );
-      await interaction.reply({
-        components: [ok],
-        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-      });
-      return true;
-    }
-  }
-
-  return false;
+  return true;
 }
 
 export async function handlePanelsHubButton(
@@ -867,32 +576,13 @@ export async function handlePanelsHubButton(
   }
 
   if (customId === BTN_MICROBIT) {
-    const modal = new ModalBuilder()
-      .setCustomId(MODAL_MICROBIT)
-      .setTitle('micro:bit');
-
-    modal.addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('microbit_objetivo')
-          .setLabel('O que você quer fazer na micro:bit?')
-          .setPlaceholder('Ex.: Ler temperatura e exibir ícone no LED')
-          .setStyle(TextInputStyle.Paragraph)
-          .setRequired(true)
-          .setMaxLength(1000)
-      ),
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('microbit_estilo')
-          .setLabel('Linguagem / Estilo (MakeCode ou Python)')
-          .setPlaceholder('MakeCode')
-          .setStyle(TextInputStyle.Short)
-          .setRequired(false)
-          .setMaxLength(60)
-      )
-    );
-
-    await interaction.showModal(modal);
+    const attach =
+      interaction.appPermissions?.has(PermissionFlagsBits.AttachFiles) ?? false;
+    const existingPanel = microbitPanel(attach);
+    await interaction.reply({
+      ...existingPanel,
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
     return true;
   }
 
@@ -1033,8 +723,47 @@ export async function handlePanelsHubButton(
 
   if (customId === BTN_PROFILE) {
     const profile = getOrCreateProfile(interaction.user.id);
+    const profileContainer = new ContainerBuilder()
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          [
+            '### Profile Editor • Vexora',
+            'Personalize sua identidade na Vexora.',
+            `**Status:** ${profile.statusText || 'não definido'}`,
+            `**Bio:** ${profile.bio || 'não configurada'}`,
+            `**Cores:** destaque \`${profile.accentHex}\` | fundo \`${profile.bgHex}\``,
+            `**Banner / Avatar customizado:** ${
+              profile.bannerUrl || profile.customAvatarUrl
+                ? 'configurado'
+                : 'padrão'
+            }`,
+            `**Emblemas:** ${
+              profile.badges.length > 0 ? profile.badges.join(', ') : 'nenhum'
+            }`,
+            `**Perfis favoritos:** ${profile.favorites.length}`,
+            `**Mensagens registradas:** ${profile.messagesCount}`,
+          ].join('\n')
+        )
+      )
+      .addActionRowComponents(
+        new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder()
+            .setCustomId(PROFILE_BTN_EDIT)
+            .setLabel('Editar Perfil')
+            .setStyle(ButtonStyle.Primary),
+          new ButtonBuilder()
+            .setCustomId(PROFILE_BTN_PNG)
+            .setLabel('Gerar Cartão PNG')
+            .setStyle(ButtonStyle.Success),
+          new ButtonBuilder()
+            .setCustomId(PROFILE_BTN_FAV)
+            .setLabel('Favoritar Usuário')
+            .setStyle(ButtonStyle.Secondary)
+        )
+      );
+
     await interaction.reply({
-      components: [buildProfileOverviewContainer(profile)],
+      components: [profileContainer],
       flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
     return true;
@@ -1042,7 +771,59 @@ export async function handlePanelsHubButton(
 
   if (customId === PROFILE_BTN_EDIT) {
     const current = getOrCreateProfile(interaction.user.id);
-    await interaction.showModal(buildProfileEditModal(current));
+    const modal = new ModalBuilder()
+      .setCustomId(MODAL_PROFILE_EDIT)
+      .setTitle('Profile Editor • Vexora');
+
+    modal.addComponents(
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('prof_status')
+          .setLabel('Status personalizado')
+          .setValue(current.statusText)
+          .setStyle(TextInputStyle.Short)
+          .setRequired(false)
+          .setMaxLength(80)
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('prof_bio')
+          .setLabel('Biografia e informações')
+          .setValue(current.bio)
+          .setStyle(TextInputStyle.Paragraph)
+          .setRequired(false)
+          .setMaxLength(300)
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('prof_colors')
+          .setLabel('Cores (DestaqueHex, FundoHex)')
+          .setValue(`${current.accentHex}, ${current.bgHex}`)
+          .setStyle(TextInputStyle.Short)
+          .setRequired(false)
+          .setMaxLength(30)
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('prof_banner')
+          .setLabel('URL do Banner (opcional)')
+          .setValue(current.bannerUrl)
+          .setStyle(TextInputStyle.Short)
+          .setRequired(false)
+          .setMaxLength(300)
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('prof_avatar')
+          .setLabel('URL do Avatar (opcional)')
+          .setValue(current.customAvatarUrl)
+          .setStyle(TextInputStyle.Short)
+          .setRequired(false)
+          .setMaxLength(300)
+      )
+    );
+
+    await interaction.showModal(modal);
     return true;
   }
 
