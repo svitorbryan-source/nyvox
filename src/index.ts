@@ -360,7 +360,7 @@ client.on(Events.MessageCreate,async m=>{
       }
       return;
     }
-    const panelCommand=/^\.\s*(microbit|criarservidor|automation|cloud|rich|appbuilder)(?:\s|$)/i.exec(m.content);
+    const panelCommand=/^\.\s*(microbit|criarservidor|automation|cloud|rich|appbuilder|videoai)(?:\s|$)/i.exec(m.content);
     if(panelCommand){
       try{
         authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false);
