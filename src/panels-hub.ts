@@ -10,6 +10,7 @@ import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import QRCode from 'qrcode';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { mediaStudioModal } from './media-studio.ts';
 
 const STATE_FILE = process.env.PANELS_HUB_STATE_PATH?.trim() || './data/panels-hub-state.json';
 const HUB_DATA_FILE = resolve(process.cwd(), 'data', 'vexora-hub.json');
@@ -241,11 +242,7 @@ function imageResult(title: string, description: string, filename: string) {
 export async function handlePanelsHubButton(interaction: ButtonInteraction): Promise<boolean> {
   const id = interaction.customId;
   if (id === HUB_BTN_IDS.video || id === HUB_BTN_IDS.image) {
-    const label = id === HUB_BTN_IDS.video ? 'Editor de Vídeo' : 'Editor de Imagem';
-    await interaction.reply({
-      components: [privateContainer(`### ${label}\\nA opção está disponível no painel, mas o serviço de processamento ainda não foi conectado. Nenhum arquivo será alterado nesta etapa.`)],
-      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    });
+    await interaction.showModal(mediaStudioModal(id === HUB_BTN_IDS.video ? 'video' : 'image'));
     return true;
   }
   if (id === HUB_BTN_IDS.prompt) {
