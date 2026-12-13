@@ -1,7 +1,7 @@
 import {containerPayload,embedContainer} from './container-view.ts';
 import {ComponentType} from 'discord.js';
-import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,MessageFlags,PermissionFlagsBits as P,OverwriteType,SlashCommandBuilder,StringSelectMenuBuilder,ModalBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
-import type {Interaction,ChatInputCommandInteraction,Guild,TextChannel,GuildMember,ButtonInteraction} from 'discord.js';
+import {ActionRowBuilder,AttachmentBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,ButtonBuilder,ButtonStyle,ChannelType,MessageFlags,PermissionFlagsBits as P,OverwriteType,SlashCommandBuilder,StringSelectMenuBuilder,ModalBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
+import type {Interaction,ChatInputCommandInteraction,Guild,TextChannel,GuildMember,ButtonInteraction,Attachment} from 'discord.js';
 import {TOPICS,topicFor,ticketActor} from './ticket-store.ts';
 import type {TicketStore,Ticket,TicketConfig} from './ticket-store.ts';
 import {RuleError} from './economy.ts';
@@ -9,7 +9,7 @@ import {embed} from './views.ts';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
 import type {StaffLogs} from './staff-logs.ts';
 export const ticketDefinition=new SlashCommandBuilder().setName('ticket').setDescription('Central de atendimento Nyvox').setDMPermission(false)
- .addSubcommand(s=>s.setName('painel').setDescription('Configure o cargo de atendimento e publique o painel neste canal').addRoleOption(o=>o.setName('equipe').setDescription('Cargo autorizado a atender tickets').setRequired(true)))
+ .addSubcommand(s=>s.setName('painel').setDescription('Configure o cargo de atendimento e publique o painel neste canal').addRoleOption(o=>o.setName('equipe').setDescription('Cargo autorizado a atender tickets').setRequired(true)).addAttachmentOption(o=>o.setName('imagem').setDescription('Imagem do painel (PNG, JPG, GIF ou WEBP; até 4 MB)').setRequired(false)))
  .addSubcommand(s=>s.setName('ativos').setDescription('Liste os tickets ativos (equipe)'))
  .addSubcommand(s=>s.setName('status').setDescription('Consulte o status do ticket neste canal'))
  .addSubcommand(s=>s.setName('transferir').setDescription('Transfira o atendimento para outro membro da equipe').addUserOption(o=>o.setName('membro').setDescription('Novo responsável').setRequired(true)))
@@ -23,8 +23,30 @@ const requiredBot=[...privatePermissions,P.ManageChannels,P.ManageRoles];
 const noMentions={parse:[] as []};
 const marker=(id:string)=>'nyvox-ticket:'+id;
 const busy=new Set<string>();
-export function ticketPanel(name='Vexora',thumbnail?:string,allowBanner=true){
- const {container,files}=panelHeader('ticket',name+' | Tickets',thumbnail,allowBanner);
+function ticketImageFormat(data:Buffer){
+ if(data.length<4||data.length>4*1024*1024)return;
+ if(data.length>=13&&['GIF87a','GIF89a'].includes(data.subarray(0,6).toString('ascii')))return 'gif';
+ if(data.length>=24&&data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&data.subarray(12,16).toString('ascii')==='IHDR')return 'png';
+ if(data.length>=4&&data[0]===255&&data[1]===216&&data[2]===255&&data[data.length-2]===255&&data[data.length-1]===217)return 'jpg';
+ if(data.length>=20&&data.subarray(0,4).toString('ascii')==='RIFF'&&data.subarray(8,12).toString('ascii')==='WEBP'&&['VP8 ','VP8L','VP8X'].includes(data.subarray(12,16).toString('ascii')))return 'webp';
+}
+async function downloadTicketImage(a:Attachment){
+ const ext=/\\.(gif|png|jpe?g|webp)$/i.exec(a.name??'')?.[1].toLowerCase().replace('jpeg','jpg');
+ const url=new URL(a.url);
+ if(a.size>4*1024*1024||!ext||url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)||url.username||url.password||url.port)throw new RuleError('Anexe PNG, JPG, GIF ou WEBP válido de até 4 MB pelo Discord.');
+ const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!response.ok||!response.body)throw new RuleError('Não consegui baixar a imagem. Envie novamente.');
+ const reader=response.body.getReader(),parts:Buffer[]=[];let size=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>4*1024*1024){await reader.cancel();throw new RuleError('A imagem excede 4 MB.');}parts.push(Buffer.from(value));}}finally{reader.releaseLock();}
+ const data=Buffer.concat(parts),format=ticketImageFormat(data);
+ if(!format||format!==ext)throw new RuleError('O conteúdo da imagem não corresponde à extensão do arquivo.');
+ return {name:'ticket-nyvox.'+format,attachment:data};
+}
+
+export function ticketPanel(name='Vexora',thumbnail?:string,allowBanner=true,banner?:{name:string;attachment:Buffer}){
+ const {container,files:artFiles}=panelHeader('ticket',name+' | Tickets',thumbnail,false);
+ const files=banner?[{name:banner.name,attachment:banner.attachment}]:[];
+ if(banner)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+banner.name).setDescription('Imagem do painel de atendimento')));
  container.addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('Para direcionarmos seu atendimento de forma mais eficiente, selecione uma das opções abaixo. Nossa equipe estará à disposição para ajudar.'))
  .addTextDisplayComponents(panelText('### Suporte\n• Destinado a esclarecer dúvidas, reportar erros e solicitar auxílio técnico nos projetos e serviços.'))
@@ -82,6 +104,8 @@ async function setup(i:ChatInputCommandInteraction,store:TicketStore){
  try{
   await i.deferReply({flags:MessageFlags.Ephemeral});
   const role=i.options.getRole('equipe',true),me=await verifyBot(g,role.id);
+  const upload=i.options.getAttachment('imagem');
+  if(upload){if(!i.channel?.isTextBased()||!('permissionsFor' in i.channel)||!i.channel.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox a permissão Anexar arquivos neste canal.');store.saveBanner(g.id,await downloadTicketImage(upload));}
   const panel=await getChannel(g,i.channelId);
   if(store.byChannel(g.id,i.channelId))throw new RuleError('Publique o painel no canal de abertura, fora de um atendimento privado.');
   if(!panel||panel.type!==ChannelType.GuildText||!panel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.EmbedLinks,P.ReadMessageHistory]))throw new RuleError('Execute em um canal de texto onde o Nyvox possa enviar e ler mensagens.');
@@ -92,7 +116,7 @@ async function setup(i:ChatInputCommandInteraction,store:TicketStore){
   if(!cat)cat=await g.channels.create({name:'🎫・ATENDIMENTOS',type:ChannelType.GuildCategory,permissionOverwrites:ticketOverwrites(g.id,me.id,role.id),reason:'Nyvox: central de atendimento'});
   if(!cat.permissionsFor(me)?.has([P.ViewChannel,P.ManageChannels,P.ManageRoles]))throw new RuleError('O Nyvox não pode gerenciar a categoria de atendimento.');
   const prev=old?.panel===panel.id?await panel.messages.fetch(old.message).catch(()=>null):null;
-  const msg=await publishTicketPanel(g,panel,prev?.author.id===me.id?prev:null);
+  const msg=await publishTicketPanel(g,panel,prev?.author.id===me.id?prev:null,store);
   store.configure({guild:g.id,role:role.id,category:cat.id,panel:panel.id,message:msg.id});
   await i.editReply({content:'✅ Painel publicado em '+channelMention(panel.id)+'. Categoria privada: **'+escapeMarkdown(cat.name)+'**. Equipe: <@&'+role.id+'>. Administradores do Discord também podem acessar.',allowedMentions:noMentions});
  }finally{busy.delete(key);}
@@ -296,9 +320,11 @@ export async function deleteTicketChannel(store:TicketStore,t:Ticket,ch:{id:stri
  return store.finish(t.guild,t.id,actor);
 }
 
-async function publishTicketPanel(g:Guild,panel:TextChannel,prev:import('discord.js').Message|null){
+async function publishTicketPanel(g:Guild,panel:TextChannel,prev:import('discord.js').Message|null,store:TicketStore){
  const me=g.members.me??await g.members.fetchMe();
- const payload=ticketPanel(g.name,g.iconURL({size:128})??g.client.user.displayAvatarURL({size:128}),panel.permissionsFor(me)?.has(P.AttachFiles)??false);
+ const raw=store.banner(g.id),format=raw?ticketImageFormat(raw):undefined;
+ if(raw&&!panel.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos no canal do painel.');
+ const payload=ticketPanel(g.name,g.iconURL({size:128})??g.client.user.displayAvatarURL({size:128}),false,raw&&format?{name:'ticket-nyvox.'+format,attachment:raw}:undefined);
  if(prev){
   // Migrate a known bot-authored message from embeds to Components V2.
   try{return await prev.edit({...payload,content:null,embeds:[],attachments:[]});}
@@ -315,7 +341,7 @@ export async function refreshTicketPanels(client:import('discord.js').Client,sto
    if(!ch.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
    const prev=await ch.messages.fetch(config.message).catch(()=>null);
    if(!prev||prev.author.id!==client.user?.id||(prev.flags.has(MessageFlags.IsComponentsV2)&&JSON.stringify(prev.components.map(c=>c.toJSON())).includes('"value":"parceria"')))continue;
-   const msg=await publishTicketPanel(g,ch,prev);store.configure({...config,message:msg.id});
+   const msg=await publishTicketPanel(g,ch,prev,store);store.configure({...config,message:msg.id});
   }catch{console.warn('Nyvox: não foi possível atualizar um painel de tickets.');}
  }
 }
