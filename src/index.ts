@@ -18,7 +18,7 @@ import {
   escapeMarkdown,
 } from 'discord.js';
 import { TicketStore } from './ticket-store.ts';
-import { ticketInteraction, refreshTicketPanels } from './tickets.ts';
+import { ticketInteraction, refreshTicketPanels, ticketPanelPrefix } from './tickets.ts';
 import {
   ChangelogStore,
   autoChangelogs,
@@ -782,6 +782,10 @@ client.on(Events.InteractionCreate, async (i) => {
 });
 
 client.on(Events.MessageCreate, async (m) => {
+  if (m.inGuild() && !m.author.bot && /^\\.\\s*painel\\s+ticket\\s*$/i.test(m.content)) {
+    await ticketPanelPrefix(m, tickets);
+    return;
+  }
   if (!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
   try {
     if (await mediaStudioMessage(m)) return;
