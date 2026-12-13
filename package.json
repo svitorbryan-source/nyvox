@@ -23,8 +23,8 @@
     "@resvg/resvg-js": "2.6.2",
     "qrcode": "^1.5.4",
     "@napi-rs/canvas": "^0.1.80",
-    "ffmpeg-static": "^5.2.0",
-    "sharp": "^0.34.5"
+    "ffmpeg-static": "5.3.0",
+    "sharp": "0.34.5"
   },
   "devDependencies": {
     "typescript": "^5.8.3",
@@ -32,8 +32,8 @@
     "@types/qrcode": "^1.5.5"
   },
   "allowScripts": {
-    "esbuild": true,
-    "ffmpeg-static": true,
-    "sharp": true
+    "esbuild@0.25.12": true,
+    "ffmpeg-static@5.3.0": true,
+    "sharp@0.34.5": true
   }
 }
