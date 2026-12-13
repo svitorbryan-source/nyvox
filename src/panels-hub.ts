@@ -17,8 +17,8 @@ const HUB_DATA_FILE = resolve(process.cwd(), 'data', 'vexora-hub.json');
 const OWNER_IDS = new Set(['1470421990744784978', '808786374294896691', '1339727259300397178']);
 
 export const HUB_BTN_IDS = {
-  prompt: 'panels_hub:btn:prompt', microbit: 'panels_hub:btn:microbit',
-  qr: 'panels_hub:btn:qr', profile: 'panels_hub:btn:profile',
+  video: 'panels_hub:btn:video', image: 'panels_hub:btn:image',
+  prompt: 'panels_hub:btn:prompt', qr: 'panels_hub:btn:qr',
 } as const;
 
 const QR_BTN_TEXT = 'qr_studio:btn:text';
@@ -172,21 +172,21 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
   if (bannerUrl) container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL(bannerUrl).setDescription('Painéis do Servidor')));
   return container
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## Painéis\nCentral de acesso às ferramentas do servidor.'))
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## Painéis\\nCentral de ferramentas criativas do Vexora.'))
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent([
       '### Ferramentas disponíveis',
-      '**Gerar Prompt ·** Estruture prompts por tema e contexto.',
-      '**micro:bit ·** Acesse o editor e recursos da micro:bit.',
-      '**QR Code Studio ·** Gere QR Codes em PNG personalizados.',
-      '**Profile Card ·** Configure seu perfil e gere seu cartão em PNG.',
-    ].join('\n')))
+      '**Editor de Vídeo ·** Edite vídeos automaticamente a partir das suas instruções.',
+      '**Editor de Imagem ·** Acesse ferramentas de edição de imagens.',
+      '**Gerar Prompt ·** Crie prompts estruturados com ajuda da IA.',
+      '**QR Code ·** Gere QR Codes personalizados em PNG.',
+    ].join('\\n')))
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
     .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId(HUB_BTN_IDS.prompt).setLabel('Gerar Prompt').setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId(HUB_BTN_IDS.microbit).setLabel('micro:bit').setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(HUB_BTN_IDS.qr).setLabel('QR Code Studio').setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(HUB_BTN_IDS.profile).setLabel('Profile Card').setStyle(ButtonStyle.Success)))
+      new ButtonBuilder().setCustomId(HUB_BTN_IDS.video).setLabel('Editor de Vídeo').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(HUB_BTN_IDS.image).setLabel('Editor de Imagem').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(HUB_BTN_IDS.prompt).setLabel('Gerar Prompt').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(HUB_BTN_IDS.qr).setLabel('QR Code').setStyle(ButtonStyle.Secondary)))
     .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
     .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Painéis oficiais do Nyvox. Selecione uma opção abaixo para começar.'));
 }
@@ -241,6 +241,14 @@ function imageResult(title: string, description: string, filename: string) {
 
 export async function handlePanelsHubButton(interaction: ButtonInteraction): Promise<boolean> {
   const id = interaction.customId;
+  if (id === HUB_BTN_IDS.video || id === HUB_BTN_IDS.image) {
+    const label = id === HUB_BTN_IDS.video ? 'Editor de Vídeo' : 'Editor de Imagem';
+    await interaction.reply({
+      components: [privateContainer(`### ${label}\\nA opção está disponível no painel, mas o serviço de processamento ainda não foi conectado. Nenhum arquivo será alterado nesta etapa.`)],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+    return true;
+  }
   if (id === HUB_BTN_IDS.prompt) {
     await interaction.showModal(modal(MODAL_PROMPT, 'Gerar Prompt', [
       input('prompt_tema', 'Tema', TextInputStyle.Short, true, 120, 'Ex.: Script de Roblox'),
