@@ -1,3 +1,4 @@
+import {onClientReady} from './ready.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {AuditLogEvent,ChannelType,ContainerBuilder,Events,GatewayIntentBits,GuildVerificationLevel,MessageFlags,PermissionFlagsBits as P} from 'discord.js';
 import type {Client,Guild,Message,TextChannel} from 'discord.js';
@@ -169,7 +170,7 @@ export class Guard{
   });
   client.on(Events.MessageUpdate,(_old,m)=>{if(!m.partial&&m.inGuild())void this.filter(m,true).catch(()=>console.warn('Nyvox Guard: falha ao verificar edição.'));});
   const tick=()=>{if(!client.isReady())return;this.burst.prune();this.spam.prune();for(const [k,t] of this.alerts)if(t<Date.now()-minute)this.alerts.delete(k);for(const l of this.store.locks()){const g=client.guilds.cache.get(l.guild);if(g?.available)void this.restore(g);}};
-  client.once(Events.ClientReady,tick);this.timer=setInterval(tick,30000);this.timer.unref();
+  onClientReady(client,tick);this.timer=setInterval(tick,30000);this.timer.unref();
  }
  close(){if(this.timer)clearInterval(this.timer);this.store.close();}
  async command(m:Message<true>){
