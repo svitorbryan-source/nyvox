@@ -1,398 +1,659 @@
 import {
-  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonInteraction,
-  ButtonStyle, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder,
-  Message, MessageFlags, ModalBuilder, ModalSubmitInteraction, PermissionFlagsBits,
-  SeparatorBuilder, SeparatorSpacingSize, TextChannel, TextDisplayBuilder,
-  TextInputBuilder, TextInputStyle,
+  ActionRowBuilder,
+  AttachmentBuilder,
+  ButtonBuilder,
+  ButtonInteraction,
+  ButtonStyle,
+  ContainerBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
+  Message,
+  MessageFlags,
+  ModalBuilder,
+  ModalSubmitInteraction,
+  PermissionFlagsBits,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextChannel,
+  TextDisplayBuilder,
+  TextInputBuilder,
+  TextInputStyle,
 } from 'discord.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import QRCode from 'qrcode';
-import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { mediaStudioModal } from './media-studio.ts';
+import { microbitPanel } from './microbit';
+import { automationPanel } from './automation';
+import { cloudPanel } from './cloud';
+import { serverPanelPayload } from './server-tools';
 
-const STATE_FILE = process.env.PANELS_HUB_STATE_PATH?.trim() || './data/panels-hub-state.json';
+const STATE_FILE =
+  process.env.PANELS_HUB_STATE_PATH?.trim() || './data/panels-hub-state.json';
+
 const HUB_DATA_FILE = resolve(process.cwd(), 'data', 'vexora-hub.json');
-const OWNER_IDS = new Set(['1470421990744784978', '808786374294896691', '1339727259300397178']);
+
+const OWNER_IDS = new Set([
+  '1470421990744784978',
+  '808786374294896691',
+  '1339727259300397178',
+]);
 
 export const HUB_BTN_IDS = {
-  video: 'panels_hub:btn:video', image: 'panels_hub:btn:image',
-  prompt: 'panels_hub:btn:prompt', qr: 'panels_hub:btn:qr',
+  mediaStudio: 'panels_hub:btn:media_studio',
+  microbit: 'panels_hub:btn:microbit',
+  automation: 'panels_hub:btn:automation',
+  cloud: 'panels_hub:btn:cloud',
+  createServer: 'panels_hub:btn:create_server',
 } as const;
 
-const QR_BTN_TEXT = 'qr_studio:btn:text';
-const QR_BTN_WIFI = 'qr_studio:btn:wifi';
-const QR_BTN_TEMP = 'qr_studio:btn:temp';
-const PROFILE_BTN_EDIT = 'profile_card:btn:edit';
-const PROFILE_BTN_PNG = 'profile_card:btn:png';
-const PROFILE_BTN_FAV = 'profile_card:btn:fav';
-const MODAL_PROMPT = 'panels_hub:modal:prompt';
-const MODAL_QR_TEXT = 'qr_studio:modal:text';
-const MODAL_QR_WIFI = 'qr_studio:modal:wifi';
-const MODAL_QR_TEMP = 'qr_studio:modal:temp';
-const MODAL_PROFILE_EDIT = 'profile_card:modal:edit';
-const MODAL_PROFILE_FAV = 'profile_card:modal:fav';
+const MEDIA_BTN_IDS = {
+  videoEditor: 'media_studio:btn:video_editor',
+  imageEditor: 'media_studio:btn:image_editor',
+  prompt: 'media_studio:btn:prompt',
+  qr: 'media_studio:btn:qr',
+} as const;
 
-interface PanelsHubState { channelId: string | null; bannerUrl?: string }
-export interface UserProfileData {
-  bio: string; statusText: string; accentHex: string; bgHex: string;
-  bannerUrl: string; customAvatarUrl: string; favorites: string[];
-  badges: string[]; messagesCount: number; updatedAt: string;
-}
-interface TempQrRecord { id: string; payload: string; expiresAt: number }
-interface HubStoreData { profiles: Record<string, UserProfileData>; tempQrs: Record<string, TempQrRecord> }
+const MODAL_IDS = {
+  videoEditor: 'media_studio:modal:video_editor',
+  imageEditor: 'media_studio:modal:image_editor',
+  prompt: 'media_studio:modal:prompt',
+  qr: 'media_studio:modal:qr',
+} as const;
 
-function isOwner(userId: string): boolean { return OWNER_IDS.has(userId); }
-function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const url = new URL(raw.trim());
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
-    const host = url.hostname.toLowerCase();
-    return !['localhost', '127.0.0.1', '::1', '0.0.0.0'].includes(host) &&
-      !/^10\./.test(host) && !/^192\.168\./.test(host) && !/^172\.(1[6-9]|2[0-9]|3[01])\./.test(host);
-      !/^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host);
-  } catch { return false; }
+interface PanelsHubState {
+  channelId: string | null;
+  bannerUrl?: string;
 }
+
+interface TempQrRecord {
+  id: string;
+  payload: string;
+  expiresAt: number;
+}
+
+interface HubStoreData {
+  tempQrs: Record<string, TempQrRecord>;
+}
+
+function isOwner(userId: string): boolean {
+  return OWNER_IDS.has(userId);
+}
+
 function loadState(): PanelsHubState {
   try {
     if (existsSync(STATE_FILE)) {
-      const parsed = JSON.parse(readFileSync(STATE_FILE, 'utf8')) as Partial<PanelsHubState>;
-      return { channelId: typeof parsed.channelId === 'string' ? parsed.channelId : null,
-        bannerUrl: typeof parsed.bannerUrl === 'string' ? parsed.bannerUrl : undefined };
+      const parsed = JSON.parse(
+        readFileSync(STATE_FILE, 'utf8')
+      ) as Partial<PanelsHubState>;
+      return {
+        channelId: typeof parsed.channelId === 'string' ? parsed.channelId : null,
+        bannerUrl:
+          typeof parsed.bannerUrl === 'string' ? parsed.bannerUrl : undefined,
+      };
     }
-  } catch (err) { console.error('[Painéis] Falha ao carregar estado:', err); }
-  return { channelId: null, bannerUrl: undefined };
+  } catch (err) {
+    console.error('[Painéis] Falha ao carregar estado:', err);
+  }
+  return {
+    channelId: null,
+    bannerUrl: undefined,
+  };
 }
-function saveState(value: PanelsHubState): void {
-  try { mkdirSync(dirname(STATE_FILE), { recursive: true }); writeFileSync(STATE_FILE, JSON.stringify(value, null, 2), 'utf8'); }
-  catch (err) { console.error('[Painéis] Falha ao salvar estado:', err); }
+
+function saveState(state: PanelsHubState): void {
+  try {
+    mkdirSync(dirname(STATE_FILE), { recursive: true });
+    writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[Painéis] Falha ao salvar estado:', err);
+  }
 }
+
 function loadHubData(): HubStoreData {
   try {
     if (existsSync(HUB_DATA_FILE)) {
-      const raw = JSON.parse(readFileSync(HUB_DATA_FILE, 'utf8')) as Partial<HubStoreData>;
-      return { profiles: raw.profiles ?? {}, tempQrs: raw.tempQrs ?? {} };
+      const raw = JSON.parse(
+        readFileSync(HUB_DATA_FILE, 'utf8')
+      ) as Partial<HubStoreData>;
+      return {
+        tempQrs: raw.tempQrs ?? {},
+      };
     }
-  } catch (err) { console.error('[Painéis] Falha ao carregar dados do hub:', err); }
-  return { profiles: {}, tempQrs: {} };
-}
-function saveHubData(data: HubStoreData): void {
-  try { mkdirSync(dirname(HUB_DATA_FILE), { recursive: true }); writeFileSync(HUB_DATA_FILE, JSON.stringify(data, null, 2), 'utf8'); }
-  catch (err) { console.error('[Painéis] Falha ao salvar dados do hub:', err); }
-}
-let state: PanelsHubState = loadState();
-
-export function getOrCreateProfile(userId: string): UserProfileData {
-  const store = loadHubData();
-  if (!store.profiles[userId]) {
-    store.profiles[userId] = { bio: '', statusText: '', accentHex: '#5865F2', bgHex: '#111214',
-      bannerUrl: '', customAvatarUrl: '', favorites: [], badges: [], messagesCount: 0, updatedAt: new Date().toISOString() };
-    saveHubData(store);
+  } catch (err) {
+    console.error('[Painéis] Falha ao carregar dados do hub:', err);
   }
-  return store.profiles[userId];
+  return { tempQrs: {} };
 }
-export function incrementUserMessageCount(userId: string): void {
-  const store = loadHubData();
-  const profile = store.profiles[userId] ?? {
-    bio: '', statusText: '', accentHex: '#5865F2', bgHex: '#111214',
-    bannerUrl: '', customAvatarUrl: '', favorites: [], badges: [], messagesCount: 0, updatedAt: new Date().toISOString(),
-  };
-  profile.messagesCount += 1;
-  profile.updatedAt = new Date().toISOString();
-  store.profiles[userId] = profile;
-  saveHubData(store);
+
+function saveHubData(data: HubStoreData): void {
+  try {
+    mkdirSync(dirname(HUB_DATA_FILE), { recursive: true });
+    writeFileSync(HUB_DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  } catch (err) {
+    console.error('[Painéis] Falha ao salvar dados do hub:', err);
+  }
 }
+
 function normalizeHex(input: string, fallback: string): string {
-  const value = input.trim();
-  if (/^#?[0-9A-Fa-f]{6}$/.test(value)) return (value.startsWith('#') ? value : '#' + value).toUpperCase();
+  const cleaned = input.trim();
+  if (/^#?[0-9A-Fa-f]{6}$/.test(cleaned)) {
+    return cleaned.startsWith('#')
+      ? cleaned.toUpperCase()
+      : `#${cleaned.toUpperCase()}`;
+  }
   return fallback;
 }
-function escapeWifiField(value: string): string { return value.replace(/([\\;,:"])/g, '\\$1'); }
 
 async function generateQrPngBuffer(opts: {
-  mode: 'text' | 'wifi' | 'temp'; content: string; wifiSsid?: string;
-  wifiPassword?: string; wifiSecurity?: 'WPA' | 'WEP' | 'nopass';
-  darkColor: string; lightColor: string; ttlMinutes?: number;
+  content: string;
+  darkColor: string;
+  lightColor: string;
+  ttlMinutes?: number;
 }): Promise<{ buffer: Buffer; expiresAt?: number }> {
   let encodedValue = opts.content.trim();
   let expiresAt: number | undefined;
-  if (opts.mode === 'wifi') {
-    encodedValue = `WIFI:T:${opts.wifiSecurity ?? 'WPA'};S:${escapeWifiField((opts.wifiSsid ?? '').trim())};P:${escapeWifiField((opts.wifiPassword ?? '').trim())};;`;
-  } else if (opts.mode === 'temp') {
-    const minutes = Math.max(1, Math.min(1440, opts.ttlMinutes ?? 15));
+
+  if (typeof opts.ttlMinutes === 'number') {
+    const minutes = Math.max(1, Math.min(1440, opts.ttlMinutes));
     expiresAt = Date.now() + minutes * 60_000;
     const id = randomUUID().slice(0, 8);
     const store = loadHubData();
-    for (const [key, record] of Object.entries(store.tempQrs)) if (record.expiresAt <= Date.now()) delete store.tempQrs[key];
-    store.tempQrs[id] = { id, payload: encodedValue, expiresAt };
+    store.tempQrs[id] = {
+      id,
+      payload: encodedValue,
+      expiresAt,
+    };
     saveHubData(store);
     encodedValue = `QR-TEMP:${id}|EXP:${new Date(expiresAt).toISOString()}|DATA:${encodedValue}`;
   }
-  const buffer = await QRCode.toBuffer(encodedValue, { type: 'png', errorCorrectionLevel: 'M', margin: 2, width: 512,
-    color: { dark: opts.darkColor, light: opts.lightColor } });
+
+  const buffer = await QRCode.toBuffer(encodedValue, {
+    type: 'png',
+    errorCorrectionLevel: 'M',
+    margin: 2,
+    width: 512,
+    color: {
+      dark: opts.darkColor,
+      light: opts.lightColor,
+    },
+  });
+
   return { buffer, expiresAt };
 }
 
-async function renderProfileCardPng(
-  user: ButtonInteraction['user'] | ModalSubmitInteraction['user'],
-  profile: UserProfileData, guildMemberCount?: number,
-): Promise<Buffer> {
-  const width = 900, height = 340;
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = profile.bgHex || '#111214'; ctx.fillRect(0, 0, width, height);
-  if (profile.bannerUrl && isSafeHttpUrl(profile.bannerUrl)) {
-    try { const img = await loadImage(profile.bannerUrl); ctx.drawImage(img, 0, 0, width, 110); }
-    catch { ctx.fillStyle = profile.accentHex || '#5865F2'; ctx.fillRect(0, 0, width, 110); }
-  } else { ctx.fillStyle = profile.accentHex || '#5865F2'; ctx.fillRect(0, 0, width, 110); }
-  ctx.fillStyle = 'rgba(17,18,20,0.88)'; ctx.fillRect(0, 110, width, height - 110);
-  const avatarSrc = profile.customAvatarUrl && isSafeHttpUrl(profile.customAvatarUrl)
-    ? profile.customAvatarUrl : user.displayAvatarURL({ extension: 'png', size: 256 });
-  const avatarSize = 128, avatarX = 36, avatarY = 58;
-  ctx.save(); ctx.beginPath(); ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
-  try { const avatar = await loadImage(avatarSrc); ctx.drawImage(avatar, avatarX, avatarY, avatarSize, avatarSize); }
-  catch { ctx.fillStyle = '#2B2D31'; ctx.fillRect(avatarX, avatarY, avatarSize, avatarSize); }
-  ctx.restore();
-  ctx.strokeStyle = profile.accentHex || '#5865F2'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2); ctx.stroke();
-  const textX = avatarX + avatarSize + 28;
-  ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 28px Sans'; ctx.fillText((user.globalName ?? user.username).slice(0, 36), textX, 152);
-  ctx.fillStyle = '#B5BAC1'; ctx.font = '16px Sans'; ctx.fillText(`Status: ${(profile.statusText || 'não definido').slice(0, 65)}`, textX, 182);
-  ctx.fillStyle = '#DBDEE1'; ctx.fillText(profile.bio ? profile.bio.slice(0, 95) : 'Bio não configurada.', textX, 214);
-  ctx.fillStyle = '#949BA4'; ctx.font = '15px Sans';
-  const stats = `Mensagens: ${profile.messagesCount} | Favoritos: ${profile.favorites.length} | Emblemas: ${profile.badges.join(', ') || 'nenhum'}`;
-  ctx.fillText(stats.slice(0, 105), 36, 268);
-  if (typeof guildMemberCount === 'number') { ctx.fillStyle = '#72767D'; ctx.font = '14px Sans'; ctx.fillText(`Vexora • Membros: ${guildMemberCount}`, 36, 302); }
-  return canvas.toBuffer('image/png');
-}
+let state: PanelsHubState = loadState();
 
 export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
   const container = new ContainerBuilder();
-  if (bannerUrl) container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
-    new MediaGalleryItemBuilder().setURL(bannerUrl).setDescription('Painéis do Servidor')));
+
+  if (bannerUrl) {
+    container.addMediaGalleryComponents(
+      new MediaGalleryBuilder().addItems(
+        new MediaGalleryItemBuilder()
+          .setURL(bannerUrl)
+          .setDescription('Painéis do Nyvox')
+      )
+    );
+  }
+
   return container
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent('## Painéis\\nCentral de ferramentas criativas do Vexora.'))
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent([
-      '### Ferramentas disponíveis',
-      '**Editor de Vídeo ·** Edite vídeos automaticamente a partir das suas instruções.',
-      '**Editor de Imagem ·** Acesse ferramentas de edição de imagens.',
-      '**Gerar Prompt ·** Crie prompts estruturados com ajuda da IA.',
-      '**QR Code ·** Gere QR Codes personalizados em PNG.',
-    ].join('\\n')))
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
-    .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder().setCustomId(HUB_BTN_IDS.video).setLabel('Editor de Vídeo').setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId(HUB_BTN_IDS.image).setLabel('Editor de Imagem').setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId(HUB_BTN_IDS.prompt).setLabel('Gerar Prompt').setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(HUB_BTN_IDS.qr).setLabel('QR Code').setStyle(ButtonStyle.Secondary)))
-    .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Painéis oficiais do Nyvox. Selecione uma opção abaixo para começar.'));
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          '## Painéis',
+          'Central de acesso aos painéis e ferramentas do Nyvox.',
+        ].join('\n')
+      )
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder()
+        .setDivider(true)
+        .setSpacing(SeparatorSpacingSize.Small)
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          '### Painéis disponíveis',
+          '**1. Media Studio ·** Editor de Vídeo, Editor de Imagem, Gerar Prompt e QR Code.',
+          '**2. Microbit ·** Painel de ferramentas Microbit.',
+          '**3. Automation Builder ·** Criação e gerenciamento de automações.',
+          '**4. Cloud ·** Ferramentas de gerenciamento Cloud.',
+          '**5. Criar Servidor ·** Configuração e criação de estruturas para servidores Discord.',
+        ].join('\n')
+      )
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder()
+        .setDivider(true)
+        .setSpacing(SeparatorSpacingSize.Small)
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(HUB_BTN_IDS.mediaStudio)
+          .setLabel('Media Studio')
+          .setStyle(ButtonStyle.Primary),
+        new ButtonBuilder()
+          .setCustomId(HUB_BTN_IDS.microbit)
+          .setLabel('Microbit')
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId(HUB_BTN_IDS.automation)
+          .setLabel('Automation Builder')
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId(HUB_BTN_IDS.cloud)
+          .setLabel('Cloud')
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId(HUB_BTN_IDS.createServer)
+          .setLabel('Criar Servidor')
+          .setStyle(ButtonStyle.Success)
+      )
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder()
+        .setDivider(true)
+        .setSpacing(SeparatorSpacingSize.Small)
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        '-# Painéis oficiais do Nyvox. Selecione uma opção abaixo para abrir a ferramenta.'
+      )
+    );
+}
+
+function buildMediaStudioMenu(): ContainerBuilder {
+  return new ContainerBuilder()
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          '### Media Studio',
+          'Escolha uma ferramenta para iniciar:',
+          '**Editor de Vídeo ·** Estruture roteiro, cortes, formato e especificações de vídeo.',
+          '**Editor de Imagem ·** Estruture composição, dimensões, estilo e ajustes de imagem.',
+          '**Gerar Prompt ·** Monte prompts estruturados por tema e contexto.',
+          '**QR Code ·** Gere QR Codes em PNG personalizados.',
+        ].join('\n')
+      )
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(MEDIA_BTN_IDS.videoEditor)
+          .setLabel('Editor de Vídeo')
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId(MEDIA_BTN_IDS.imageEditor)
+          .setLabel('Editor de Imagem')
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId(MEDIA_BTN_IDS.prompt)
+          .setLabel('Gerar Prompt')
+          .setStyle(ButtonStyle.Primary),
+        new ButtonBuilder()
+          .setCustomId(MEDIA_BTN_IDS.qr)
+          .setLabel('QR Code')
+          .setStyle(ButtonStyle.Success)
+      )
+    );
 }
 
 function isImageAttachment(url: string, contentType: string | null): boolean {
-  return Boolean(contentType?.startsWith('image/')) || /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url);
+  if (contentType?.startsWith('image/')) return true;
+  return /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url);
 }
+
 export async function handlePanelsHubPrefix(message: Message): Promise<boolean> {
   if (!message.guild) return false;
-  const match = /^\.\s*pain(?:eis|éis)(?:\s+(https?:\/\/\S+))?\s*$/i.exec(message.content.trim());
+  const match = /^\.\s*pain(?:eis|éis)(?:\s+(https?:\/\/\S+))?\s*$/i.exec(
+    message.content.trim()
+  );
   if (!match) return false;
+
   if (!isOwner(message.author.id)) return true;
   if (!message.channel.isTextBased() || !('send' in message.channel)) return true;
-  const attachedImage = message.attachments.find(att => isImageAttachment(att.url, att.contentType));
+
+  const attachedImage = message.attachments.find((att) =>
+    isImageAttachment(att.url, att.contentType)
+  );
   const customUrl = match[1];
   const files: AttachmentBuilder[] = [];
   let bannerSource: string | undefined;
+
   if (attachedImage) {
-    const ext = /\\.(png|jpe?g|webp|gif)/i.exec(attachedImage.name || attachedImage.url);
-    const filename = `paineis-banner.${ext ? ext[1].toLowerCase() : 'png'}`;
+    const extMatch = /\.(png|jpe?g|webp|gif)/i.exec(
+      attachedImage.name || attachedImage.url
+    );
+    const filename = `paineis-banner.${extMatch ? extMatch[1].toLowerCase() : 'png'}`;
     files.push(new AttachmentBuilder(attachedImage.url, { name: filename }));
     bannerSource = `attachment://${filename}`;
-  } else if (customUrl && isSafeHttpUrl(customUrl)) bannerSource = customUrl;
-  else if (existsSync('assets/paineis-banner.png')) {
-    files.push(new AttachmentBuilder('assets/paineis-banner.png', { name: 'paineis-banner.png' }));
+  } else if (customUrl) {
+    bannerSource = customUrl;
+  } else if (existsSync('assets/paineis-banner.png')) {
+    files.push(
+      new AttachmentBuilder('assets/paineis-banner.png', {
+        name: 'paineis-banner.png',
+      })
+    );
     bannerSource = 'attachment://paineis-banner.png';
-  } else if (state.bannerUrl && isSafeHttpUrl(state.bannerUrl)) bannerSource = state.bannerUrl;
-  const sent = await (message.channel as TextChannel).send({ components: [buildPanelsHub(bannerSource)], files, flags: MessageFlags.IsComponentsV2 });
+  } else if (state.bannerUrl) {
+    bannerSource = state.bannerUrl;
+  }
+
+  const container = buildPanelsHub(bannerSource);
+  const sent = await (message.channel as TextChannel).send({
+    components: [container],
+    files,
+    flags: MessageFlags.IsComponentsV2,
+  });
+
   state.channelId = sent.channelId;
-  state.bannerUrl = bannerSource?.startsWith('attachment://') ? undefined : bannerSource;
+  state.bannerUrl = bannerSource?.startsWith('attachment://')
+    ? undefined
+    : bannerSource;
   saveState(state);
-  await message.reply({ content: `✅ Painel de **Painéis** enviado em <#${state.channelId}>.`, allowedMentions: { parse: [] } });
+
+  await message.reply({
+    content: `✅ Painel de **Painéis** enviado em <#${state.channelId}>.`,
+    allowedMentions: { parse: [] },
+  });
+
   return true;
 }
 
-function input(customId: string, label: string, style = TextInputStyle.Short, required = false, maxLength = 300, placeholder?: string, value?: string) {
-  const field = new TextInputBuilder().setCustomId(customId).setLabel(label).setStyle(style).setRequired(required).setMaxLength(maxLength);
-  if (placeholder) field.setPlaceholder(placeholder);
-  if (value) field.setValue(value);
-  return new ActionRowBuilder<TextInputBuilder>().addComponents(field);
-}
-function modal(customId: string, title: string, rows: ActionRowBuilder<TextInputBuilder>[]) {
-  return new ModalBuilder().setCustomId(customId).setTitle(title).addComponents(...rows);
-}
-function privateContainer(content: string) {
-  return new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(content));
-}
-function imageResult(title: string, description: string, filename: string) {
-  return new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(`### ${title}\n${description}`))
-    .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(`attachment://${filename}`)));
-}
+export async function handlePanelsHubButton(
+  interaction: ButtonInteraction
+): Promise<boolean> {
+  const { customId } = interaction;
+  const attach =
+    interaction.appPermissions?.has(PermissionFlagsBits.AttachFiles) ?? false;
 
-export async function handlePanelsHubButton(interaction: ButtonInteraction): Promise<boolean> {
-  const id = interaction.customId;
-  if (id === HUB_BTN_IDS.video || id === HUB_BTN_IDS.image) {
-    await interaction.showModal(mediaStudioModal(id === HUB_BTN_IDS.video ? 'video' : 'image'));
+  if (customId === HUB_BTN_IDS.mediaStudio) {
+    await interaction.reply({
+      components: [buildMediaStudioMenu()],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
     return true;
   }
-  if (id === HUB_BTN_IDS.prompt) {
-    await interaction.showModal(modal(MODAL_PROMPT, 'Gerar Prompt', [
-      input('prompt_tema', 'Tema', TextInputStyle.Short, true, 120, 'Ex.: Script de Roblox'),
-      input('prompt_contexto', 'Contexto', TextInputStyle.Paragraph, true, 1500, 'Descreva o objetivo e os requisitos'),
-    ]));
+
+  if (customId === HUB_BTN_IDS.microbit) {
+    await interaction.reply({
+      ...microbitPanel(attach),
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
     return true;
   }
-  if (id === HUB_BTN_IDS.qr) {
-    const menu = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent('### QR Code Studio\nEscolha o tipo de QR Code para gerar o arquivo **PNG**.'))
-      .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder().setCustomId(QR_BTN_TEXT).setLabel('Link / Texto').setStyle(ButtonStyle.Primary),
-        new ButtonBuilder().setCustomId(QR_BTN_WIFI).setLabel('Wi-Fi').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId(QR_BTN_TEMP).setLabel('QR Temporário').setStyle(ButtonStyle.Secondary)));
-    await interaction.reply({ components: [menu], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+
+  if (customId === HUB_BTN_IDS.automation) {
+    await interaction.reply({
+      ...automationPanel(attach),
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
     return true;
   }
-  if (id === QR_BTN_TEXT) {
-    await interaction.showModal(modal(MODAL_QR_TEXT, 'QR Code Studio • Link / Texto', [
-      input('qr_content', 'Link ou Texto', TextInputStyle.Paragraph, true, 1000),
-      input('qr_dark', 'Cor do QR (Hex opcional)', TextInputStyle.Short, false, 10, '#000000'),
-      input('qr_light', 'Cor do Fundo (Hex opcional)', TextInputStyle.Short, false, 10, '#FFFFFF'),
-    ])); return true;
-  }
-  if (id === QR_BTN_WIFI) {
-    await interaction.showModal(modal(MODAL_QR_WIFI, 'QR Code Studio • Wi-Fi', [
-      input('wifi_ssid', 'SSID da rede', TextInputStyle.Short, true, 100),
-      input('wifi_pass', 'Senha (opcional)', TextInputStyle.Short, false, 120),
-      input('wifi_sec', 'Segurança (WPA, WEP ou nopass)', TextInputStyle.Short, false, 12, 'WPA'),
-    ])); return true;
-  }
-  if (id === QR_BTN_TEMP) {
-    await interaction.showModal(modal(MODAL_QR_TEMP, 'QR Code Studio • Temporário', [
-      input('qr_temp_content', 'Link ou Texto', TextInputStyle.Paragraph, true, 1000),
-      input('qr_temp_mins', 'Validade em minutos (1 a 1440)', TextInputStyle.Short, false, 4, '15'),
-    ])); return true;
-  }
-  if (id === PROFILE_BTN_EDIT) {
-    const p = getOrCreateProfile(interaction.user.id);
-    await interaction.showModal(modal(MODAL_PROFILE_EDIT, 'Profile Editor • Vexora', [
-      input('prof_status', 'Status personalizado', TextInputStyle.Short, false, 80, undefined, p.statusText),
-      input('prof_bio', 'Biografia e informações', TextInputStyle.Paragraph, false, 300, undefined, p.bio),
-      input('prof_colors', 'Cores (DestaqueHex, FundoHex)', TextInputStyle.Short, false, 30, undefined, `${p.accentHex}, ${p.bgHex}`),
-      input('prof_banner', 'URL do Banner (opcional)', TextInputStyle.Short, false, 300, undefined, p.bannerUrl),
-      input('prof_avatar', 'URL do Avatar (opcional)', TextInputStyle.Short, false, 300, undefined, p.customAvatarUrl),
-    ])); return true;
-  }
-  if (id === PROFILE_BTN_PNG) {
-    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
-    try {
-      const p = getOrCreateProfile(interaction.user.id);
-      const png = await renderProfileCardPng(interaction.user, p, interaction.guild?.memberCount);
-      const filename = `profile-${interaction.user.id}.png`;
-      await interaction.editReply({ components: [imageResult('Cartão de Perfil • Vexora', 'Cartão gerado em PNG.', filename)], files: [new AttachmentBuilder(png, { name: filename })] });
-    } catch (err) {
-      console.error('[Profile Card] Falha ao gerar PNG:', err);
-      await interaction.editReply({ components: [privateContainer('Não foi possível gerar o cartão agora. Verifique as URLs de imagem e tente novamente.')] });
-    }
+
+  if (customId === HUB_BTN_IDS.cloud) {
+    await interaction.reply({
+      ...cloudPanel(attach),
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
     return true;
   }
-  if (id === PROFILE_BTN_FAV) {
-    await interaction.showModal(modal(MODAL_PROFILE_FAV, 'Favoritar Perfil', [
-      input('fav_uid', 'ID do usuário no Discord', TextInputStyle.Short, true, 30),
-    ])); return true;
+
+  if (customId === HUB_BTN_IDS.createServer) {
+    await interaction.reply({
+      ...serverPanelPayload(attach),
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+    return true;
   }
+
+  if (customId === MEDIA_BTN_IDS.videoEditor) {
+    const modal = new ModalBuilder()
+      .setCustomId(MODAL_IDS.videoEditor)
+      .setTitle('Media Studio • Editor de Vídeo');
+
+    modal.addComponents(
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('video_title')
+          .setLabel('Título ou projeto de vídeo')
+          .setStyle(TextInputStyle.Short)
+          .setRequired(true)
+          .setMaxLength(120)
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('video_specs')
+          .setLabel('Formato, duração e instruções de edição')
+          .setStyle(TextInputStyle.Paragraph)
+          .setRequired(true)
+          .setMaxLength(1500)
+      )
+    );
+
+    await interaction.showModal(modal);
+    return true;
+  }
+
+  if (customId === MEDIA_BTN_IDS.imageEditor) {
+    const modal = new ModalBuilder()
+      .setCustomId(MODAL_IDS.imageEditor)
+      .setTitle('Media Studio • Editor de Imagem');
+
+    modal.addComponents(
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('image_title')
+          .setLabel('Título ou peça visual')
+          .setStyle(TextInputStyle.Short)
+          .setRequired(true)
+          .setMaxLength(120)
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('image_specs')
+          .setLabel('Resolução, composição e instruções')
+          .setStyle(TextInputStyle.Paragraph)
+          .setRequired(true)
+          .setMaxLength(1500)
+      )
+    );
+
+    await interaction.showModal(modal);
+    return true;
+  }
+
+  if (customId === MEDIA_BTN_IDS.prompt) {
+    const modal = new ModalBuilder()
+      .setCustomId(MODAL_IDS.prompt)
+      .setTitle('Media Studio • Gerar Prompt');
+
+    modal.addComponents(
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('prompt_tema')
+          .setLabel('Tema')
+          .setStyle(TextInputStyle.Short)
+          .setRequired(true)
+          .setMaxLength(120)
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('prompt_contexto')
+          .setLabel('Contexto e objetivo')
+          .setStyle(TextInputStyle.Paragraph)
+          .setRequired(true)
+          .setMaxLength(1500)
+      )
+    );
+
+    await interaction.showModal(modal);
+    return true;
+  }
+
+  if (customId === MEDIA_BTN_IDS.qr) {
+    const modal = new ModalBuilder()
+      .setCustomId(MODAL_IDS.qr)
+      .setTitle('Media Studio • QR Code');
+
+    modal.addComponents(
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('qr_content')
+          .setLabel('Link ou texto')
+          .setStyle(TextInputStyle.Paragraph)
+          .setRequired(true)
+          .setMaxLength(1000)
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('qr_colors')
+          .setLabel('Cores Hex (QR, Fundo) - opcional')
+          .setPlaceholder('#000000, #FFFFFF')
+          .setStyle(TextInputStyle.Short)
+          .setRequired(false)
+          .setMaxLength(25)
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('qr_ttl')
+          .setLabel('Validade em minutos (opcional, 1 a 1440)')
+          .setPlaceholder('Deixe vazio para permanente')
+          .setStyle(TextInputStyle.Short)
+          .setRequired(false)
+          .setMaxLength(4)
+      )
+    );
+
+    await interaction.showModal(modal);
+    return true;
+  }
+
   return false;
 }
 
-export async function handlePanelsHubModal(interaction: ModalSubmitInteraction): Promise<boolean> {
-  const id = interaction.customId;
-  if (id === MODAL_PROMPT) {
+export async function handlePanelsHubModal(
+  interaction: ModalSubmitInteraction
+): Promise<boolean> {
+  const { customId } = interaction;
+
+  if (customId === MODAL_IDS.videoEditor) {
+    const titulo = interaction.fields.getTextInputValue('video_title').trim();
+    const specs = interaction.fields.getTextInputValue('video_specs').trim();
+
+    const briefing = [
+      `### Editor de Vídeo • ${titulo}`,
+      `**Especificações e roteiro:**\n${specs}`,
+    ].join('\n\n');
+
+    const container = new ContainerBuilder().addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(briefing)
+    );
+
+    await interaction.reply({
+      components: [container],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+    return true;
+  }
+
+  if (customId === MODAL_IDS.imageEditor) {
+    const titulo = interaction.fields.getTextInputValue('image_title').trim();
+    const specs = interaction.fields.getTextInputValue('image_specs').trim();
+
+    const briefing = [
+      `### Editor de Imagem • ${titulo}`,
+      `**Composição e ajustes:**\n${specs}`,
+    ].join('\n\n');
+
+    const container = new ContainerBuilder().addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(briefing)
+    );
+
+    await interaction.reply({
+      components: [container],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+    return true;
+  }
+
+  if (customId === MODAL_IDS.prompt) {
     const tema = interaction.fields.getTextInputValue('prompt_tema').trim();
     const contexto = interaction.fields.getTextInputValue('prompt_contexto').trim();
+
     const promptText = [
-      `Atue como especialista em ${tema}.`, `Contexto e objetivo: ${contexto}.`,
+      `Atue como especialista em **${tema}**.`,
+      `Contexto e objetivo: ${contexto}.`,
       'Responda de forma clara, estruturada, com exemplos práticos, boas práticas e tratamento de erros.',
     ].join('\n\n');
-    await interaction.reply({ components: [privateContainer("### Prompt Gerado\n**Tema:** " + tema + "\n\n```text\n" + promptText + "\n```")], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+
+    const container = new ContainerBuilder().addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        `### Prompt Gerado\n**Tema:** ${tema}\n\n\`\`\`text\n${promptText}\n\`\`\``
+      )
+    );
+
+    await interaction.reply({
+      components: [container],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
     return true;
   }
-  if (id === MODAL_QR_TEXT || id === MODAL_QR_WIFI || id === MODAL_QR_TEMP) {
-    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
-    try {
-      let opts: Parameters<typeof generateQrPngBuffer>[0];
-      let description: string;
-      let filename: string;
-      if (id === MODAL_QR_TEXT) {
-        const content = interaction.fields.getTextInputValue('qr_content').trim();
-        opts = { mode: 'text', content, darkColor: normalizeHex(interaction.fields.getTextInputValue('qr_dark'), '#000000'), lightColor: normalizeHex(interaction.fields.getTextInputValue('qr_light'), '#FFFFFF') };
-        description = `Cores: \`${opts.darkColor}\` / \`${opts.lightColor}\``; filename = 'qrcode.png';
-      } else if (id === MODAL_QR_WIFI) {
-        const ssid = interaction.fields.getTextInputValue('wifi_ssid').trim();
-        const sec = interaction.fields.getTextInputValue('wifi_sec').trim().toUpperCase();
-        const security: 'WPA' | 'WEP' | 'nopass' = sec === 'WEP' ? 'WEP' : sec === 'NOPASS' ? 'nopass' : 'WPA';
-        opts = { mode: 'wifi', content: ssid, wifiSsid: ssid, wifiPassword: interaction.fields.getTextInputValue('wifi_pass'), wifiSecurity: security, darkColor: '#000000', lightColor: '#FFFFFF' };
-        description = `Rede: \`${ssid}\` • Segurança: \`${security}\``; filename = 'qrcode-wifi.png';
-      } else {
-        const content = interaction.fields.getTextInputValue('qr_temp_content').trim();
-        const raw = interaction.fields.getTextInputValue('qr_temp_mins').trim();
-        const parsed = raw ? Number.parseInt(raw, 10) : 15;
-        const ttl = Math.max(1, Math.min(1440, Number.isFinite(parsed) ? parsed : 15));
-        opts = { mode: 'temp', content, darkColor: '#000000', lightColor: '#FFFFFF', ttlMinutes: ttl };
-        description = `Validade: ${ttl} min. O QR contém um identificador temporário e seus dados codificados.`; filename = 'qrcode-temporario.png';
-      }
-      const result = await generateQrPngBuffer(opts);
-      if (result.expiresAt) description += `\nExpira em (UTC): \`${new Date(result.expiresAt).toISOString()}\``;
-      await interaction.editReply({ components: [imageResult('QR Code Gerado', description, filename)], files: [new AttachmentBuilder(result.buffer, { name: filename })] });
-    } catch (err) {
-      console.error('[QR Studio] Falha ao gerar QR:', err);
-      await interaction.editReply({ components: [privateContainer('Não foi possível gerar o QR Code. Verifique os dados e tente novamente.')] });
-    }
+
+  if (customId === MODAL_IDS.qr) {
+    await interaction.deferReply({
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+
+    const content = interaction.fields.getTextInputValue('qr_content').trim();
+    const colorsRaw = interaction.fields.getTextInputValue('qr_colors').trim();
+    const ttlRaw = interaction.fields.getTextInputValue('qr_ttl').trim();
+
+    const [darkRaw, lightRaw] = colorsRaw.split(',').map((s) => s.trim());
+    const darkColor = normalizeHex(darkRaw || '', '#000000');
+    const lightColor = normalizeHex(lightRaw || '', '#FFFFFF');
+
+    const parsedTtl = ttlRaw ? Number.parseInt(ttlRaw, 10) : undefined;
+    const ttlMinutes =
+      typeof parsedTtl === 'number' && Number.isFinite(parsedTtl)
+        ? parsedTtl
+        : undefined;
+
+    const { buffer, expiresAt } = await generateQrPngBuffer({
+      content,
+      darkColor,
+      lightColor,
+      ttlMinutes,
+    });
+
+    const fileName = 'qrcode.png';
+    const file = new AttachmentBuilder(buffer, { name: fileName });
+
+    const details = [
+      '### QR Code Gerado',
+      `**Cores:** \`${darkColor}\` / \`${lightColor}\``,
+      expiresAt
+        ? `**Validade:** ${Math.max(1, Math.min(1440, ttlMinutes ?? 15))} min (expira em \`${new Date(expiresAt).toISOString()}\`)`
+        : '**Tipo:** padrão',
+    ].join('\n');
+
+    const container = new ContainerBuilder()
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(details))
+      .addMediaGalleryComponents(
+        new MediaGalleryBuilder().addItems(
+          new MediaGalleryItemBuilder().setURL(`attachment://${fileName}`)
+        )
+      );
+
+    await interaction.editReply({
+      components: [container],
+      files: [file],
+    });
     return true;
   }
-  if (id === MODAL_PROFILE_EDIT) {
-    const store = loadHubData();
-    const current = store.profiles[interaction.user.id] ?? getOrCreateProfile(interaction.user.id);
-    const statusText = interaction.fields.getTextInputValue('prof_status').trim();
-    const bio = interaction.fields.getTextInputValue('prof_bio').trim();
-    const colors = interaction.fields.getTextInputValue('prof_colors').trim().split(',').map(s => s.trim());
-    const bannerUrl = interaction.fields.getTextInputValue('prof_banner').trim();
-    const customAvatarUrl = interaction.fields.getTextInputValue('prof_avatar').trim();
-    if ((bannerUrl && !isSafeHttpUrl(bannerUrl)) || (customAvatarUrl && !isSafeHttpUrl(customAvatarUrl))) {
-      await interaction.reply({ components: [privateContainer('As URLs do banner e avatar devem ser HTTP/HTTPS válidas e não podem apontar para endereços locais.')], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
-      return true;
-    }
-    store.profiles[interaction.user.id] = { ...current, statusText, bio,
-      accentHex: normalizeHex(colors[0] ?? '', current.accentHex),
-      bgHex: normalizeHex(colors[1] ?? '', current.bgHex),
-      bannerUrl, customAvatarUrl, updatedAt: new Date().toISOString() };
-    saveHubData(store);
-    await interaction.reply({ components: [privateContainer('### Alterações Salvas no Perfil\nSeu perfil na Vexora foi atualizado.')], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
-    return true;
-  }
-  if (id === MODAL_PROFILE_FAV) {
-    const targetId = interaction.fields.getTextInputValue('fav_uid').trim();
-    if (!/^\d{17,20}$/.test(targetId)) {
-      await interaction.reply({ components: [privateContainer('ID de usuário inválido.')], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
-      return true;
-    }
-    if (targetId === interaction.user.id) {
-      await interaction.reply({ components: [privateContainer('Você não pode favoritar seu próprio perfil.')], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
-      return true;
-    }
-    const store = loadHubData();
-    const current = store.profiles[interaction.user.id] ?? getOrCreateProfile(interaction.user.id);
-    if (!current.favorites.includes(targetId)) current.favorites.push(targetId);
-    store.profiles[interaction.user.id] = current; saveHubData(store);
-    await interaction.reply({ components: [privateContainer(`### Favorito Salvo\nUsuário \`${targetId}\` salvo nos favoritos (total: ${current.favorites.length}).`)], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
-    return true;
-  }
+
   return false;
 }
