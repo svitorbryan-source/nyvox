@@ -14,6 +14,7 @@ import {ChannelModStore,extraModeration} from './moderation-extra.ts';
 import { Economy, RuleError } from './economy.ts';
 import { execute, runCommand, embed, definitions } from './commands.ts';
 import { handleHoneypotMessage, handleHoneypotPrefix } from './honeypot.ts';
+import { handleEventsButton, handleEventsModal, handleEventsPrefix } from './events-panel.ts';
 import { giveawayButton, giveawayView, brandedPayload, brandedContainerPayload, giveawayUpdatePayload } from './views.ts';
 import { serverInteraction,serverPanelPayload } from './server-tools.ts';
 import {microbitPanel,microbitInteraction} from './microbit.ts';
@@ -114,6 +115,8 @@ client.once(Events.ClientReady,async c=>{
 });
 const managementBusy=new Set<string>();
 client.on(Events.InteractionCreate,async i=>{
+  if(i.isButton()&&await handleEventsButton(i))return;
+  if(i.isModalSubmit()&&await handleEventsModal(i))return;
   if(await studio.interaction(i))return;
   if(await projectsInteraction(i,sites,staffPanelBlocked))return;
   if(i.isButton()&&await staffInfoInteraction(i,staffPanelBlocked))return;
@@ -284,6 +287,7 @@ client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
   try{if(await handleHoneypotMessage(m))return;}catch{console.warn('Honeypot: falha ao verificar mensagem.');}
   try{if(await handleHoneypotPrefix(m))return;}catch{console.warn('Honeypot: falha ao executar comando.');}
+  try{if(await handleEventsPrefix(m))return;}catch{console.warn('Eventos: falha ao executar comando.');}
   try{if(await antiScamMessage(m,antiScam))return;}catch{console.error('Nyvox anti-scam: falha de processamento.');return;}
   try{
     if(await antiScamCommand(m,antiScam)){await cleanupInvocation(m);return;}
