@@ -17,7 +17,7 @@ import { handleHoneypotMessage, handleHoneypotPrefix } from './honeypot.ts';
 import { handleEventsButton, handleEventsModal, handleEventsPrefix } from './events-panel.ts';
 import { handleSuggestionsButton, handleSuggestionsModal, handleSuggestionsPrefix } from './suggestions-panel.ts';
 import { handleShowcaseButton, handleShowcaseModal, handleShowcasePrefix } from './showcase-panel.ts';
-import { handlePanelsHubButton, handlePanelsHubModal, handlePanelsHubPrefix, incrementUserMessageCount } from './panels-hub.ts';
+import { handlePanelsHubButton, handlePanelsHubModal, handlePanelsHubPrefix } from './panels-hub.ts';
 import { giveawayButton, giveawayView, brandedPayload, brandedContainerPayload, giveawayUpdatePayload } from './views.ts';
 import { serverInteraction,serverPanelPayload } from './server-tools.ts';
 import {microbitPanel,microbitInteraction} from './microbit.ts';
@@ -294,7 +294,6 @@ client.on(Events.InteractionCreate,async i=>{
 });
 client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
-  try{incrementUserMessageCount(m.author.id);}catch{console.warn('Painéis: falha ao contar mensagem.');}
   try{if(await handleHoneypotMessage(m))return;}catch{console.warn('Honeypot: falha ao verificar mensagem.');}
   try{if(await handleHoneypotPrefix(m))return;}catch{console.warn('Honeypot: falha ao executar comando.');}
   try{if(await handleEventsPrefix(m))return;}catch{console.warn('Eventos: falha ao executar comando.');}
