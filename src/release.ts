@@ -4,12 +4,12 @@ export const VERSION:string=JSON.parse(readFileSync(new URL('../package.json',im
 // Select only the most relevant visible changes (at most three concise lines per language).
 // Omit code, repositories, Git, infrastructure, tests, deployment, staff-only commands,
 // permissions, administrative workflows and other internal details. Do not announce unchanged features.
-export const RELEASE={version:'2.8.6',pt:[
- "Novo painel de regras do servidor.",
- "Novo formulário de candidatura."
+export const RELEASE={version:'2.8.7',pt:[
+ "Ferramentas de edição automática de vídeo e imagem.",
+ "Geração de QR Codes em PNG."
 ],en:[
- "New server rules panel.",
- "New application form."
+ "Automatic video and image editing tools.",
+ "QR Code generation in PNG."
 ]} as const;
 const INTERNAL=/\b(?:git(?:hub|lab)?|commits?|pull requests?|c[oó]digo(?:-fonte)?|source code|deploy(?:ment|s)?|implanta[cç][aã]o|infraestrutura|infrastructure|testes|tests|staff|moderadores|moderators|comandos?|commands?|permiss[oõ]es|permissions|administradores|administrators|sqlite|banco de dados|database)\b|(?:equipe|team)\s+(?:administrativa|de modera[cç][aã]o|commands?)|(?:comandos?|commands?)\s+(?:da equipe|for staff)/i;
 export function validReleaseNotes(notes:{pt:readonly string[];en:readonly string[]}){

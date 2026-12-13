@@ -64,6 +64,7 @@ import {SocialStore} from './social-store.ts';
 import {StudioStore} from './studio-store.ts';
 import {Studio} from './studio.ts';
 import {QuestAlerts,QuestStore} from './quest-alerts.ts';
+import {mediaStudioPanel,mediaStudioInteraction,mediaStudioMessage} from './media-studio.ts';
 const token=required('DISCORD_TOKEN');
 const path=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
 const db=new Economy(path);
@@ -126,6 +127,7 @@ client.on(Events.InteractionCreate,async i=>{
   if(i.isModalSubmit()&&await handleShowcaseModal(i))return;
   if(i.isButton()&&await handlePanelsHubButton(i))return;
   if(i.isModalSubmit()&&await handlePanelsHubModal(i))return;
+  if((i.isButton()||i.isModalSubmit())&&await mediaStudioInteraction(i))return;
   if(await studio.interaction(i))return;
   if(await projectsInteraction(i,sites,staffPanelBlocked))return;
   if(i.isButton()&&await staffInfoInteraction(i,staffPanelBlocked))return;
@@ -294,6 +296,7 @@ client.on(Events.InteractionCreate,async i=>{
 });
 client.on(Events.MessageCreate,async m=>{
   if(!m.inGuild() || m.author.bot || m.webhookId || m.system) return;
+  try{if(await mediaStudioMessage(m))return;}catch(e){console.error('Nyvox Media Studio:',e instanceof Error?e.name:'erro');return;}
   try{incrementUserMessageCount(m.author.id);}catch{console.warn('Profile Card: falha ao registrar mensagem.');}
   try{if(await handleHoneypotMessage(m))return;}catch{console.warn('Honeypot: falha ao verificar mensagem.');}
   try{if(await handleHoneypotPrefix(m))return;}catch{console.warn('Honeypot: falha ao executar comando.');}
@@ -366,7 +369,7 @@ client.on(Events.MessageCreate,async m=>{
         if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens para publicar o painel sem exibir o comando.');
         const attach=m.channel.permissionsFor(client.user!.id)?.has(PermissionFlagsBits.AttachFiles)??false;
         const kind=panelCommand[1].toLowerCase();
-        await m.channel.send(kind==='appbuilder'?appBuilderPanel(attach):kind==='rich'?richPanel(attach):kind==='cloud'?cloudPanel(attach):kind==='automation'?automationPanel(attach):kind==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
+        await m.channel.send(kind==='videoai'?mediaStudioPanel():kind==='appbuilder'?appBuilderPanel(attach):kind==='rich'?richPanel(attach):kind==='cloud'?cloudPanel(attach):kind==='automation'?automationPanel(attach):kind==='microbit'?microbitPanel(attach):serverPanelPayload(attach));
         if(!await removeInvocation(m)){await m.author.send({content:'Painel publicado. Não consegui apagar o comando; apague apenas sua mensagem manualmente.',allowedMentions:{parse:[]}}).catch(()=>{});}
       }catch(e){
         if(!(e instanceof RuleError))console.error('Falha ao publicar painel:',e instanceof Error?e.name:'Erro');
