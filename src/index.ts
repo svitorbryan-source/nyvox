@@ -782,7 +782,7 @@ client.on(Events.InteractionCreate, async (i) => {
 });
 
 client.on(Events.MessageCreate, async (m) => {
-  if (m.inGuild() && !m.author.bot && /^\\.\\s*painel\\s+ticket\\s*$/i.test(m.content)) {
+  if (m.inGuild() && !m.author.bot && /^\.\s*painel\s+ticket\s*$/i.test(m.content)) {
     await ticketPanelPrefix(m, tickets);
     return;
   }
