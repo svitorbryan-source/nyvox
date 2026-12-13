@@ -1,7 +1,7 @@
 import {containerPayload,embedContainer} from './container-view.ts';
 import {ComponentType} from 'discord.js';
 import {ActionRowBuilder,AttachmentBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,ButtonBuilder,ButtonStyle,ChannelType,MessageFlags,PermissionFlagsBits as P,OverwriteType,SlashCommandBuilder,StringSelectMenuBuilder,ModalBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown} from 'discord.js';
-import type {Interaction,ChatInputCommandInteraction,Guild,TextChannel,GuildMember,ButtonInteraction,Attachment} from 'discord.js';
+import type {Interaction,ChatInputCommandInteraction,Guild,TextChannel,GuildMember,ButtonInteraction,Attachment,Message} from 'discord.js';
 import {TOPICS,topicFor,ticketActor} from './ticket-store.ts';
 import type {TicketStore,Ticket,TicketConfig} from './ticket-store.ts';
 import {RuleError} from './economy.ts';
@@ -121,6 +121,57 @@ async function setup(i:ChatInputCommandInteraction,store:TicketStore){
   await i.editReply({content:'✅ Painel publicado em '+channelMention(panel.id)+'. Categoria privada: **'+escapeMarkdown(cat.name)+'**. Equipe: <@&'+role.id+'>. Administradores do Discord também podem acessar.',allowedMentions:noMentions});
  }finally{busy.delete(key);}
 }
+
+/** Prefix setup for the Vexora ticket panel. The command message may be sent in any staff channel;
+ * the public panel is always published in the configured support channel. */
+export async function ticketPanelPrefix(m:Message,store:TicketStore):Promise<boolean>{
+ if(!/^\.\\s*painel\\s+ticket\\s*$/i.test(m.content))return false;
+ const reply=async(content:string)=>{if(m.channel.isSendable())await m.channel.send({content,allowedMentions:noMentions}).catch(()=>{});};
+ try{
+  if(!m.guild||!m.member||(!m.member.permissions.has(P.ManageGuild)&&m.author.id!==m.guild.ownerId))
+   throw new RuleError('Somente a equipe autorizada pode configurar o painel de tickets.');
+  const SUPPORT_CHANNEL='1575312394832318524';
+  const TICKET_CATEGORY='1575312263009796208';
+  const SUPPORT_ROLE='1575312218394984500';
+  const key='setup:'+m.guild.id;
+  if(busy.has(key))throw new RuleError('Configuração de tickets em andamento.');
+  busy.add(key);
+  try{
+   if(m.attachments.size!==1)throw new RuleError('Anexe uma única imagem PNG, JPG, GIF ou WEBP de até 4 MB na mesma mensagem do comando .painel ticket.');
+   const upload=m.attachments.first();
+   if(!upload)throw new RuleError('Não encontrei a imagem anexada. Envie .painel ticket com a imagem na mesma mensagem.');
+   const banner=await downloadTicketImage(upload);
+   const g=m.guild;
+   const me=await verifyBot(g,SUPPORT_ROLE);
+   const panel=await getChannel(g,SUPPORT_CHANNEL);
+   if(!panel||panel.type!==ChannelType.GuildText)throw new RuleError('O canal configurado como #support não foi encontrado ou não é um canal de texto.');
+   if(store.byChannel(g.id,panel.id))throw new RuleError('O canal #support está registrado como ticket. Escolha um canal público para o painel.');
+   if(!panel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.AttachFiles]))
+    throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens, Ler histórico e Anexar arquivos em #support.');
+   const cat=await getChannel(g,TICKET_CATEGORY);
+   if(!cat||cat.type!==ChannelType.GuildCategory)throw new RuleError('A categoria configurada para os tickets não foi encontrada.');
+   // Keep unrelated category overwrites intact while enforcing private access.
+   await cat.permissionOverwrites.edit(g.id,{ViewChannel:false});
+   await cat.permissionOverwrites.edit(SUPPORT_ROLE,{ViewChannel:true,SendMessages:true,ReadMessageHistory:true,AttachFiles:true,EmbedLinks:true});
+   await cat.permissionOverwrites.edit(me.id,{ViewChannel:true,SendMessages:true,ReadMessageHistory:true,AttachFiles:true,EmbedLinks:true,ManageChannels:true,ManageRoles:true});
+   if(!cat.permissionsFor(me)?.has([P.ViewChannel,P.ManageChannels,P.ManageRoles]))
+    throw new RuleError('O Nyvox não tem permissões suficientes na categoria de tickets.');
+   store.saveBanner(g.id,banner.attachment);
+   const old=store.config(g.id);
+   const prev=old?.panel===panel.id?await panel.messages.fetch(old.message).catch(()=>null):null;
+   const msg=await publishTicketPanel(g,panel,prev?.author.id===me.id?prev:null,store);
+   store.configure({guild:g.id,role:SUPPORT_ROLE,category:cat.id,panel:panel.id,message:msg.id});
+   await reply('✅ Painel de tickets publicado em <#'+panel.id+'>. Os atendimentos serão criados na categoria <#'+cat.id+'> e ficarão privados para o solicitante, a equipe e o Nyvox.');
+   await m.delete().catch(()=>{});
+  }finally{busy.delete(key);}
+ }catch(e){
+  const message=e instanceof RuleError?e.message:'Não foi possível configurar o painel de tickets. Confira as permissões do Nyvox e os logs.';
+  if(!(e instanceof RuleError))console.error('Tickets prefix:',e instanceof Error?e.name:'Erro');
+  await reply(message);
+ }
+ return true;
+}
+
 async function reconcile(g:Guild,t:Ticket,store:TicketStore){
  if(t.channel){
   const ch=await getChannel(g,t.channel);
