@@ -23,10 +23,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import QRCode from 'qrcode';
-import { microbitPanel } from './microbit';
-import { automationPanel } from './automation';
-import { cloudPanel } from './cloud';
-import { serverPanelPayload } from './server-tools';
+import { microbitPanel } from './microbit.ts';
+import { automationPanel } from './automation.ts';
+import { cloudPanel } from './cloud.ts';
+import { serverPanelPayload } from './server-tools.ts';
 
 const STATE_FILE =
   process.env.PANELS_HUB_STATE_PATH?.trim() || './data/panels-hub-state.json';
