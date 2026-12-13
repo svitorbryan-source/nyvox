@@ -27,17 +27,14 @@ import { microbitPanel } from './microbit.ts';
 import { automationPanel } from './automation.ts';
 import { cloudPanel } from './cloud.ts';
 import { serverPanelPayload } from './server-tools.ts';
+import { ownerFor } from './owners.ts';
 
 const STATE_FILE =
   process.env.PANELS_HUB_STATE_PATH?.trim() || './data/panels-hub-state.json';
 
 const HUB_DATA_FILE = resolve(process.cwd(), 'data', 'vexora-hub.json');
 
-const OWNER_IDS = new Set([
-  '1470421990744784978',
-  '808786374294896691',
-  '1339727259300397178',
-]);
+
 
 export const HUB_BTN_IDS = {
   mediaStudio: 'panels_hub:btn:media_studio',
@@ -77,7 +74,7 @@ interface HubStoreData {
 }
 
 function isOwner(userId: string): boolean {
-  return OWNER_IDS.has(userId);
+  return Boolean(ownerFor(userId));
 }
 
 function loadState(): PanelsHubState {
@@ -307,7 +304,7 @@ function isImageAttachment(url: string, contentType: string | null): boolean {
 
 export async function handlePanelsHubPrefix(message: Message): Promise<boolean> {
   if (!message.guild) return false;
-  const match = /^\.\s*pain(?:eis|éis)(?:\s+(https?:\/\/\S+))?\s*$/i.exec(
+  const match = /^\.\s*pain(?:el|eis|éis)(?:\s+(https?:\/\/\S+))?\s*$/i.exec(
     message.content.trim()
   );
   if (!match) return false;
