@@ -145,7 +145,9 @@ export class StaffRank{
    if(m?.author.id!==me.id)return;
    const roles=this.store.roles(g.id);
    const payload=staffRankView(await this.ranked(g,roles));
-   if(!sameRankComponents(m.components.map(c=>c.toJSON()),payload.components.map(c=>c.toJSON())))await m.edit(payload);
+   const posted=await c.send(payload);
+   this.store.configure(g.id,c.id,posted.id,roles);
+   await m.delete().catch(()=>{});
   }finally{this.busy.delete(g.id);}
  }
  private async tick(client:Client){
@@ -158,7 +160,7 @@ export class StaffRank{
  }
  attach(client:Client){
   onClientReady(client,()=>{void this.tick(client).catch(()=>{});});
-  this.timer=setInterval(()=>{void this.tick(client).catch(()=>{});},600000);this.timer.unref();
+  this.timer=setInterval(()=>{void this.tick(client).catch(()=>{});},120000);this.timer.unref();
  }
  close(){if(this.timer)clearInterval(this.timer);this.store.close();}
 }
