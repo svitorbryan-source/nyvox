@@ -23,6 +23,8 @@ const requiredBot=[...privatePermissions,P.ManageChannels,P.ManageRoles];
 const noMentions={parse:[] as []};
 const marker=(id:string)=>'nyvox-ticket:'+id;
 const busy=new Set<string>();
+// IDs do servidor oficial: o padrão é preservado e pode ser trocado por variável de ambiente.
+function configuredId(key:string,fallback:string){const value=process.env[key]?.trim();return value&&/^\d{17,20}$/.test(value)?value:fallback;}
 function ticketImageFormat(data:Buffer){
  if(data.length<4||data.length>4*1024*1024)return;
  if(data.length>=13&&['GIF87a','GIF89a'].includes(data.subarray(0,6).toString('ascii')))return 'gif';
@@ -130,9 +132,9 @@ export async function ticketPanelPrefix(m:Message,store:TicketStore):Promise<boo
  try{
   if(!m.guild||!m.member||(!m.member.permissions.has(P.ManageGuild)&&m.author.id!==m.guild.ownerId))
    throw new RuleError('Somente a equipe autorizada pode configurar o painel de tickets.');
-  const SUPPORT_CHANNEL='1575312394832318524';
-  const TICKET_CATEGORY='1575312263009796208';
-  const SUPPORT_ROLE='1575312218394984500';
+  const SUPPORT_CHANNEL=configuredId('NYVOX_TICKET_SUPPORT_CHANNEL_ID','1575312394832318524');
+  const TICKET_CATEGORY=configuredId('NYVOX_TICKET_CATEGORY_ID','1575312263009796208');
+  const SUPPORT_ROLE=configuredId('NYVOX_TICKET_SUPPORT_ROLE_ID','1575312218394984500');
   const key='setup:'+m.guild.id;
   if(busy.has(key))throw new RuleError('Configuração de tickets em andamento.');
   busy.add(key);

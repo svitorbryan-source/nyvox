@@ -20,15 +20,10 @@ import {
 } from 'discord.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { ownerFor } from './owners.ts';
 
 const STATE_FILE =
   process.env.SHOWCASE_STATE_PATH?.trim() || './data/showcase-state.json';
-
-const OWNER_IDS = new Set([
-  '1470421990744784978',
-  '808786374294896691',
-  '1339727259300397178',
-]);
 
 const BTN_PUBLISH = 'showcase:btn:publish';
 const BTN_MINE = 'showcase:btn:mine';
@@ -53,7 +48,7 @@ interface ShowcaseState {
 }
 
 function isOwner(userId: string): boolean {
-  return OWNER_IDS.has(userId);
+  return Boolean(ownerFor(userId));
 }
 
 function loadState(): ShowcaseState {

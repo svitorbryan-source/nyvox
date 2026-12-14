@@ -20,14 +20,9 @@ import {
 } from 'discord.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { ownerFor } from './owners.ts';
 
 const STATE_FILE = process.env.EVENTS_STATE_PATH?.trim() || './data/events-state.json';
-
-const OWNER_IDS = new Set([
-  '1470421990744784978',
-  '808786374294896691',
-  '1339727259300397178',
-]);
 
 const BTN_REQUEST = 'events:btn:request';
 const BTN_MY_ORDERS = 'events:btn:my_orders';
@@ -65,7 +60,7 @@ interface EventsState {
 }
 
 function isOwner(userId: string): boolean {
-  return OWNER_IDS.has(userId);
+  return Boolean(ownerFor(userId));
 }
 
 function loadState(): EventsState {

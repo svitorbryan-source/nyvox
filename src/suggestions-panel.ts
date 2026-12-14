@@ -20,15 +20,10 @@ import {
 } from 'discord.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { ownerFor } from './owners.ts';
 
 const STATE_FILE =
   process.env.SUGGESTIONS_STATE_PATH?.trim() || './data/suggestions-state.json';
-
-const OWNER_IDS = new Set([
-  '1470421990744784978',
-  '808786374294896691',
-  '1339727259300397178',
-]);
 
 const BTN_SEND = 'suggestions:btn:send';
 const BTN_MINE = 'suggestions:btn:mine';
@@ -59,7 +54,7 @@ interface SuggestionsState {
 }
 
 function isOwner(userId: string): boolean {
-  return OWNER_IDS.has(userId);
+  return Boolean(ownerFor(userId));
 }
 
 function loadState(): SuggestionsState {
