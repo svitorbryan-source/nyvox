@@ -130,7 +130,7 @@ export async function communityInteraction(i:ButtonInteraction|ModalSubmitIntera
   const [action,a,b,c,...extra]=i.customId.slice(prefix.length).split(':');
   if(extra.length)throw new RuleError('Ação inválida.');
   if(i.isButton()&&i.message.author.id!==i.client.user.id)throw new RuleError('Painel inválido.');
-  function panel(kind:Kind,id:string){const p=store.panel(g,kind);if(!p||p.channel!==i.channelId||(!i.isModalSubmit()&&p.message!==id)||(i.isModalSubmit()&&!/^\d{17,20}$/.test(id)))throw new RuleError('Abra o painel atual.');return p;}
+  function panel(kind:Kind,id:string){const p=store.panel(g,kind);if(!p||p.channel!==i.channelId||(!i.isModalSubmit()&&p.message!==id)||(i.isModalSubmit()&&!store.panelMessageValid(g,kind,p.channel,id)))throw new RuleError('Abra o painel atual.');return p;}
   if(i.isButton()&&action==='open'&&(a==='showcase'||a==='sugestoes')&&!b&&!c){panel(a,i.message.id);await i.showModal(communityModal(a,u,i.message.id));return true;}
   if(i.isButton()&&action==='browse'&&(a==='showcase'||a==='sugestoes')&&!b&&!c){panel(a,i.message.id);const recent=store.recent(g,a,channelId);await reply(recent.length?recent.map(p=>'**'+escapeMarkdown(p.title)+'** — [Abrir publicação](https://discord.com/channels/'+g+'/'+p.channel+'/'+p.message+')').join('\n'):'Nenhuma publicação disponível.');return true;}
   if(i.isButton()&&(action==='agenda'||action==='active')&&!a){panel('eventos',i.message.id);
