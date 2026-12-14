@@ -85,7 +85,7 @@ export function rolesInfoPanel(ids:readonly string[]=teamUserIds()){
  part(c,'-# Staff e Gestão identificam os grupos da equipe. Respeite a hierarquia e procure primeiro o responsável direto.');
  return payload(c);
 }
-export async function staffInfoCommand(m:Message<true>,blocked:Blocked,audit:(id:string,g:string,u:string,action:string)=>void,store:StaffInfoStore){
+export async function staffInfoCommand(m:Message<true>,blocked:Blocked,audit:(id:string,g:string,u:string,action:string)=>void,store?:StaffInfoStore){
  if(!staffInfoCommandName(m.content.trim()))return false;
  try{
  authorizePanelPublication(m.author.id,m.member?.permissions.has(P.ManageGuild)??false);
@@ -94,7 +94,7 @@ export async function staffInfoCommand(m:Message<true>,blocked:Blocked,audit:(id
  const me=m.guild.members.me??await m.guild.members.fetchMe();
  if(!m.deletable||!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ManageMessages]))throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens e Gerenciar mensagens.');
  const posted=await c.send({...staffInfoPanel(),nonce:m.id,enforceNonce:true});
- store.set(m.guildId,c.id,posted.id);
+ store?.set(m.guildId,c.id,posted.id);
  audit(m.id,m.guildId,m.author.id,'Painel de informações da staff publicado');
  if(!await removeInvocation(m))await m.author.send(staffPanelNotice('Informações da staff','Painel publicado, mas não consegui apagar o comando.')).catch(()=>{});
  }catch(e){await m.author.send(staffPanelNotice('Não foi possível publicar',e instanceof RuleError?e.message:'Não foi possível publicar as informações.')).catch(()=>{});}
