@@ -227,7 +227,7 @@ export async function refreshCommunityPanels(
     const payload=communityPanel(kind,true);
     if(payload.files.length&&!permissions.has(P.AttachFiles))continue;
     const posted=await channel.send(payload);
-    store.setPanel(guild.id,kind,channel.id,posted.id);
+    store.rotatePanel(guild.id,kind,channel.id,posted.id);
     if(current)await current.delete().catch(()=>{});
     console.log('[Auto-Recovery] Painel comunitário atualizado: '+kind+' / '+guild.id);
    }catch(error){
