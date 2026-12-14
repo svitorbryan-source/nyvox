@@ -162,10 +162,9 @@ export class VoicePanels{
     const image=this.store.image(g.id,kind),file=image?new AttachmentBuilder(image.data,{name:image.name}):undefined;
     if(file&&!channel.permissionsFor(me)?.has(P.AttachFiles))return;
     const payload=kind==='temp'?tempPanel(file):rankPanel(await this.rankRows(g),Date.now(),false,image?.name,file);
-    const posted=await channel.send(payload);
+    const posted=current?await current.edit({...payload,attachments:[]}):await channel.send(payload);
     if(kind==='temp')this.store.temp(g.id,cfg.lobby,cfg.category,channel.id,posted.id);
     else this.store.rank(g.id,channel.id,posted.id);
-    if(current)await current.delete().catch(()=>{});
     restored++;
    };
    if(cfg.panelChannel&&cfg.panelMessage)await restore(cfg.panelChannel,cfg.panelMessage,'temp');
