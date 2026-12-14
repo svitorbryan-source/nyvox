@@ -1,4 +1,3 @@
-import {onClientReady} from './ready.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {ChannelType,ContainerBuilder,Events,MessageFlags,MessageType,PermissionFlagsBits as P} from 'discord.js';
 import type {Client,Guild,GuildMember,Message,TextChannel} from 'discord.js';
