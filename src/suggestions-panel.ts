@@ -4,6 +4,8 @@ import {
   ButtonBuilder,
   ButtonInteraction,
   ButtonStyle,
+  ChannelType,
+  PermissionFlagsBits as P,
   ContainerBuilder,
   MediaGalleryBuilder,
   MediaGalleryItemBuilder,
@@ -54,6 +56,8 @@ interface SuggestionItem {
 
 interface SuggestionsState {
   channelId: string | null;
+  messageId?: string | null;
+  bannerAsset?: string;
   bannerUrl?: string;
   items: SuggestionItem[];
 }
@@ -70,6 +74,8 @@ function loadState(): SuggestionsState {
       ) as Partial<SuggestionsState>;
       return {
         channelId: typeof parsed.channelId === 'string' ? parsed.channelId : null,
+        messageId: typeof parsed.messageId === 'string' ? parsed.messageId : null,
+        bannerAsset: typeof parsed.bannerAsset === 'string' ? parsed.bannerAsset : undefined,
         bannerUrl: typeof parsed.bannerUrl === 'string' ? parsed.bannerUrl : undefined,
         items: Array.isArray(parsed.items) ? parsed.items : [],
       };
@@ -79,6 +85,8 @@ function loadState(): SuggestionsState {
   }
   return {
     channelId: null,
+    messageId: null,
+    bannerAsset: undefined,
     bannerUrl: undefined,
     items: [],
   };
@@ -242,7 +250,9 @@ export async function handleSuggestionsPrefix(message: Message): Promise<boolean
   });
 
   state.channelId = sent.channelId;
-  state.bannerUrl = bannerSource?.startsWith('attachment://') ? undefined : bannerSource;
+  state.messageId = sent.id;
+  state.bannerUrl = attachedImage?.url ?? (customUrl ?? (bannerSource?.startsWith('attachment://') ? undefined : bannerSource));
+  state.bannerAsset = !attachedImage && !customUrl && existsSync('assets/sugestao-banner.png') ? 'assets/sugestao-banner.png' : undefined;
   saveState(state);
 
   await message.reply({
@@ -423,4 +433,38 @@ export async function handleSuggestionsModal(
   });
 
   return true;
+}
+
+
+export async function refreshSuggestionsPanel(client: import('discord.js').Client) {
+  if (!client.isReady() || !state.channelId || !state.messageId) return false;
+  try {
+    const guild = client.guilds.cache.find(g => g.channels.cache.has(state.channelId!));
+    if (!guild) return false;
+    const channel = await guild.channels.fetch(state.channelId, { force: true });
+    if (channel?.type !== ChannelType.GuildText) return false;
+    const me = guild.members.me ?? await guild.members.fetchMe();
+    if (!channel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) return false;
+    const old = await channel.messages.fetch(state.messageId).catch(error => {
+      if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
+      throw error;
+    });
+    if (old && old.author.id !== client.user?.id) return false;
+    const files: AttachmentBuilder[] = [];
+    let banner = state.bannerUrl;
+    if (state.bannerAsset && existsSync(state.bannerAsset)) {
+      const filename = 'sugestao-banner.png';
+      files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
+      banner = 'attachment://' + filename;
+    }
+    const posted = await channel.send({ components: [buildSuggestionsPanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+    state.messageId = posted.id;
+    state.channelId = posted.channelId;
+    saveState(state);
+    if (old) await old.delete().catch(() => {});
+    return true;
+  } catch (error) {
+    console.warn('[Auto-Recovery] Painel de sugestões indisponível: ' + (error instanceof Error ? error.name : 'falha'));
+    return false;
+  }
 }
