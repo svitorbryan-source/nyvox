@@ -131,7 +131,7 @@ export async function refreshSitesPanels(client:Client,store:SitesStore,blocked:
    const channel=await guild.channels.fetch(cfg.channel,{force:true});
    if(channel?.type!==ChannelType.GuildText||channel.guildId!==guild.id)continue;
    const me=guild.members.me??await guild.members.fetchMe();
-   if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.ManageMessages]))continue;
+   if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
    const old=await channel.messages.fetch(cfg.message).catch(error=>{
     if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;
     throw error;
