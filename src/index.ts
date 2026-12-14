@@ -1554,6 +1554,26 @@ const communityTimer=setInterval(()=>{void tickCommunity(client,community,commun
 const changelogTimer=setInterval(()=>{if(client.isReady())void autoChangelogs(client,changelogs);},120000);changelogTimer.unref();
 onClientReady(client,()=>{void autoChangelogs(client,changelogs);});
 onClientReady(client,()=>{void tickCommunity(client,community,communityBlocked);});
-client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
+client.on(Events.Error,(error)=>console.error('Erro na conexão com o Discord:',error instanceof Error?error.message:'erro desconhecido'));
+client.on(Events.ShardDisconnect,(event,shardId)=>console.error('[Gateway] shard '+shardId+' desconectado; código='+event.code));
+client.on(Events.ShardReconnecting,(shardId)=>console.warn('[Gateway] reconectando shard '+shardId+'.'));
+client.on(Events.ShardResume,(shardId,replayedEvents)=>console.log('[Gateway] shard '+shardId+' reconectado; eventos recuperados='+replayedEvents+'.'));
+client.on(Events.ShardError,(error,shardId)=>console.error('[Gateway] erro no shard '+shardId+': '+(error instanceof Error?error.message:'erro desconhecido')));
+let gatewayWatchdogStarted=false;
+client.once(Events.ClientReady,()=>{
+ if(gatewayWatchdogStarted)return;
+ gatewayWatchdogStarted=true;
+ let unavailableSince:number|undefined;
+ const gatewayWatchdog=setInterval(()=>{
+  if(client.isReady()){unavailableSince=undefined;return;}
+  unavailableSince??=Date.now();
+  const unavailableFor=Date.now()-unavailableSince;
+  if(unavailableFor>=120000){
+   console.error('[Gateway] conexão indisponível por 120 segundos; encerrando processo para o Railway reiniciar o Nyvox.');
+   clearInterval(gatewayWatchdog);
+   process.exit(1);
+  }
+ },15000);
+});
 for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);clearInterval(changelogTimer);clearInterval(bannerPanelTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffInfo.close();toolPanels.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
 try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);clearInterval(bannerPanelTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
