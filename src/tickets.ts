@@ -394,7 +394,7 @@ export async function provisionTicketPanel(client:import('discord.js').Client,st
   if(!category.permissionsFor(me)?.has([P.ViewChannel,P.ManageChannels,P.ManageRoles]))throw new RuleError('Nyvox sem permissão na categoria privada de Tickets.');
   const old=store.config(g.id);
   const history=await panel.messages.fetch({limit:100});
-  const matches=history.filter(msg=>msg.author.id===client.user?.id&&JSON.stringify(msg.components.map(x=>x.toJSON())).includes('nyvox:ticket:open')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
+  const matches=[...history.values()].filter(msg=>msg.author.id===client.user?.id&&JSON.stringify(msg.components.map(x=>x.toJSON())).includes('nyvox:ticket:open')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
   const previous=old?.panel===panel.id?await panel.messages.fetch(old.message).catch(()=>null):null;
   const canonical=previous?.author.id===client.user?.id?previous:matches[0]??null;
   const legacy=await panel.messages.fetch('1581935353286365305').catch(()=>null);
@@ -427,7 +427,7 @@ export async function refreshTicketPanels(client:import('discord.js').Client,sto
    });
    if(prev&&prev.author.id!==client.user?.id)continue;
    const history=await ch.messages.fetch({limit:100});
-   const matches=history.filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes('nyvox:ticket:open')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
+   const matches=[...history.values()].filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes('nyvox:ticket:open')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
    const canonical=prev??matches[0]??null;
    const msg=await publishTicketPanel(g,ch,canonical,store);
    store.configure({...config,message:msg.id});
