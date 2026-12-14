@@ -1097,12 +1097,12 @@ async function settleGiveaways(){
   finally{running=false;}
 }
 const stopAutoRecovery=startAutoRecovery(client,[
- {name:'painéis de tickets',run:()=>refreshTicketPanels(client,tickets)},
- {name:'painéis comunitários',run:()=>refreshCommunityPanels(client,community,communityBlocked)},
- {name:'central da staff',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
- {name:'painel de vagas e formulário de candidatura',run:()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
- {name:'painéis TempVoice e Call Rank',run:()=>voicePanels.refreshPanels(client)},
- {name:'publicações de atualização',run:()=>autoChangelogs(client,changelogs)},
+ {name:'ticket panels',run:()=>refreshTicketPanels(client,tickets)},
+ {name:'community panels',run:()=>refreshCommunityPanels(client,community,communityBlocked)},
+ {name:'staff panel',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
+ {name:'recruitment application panel',run:()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
+ {name:'TempVoice and Call Rank panels',run:()=>voicePanels.refreshPanels(client)},
+ {name:'automatic changelog posts',run:()=>autoChangelogs(client,changelogs)},
 ]);
 const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
