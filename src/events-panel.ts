@@ -573,11 +573,11 @@ export async function refreshEventsPanel(client: import('discord.js').Client) {
               banner = 'attachment://' + filename;
             }
             if (!files.length || permissions.has(P.AttachFiles)) {
-              const posted = await channel.send({ components: [buildEventsPanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+              const payload = { components: [buildEventsPanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
+              const posted = old ? await old.edit({ ...payload, attachments: [] }) : await channel.send(payload);
               state.messageId = posted.id;
               state.channelId = posted.channelId;
               saveState(state);
-              if (old) await old.delete().catch(() => {});
               updated = true;
             }
           }
@@ -604,10 +604,10 @@ export async function refreshEventsPanel(client: import('discord.js').Client) {
               '### Canal de Pedidos Pendentes',
               `Pedidos enviados em **Pedir Evento** aparecerão aqui em <#${state.pendingChannelId}>.`,
             ].join('\\n')));
-            const posted = await channel.send({ components: [panel], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+            const payload = { components: [panel], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
+            const posted = old ? await old.edit({ ...payload, attachments: [] }) : await channel.send(payload);
             state.pendingMessageId = posted.id;
             saveState(state);
-            if (old) await old.delete().catch(() => {});
             updated = true;
           }
         }
