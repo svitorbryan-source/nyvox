@@ -6,6 +6,7 @@ import {serverPanelPayload} from './server-tools.ts';
 import {automationPanel} from './automation.ts';
 import {microbitPanel} from './microbit.ts';
 import {authorizePanelPublication} from './owners.ts';
+import type {ToolPanelStore} from './panel-registry.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import {RuleError} from './economy.ts';
 import {StudioStore,kinds,template,validateDraft} from './studio-store.ts';
@@ -80,13 +81,35 @@ const answer=(i:StudioInteraction,p:ReturnType<typeof payload>)=>i.reply({...p,f
 function selected(i:StudioInteraction){if(!i.isStringSelectMenu()||i.values.length!==1)throw new RuleError('Seleção inválida.');return i.values[0];}
 const locks=new Set<string>();
 export class Studio{
- private store:StudioStore;private blocked:(g:string,c:string)=>boolean;
- constructor(store:StudioStore,blocked:(g:string,c:string)=>boolean){this.store=store;this.blocked=blocked;}
+ private store:StudioStore;private blocked:(g:string,c:string)=>boolean;private panels?:ToolPanelStore;
+ constructor(store:StudioStore,blocked:(g:string,c:string)=>boolean,panels?:ToolPanelStore){this.store=store;this.blocked=blocked;this.panels=panels;}
  close(){this.store.close();}
+ async refreshPanels(client:import('discord.js').Client){
+  if(!client.isReady())return 0;
+  let refreshed=0;
+  for(const guild of client.guilds.cache.values()){
+   for(const pub of this.store.allPublications(guild.id)){
+    if(this.blocked(guild.id,pub.channel))continue;
+    try{
+     const channel=await guild.channels.fetch(pub.channel,{force:true});
+     if(channel?.type!==ChannelType.GuildText)continue;
+     const me=guild.members.me??await guild.members.fetchMe();
+     if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
+     const old=await channel.messages.fetch(pub.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
+     if(old&&old.author.id!==client.user?.id)continue;
+     const posted=await channel.send(renderDraft(pub.draft,pub.id,false,true));
+     this.store.updatePublicationMessage(guild.id,pub.id,channel.id,posted.id);
+     if(old)await old.delete().catch(()=>{});
+     refreshed++;
+    }catch(error){console.warn('[Auto-Recovery] Publicação Studio indisponível: '+(error instanceof Error?error.name:'falha'));}
+   }
+  }
+  return refreshed;
+ }
  async command(m:Message<true>){
   const text=m.content.trim();
   if(/^\.painel\s+ferramentas$/i.test(text)){
-   try{authorizePanelPublication(m.author.id,m.member?.permissions.has(P.ManageGuild)??false);if(this.blocked(m.guildId,m.channelId)||m.channel.type!==ChannelType.GuildText||!m.channel.permissionsFor(m.guild.roles.everyone)?.has(P.ViewChannel))throw new RuleError('Use um canal público de texto.');if(!m.deletable)throw new RuleError('Conceda Gerenciar mensagens ao Nyvox.');await m.channel.send(toolsPanel(m.channel.permissionsFor(m.client.user.id)?.has(P.AttachFiles)??false));if(!await removeInvocation(m))await m.author.send(staffPanelNotice('Painel publicado','Não consegui apagar o comando.')).catch(()=>{});}catch(e){await m.author.send(staffPanelNotice('Não foi possível publicar',e instanceof RuleError?e.message:'Confira as permissões.')).catch(()=>{});}return true;
+   try{authorizePanelPublication(m.author.id,m.member?.permissions.has(P.ManageGuild)??false);if(this.blocked(m.guildId,m.channelId)||m.channel.type!==ChannelType.GuildText||!m.channel.permissionsFor(m.guild.roles.everyone)?.has(P.ViewChannel))throw new RuleError('Use um canal público de texto.');if(!m.deletable)throw new RuleError('Conceda Gerenciar mensagens ao Nyvox.');const posted=await m.channel.send(toolsPanel(m.channel.permissionsFor(m.client.user.id)?.has(P.AttachFiles)??false));this.panels?.set(m.guildId,'tools',m.channelId,posted.id);if(!await removeInvocation(m))await m.author.send(staffPanelNotice('Painel publicado','Não consegui apagar o comando.')).catch(()=>{});}catch(e){await m.author.send(staffPanelNotice('Não foi possível publicar',e instanceof RuleError?e.message:'Confira as permissões.')).catch(()=>{});}return true;
   }
   const match=/^\.studio\s+([a-z0-9-]{1,24})$/i.exec(text);if(!match)return false;
   const pub=this.store.command(m.guildId,match[1].toLowerCase());if(!pub)return false;
