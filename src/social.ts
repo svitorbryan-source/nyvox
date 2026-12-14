@@ -169,7 +169,7 @@ export class Social{
  if(kind==='reviewform'&&i.isModalSubmit()){
  if(i.user.id!==user)throw new RuleError('Este formulário pertence a outro membro.');
  const panel=this.store.reviewPanel(i.guildId);
- if(!panel||!this.store.reviewPanelValid(i.guildId,i.channelId,panelId))throw new RuleError('Abra o painel de avaliações atual.');
+ if(!panel||!i.channelId||!this.store.reviewPanelValid(i.guildId,i.channelId,panelId))throw new RuleError('Abra o painel de avaliações atual.');
  const key=i.guildId+':'+user;
  if(this.feedbackBusy.has(key))throw new RuleError('Avaliação em processamento.');this.feedbackBusy.add(key);
  try{
