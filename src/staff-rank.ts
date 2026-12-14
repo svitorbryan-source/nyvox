@@ -109,7 +109,7 @@ export class StaffRank{
  }
  private async removeOld(g:Guild,cfg:Config,me:GuildMember){
   const c=await g.channels.fetch(cfg.channel).catch(()=>null);
-  if(c?.type===ChannelType.GuildText){const m=await c.messages.fetch(cfg.message).catch(()=>null);if(m?.author.id===me.id)await m.delete().catch(()=>{});}
+  if(c?.type===ChannelType.GuildText){const m=await c.messages.fetch(cfg.message).catch(()=>null);if(m?.author.id===me.id)if(m)await m.delete().catch(()=>{});}
  }
  async command(m:Message<true>){
   const match=/^\.\s*rank\s+staff(?:\s+([\s\S]*))?$/i.exec(m.content.trim());if(!match)return false;
