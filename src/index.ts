@@ -1136,15 +1136,16 @@ const stopAutoRecovery=startAutoRecovery(client,[
       ['appbuilder','nyvox:app:create'],['videoai','nyvox:media:video'],
      ];
      for(const candidate of channels.values()){
-      if(candidate.type!==ChannelType.GuildText||!/painel|tools|ferramenta|staff/i.test(candidate.name))continue;
+      if(!candidate||candidate.type!==ChannelType.GuildText||!/painel|tools|ferramenta|staff/i.test(candidate.name))continue;
+      const textChannel=candidate;
       const missing=markers.filter(([kind])=>!toolPanels.get(guild.id,kind));
       if(!missing.length)break;
       const me=guild.members.me??await guild.members.fetchMe();
-      if(!candidate.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.ReadMessageHistory]))continue;
-      const recent=await candidate.messages.fetch({limit:50});
+      if(!textChannel.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.ReadMessageHistory]))continue;
+      const recent=await textChannel.messages.fetch({limit:50});
       for(const [kind,marker] of missing){
        const legacy=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components).includes(marker));
-       if(legacy)toolPanels.set(guild.id,kind,candidate.id,legacy.id);
+       if(legacy)toolPanels.set(guild.id,kind,textChannel.id,legacy.id);
       }
      }
     }catch(error){console.warn('[Auto-Recovery] Migração do painel de ferramentas indisponível: '+(error instanceof Error?error.name:'falha'));}
