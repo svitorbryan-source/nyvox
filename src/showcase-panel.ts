@@ -22,6 +22,7 @@ import {
 } from 'discord.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { upsertOwnedPanel } from './panel-upsert.ts';
 
 const STATE_FILE =
   process.env.SHOWCASE_STATE_PATH?.trim() || './data/showcase-state.json';
@@ -244,14 +245,20 @@ export async function handleShowcasePrefix(message: Message): Promise<boolean> {
   }
 
   const container = buildShowcasePanel(bannerSource);
-  const sent = await (message.channel as TextChannel).send({
-    components: [container],
-    files,
-    flags: MessageFlags.IsComponentsV2,
-  });
+  const posted = await upsertOwnedPanel(
+    message.channel as TextChannel,
+    'showcase:btn:publish',
+    state.messageId,
+    {
+      components: [container],
+      files,
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    },
+  );
 
-  state.channelId = sent.channelId;
-  state.messageId = sent.id;
+  state.channelId = posted.channelId;
+  state.messageId = posted.id;
   saveState(state);
 
   await message.reply({
@@ -385,16 +392,8 @@ export async function refreshShowcasePanel(client: import('discord.js').Client) 
     }
     if (!guild || !channel) return false;
     const me = guild.members.me ?? await guild.members.fetchMe();
-    if (!channel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) return false;
-    let old = state.messageId ? await channel.messages.fetch(state.messageId).catch(error => {
-      if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
-      throw error;
-    }) : null;
-    if (!state.messageId) {
-      const recent = await channel.messages.fetch({ limit: 100 });
-      old = recent.find(message => message.author.id === client.user?.id && JSON.stringify(message.components).includes('showcase:btn:publish')) ?? null;
-    }
-    if (old && old.author.id !== client.user?.id) return false;
+    const permissions = channel.permissionsFor(me);
+    if (!permissions?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) return false;
     const files: AttachmentBuilder[] = [];
     let banner = state.bannerUrl;
     if (state.bannerAsset && existsSync(state.bannerAsset)) {
@@ -402,9 +401,13 @@ export async function refreshShowcasePanel(client: import('discord.js').Client) 
       files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
       banner = 'attachment://' + filename;
     }
-    if (files.length && !channel.permissionsFor(me)?.has(P.AttachFiles)) return false;
-    const payload = { components: [buildShowcasePanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
-    const posted = old ? await old.edit({ ...payload, attachments: [] }) : await channel.send(payload);
+    if (files.length && !permissions.has(P.AttachFiles)) return false;
+    const posted = await upsertOwnedPanel(channel, 'showcase:btn:publish', state.messageId, {
+      components: [buildShowcasePanel(banner)],
+      files,
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
     state.messageId = posted.id;
     state.channelId = posted.channelId;
     saveState(state);
