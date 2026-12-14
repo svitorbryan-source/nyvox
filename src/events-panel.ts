@@ -312,7 +312,7 @@ export async function handleEventsPrefix(message: Message): Promise<boolean> {
     state.bannerAsset = undefined;
     state.bannerUrl = customUrl;
   } else if ((!state.bannerAsset || !existsSync(state.bannerAsset)) && !state.bannerUrl) {
-    state.bannerAsset = existsSync('assets/eventos-banner.png') ? 'assets/eventos-banner.png' : undefined;
+    state.bannerAsset = existsSync('assets/nyvox-eventos.png') ? 'assets/nyvox-eventos.png' : undefined;
   }
 
   if (state.bannerAsset && existsSync(state.bannerAsset)) {
