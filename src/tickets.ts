@@ -374,8 +374,7 @@ async function publishTicketPanel(g:Guild,panel:TextChannel,prev:import('discord
  const payload=ticketPanel(g.name,g.iconURL({size:128})??g.client.user.displayAvatarURL({size:128}),false,raw&&format?{name:'ticket-nyvox.'+format,attachment:raw}:undefined);
  if(prev){
   // Migrate a known bot-authored message from embeds to Components V2.
-  try{return await prev.edit({...payload,content:null,embeds:[],attachments:[]});}
-  catch{const fresh=await panel.send(payload);await prev.delete().catch(()=>{});return fresh;}
+  return prev.edit({...payload,content:null,embeds:[],attachments:[]});
  }
  return panel.send(payload);
 }
