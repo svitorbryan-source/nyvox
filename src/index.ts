@@ -1445,6 +1445,16 @@ async function settleGiveaways(){
   }catch{console.error('Falha ao consultar sorteios.');}
   finally{running=false;}
 }
+const toolPanelMarkers:Record<ToolPanelKind,string>={
+ tools:'studio:home',
+ microbit:'nyvox:microbit:examples',
+ criarservidor:'nyvox:server:open:build',
+ automation:'nyvox:automation:models',
+ cloud:'nyvox:cloud:create',
+ rich:'nyvox:rich:configure',
+ appbuilder:'nyvox:app:create',
+ videoai:'nyvox:media:video',
+};
 const panelRefreshTasks: Array<{name:string;run:()=>Promise<number|{updated:number;failed:number}>}> = [
  {name:'ticket panels',run:()=>refreshTicketPanels(client,tickets)},
  {name:'Showcase (mensagem principal)',run:async()=>await refreshShowcasePanel(client)?1:0},
@@ -1464,14 +1474,9 @@ const panelRefreshTasks: Array<{name:string;run:()=>Promise<number|{updated:numb
    if(!client.isReady())return {updated,failed};
    for(const guild of client.guilds.cache.values()){
     if(migratedToolPanelGuilds.has(guild.id))continue;
-    migratedToolPanelGuilds.add(guild.id);
     try{
      const channels=await guild.channels.fetch();
-     const markers:Array<[ToolPanelKind,string]>=[
-      ['tools','studio:home'],['microbit','nyvox:microbit:examples'],['criarservidor','nyvox:server:open:build'],
-      ['automation','nyvox:automation:models'],['cloud','nyvox:cloud:create'],['rich','nyvox:rich:configure'],
-      ['appbuilder','nyvox:app:create'],['videoai','nyvox:media:video'],
-     ];
+     const markers=Object.entries(toolPanelMarkers) as Array<[ToolPanelKind,string]>;
      for(const candidate of channels.values()){
       if(!candidate||candidate.type!==ChannelType.GuildText||!/painel|tools|ferramenta|staff/i.test(candidate.name))continue;
       const textChannel=candidate as import('discord.js').TextChannel;
@@ -1485,6 +1490,7 @@ const panelRefreshTasks: Array<{name:string;run:()=>Promise<number|{updated:numb
        if(legacy)toolPanels.set(guild.id,kind,textChannel.id,legacy.id);
       }
      }
+     migratedToolPanelGuilds.add(guild.id);
     }catch(error){failed++;console.warn('[Auto-Recovery] Migração do painel de ferramentas indisponível: '+(error instanceof Error?error.name:'falha'));}
    }
    for(const cfg of toolPanels.configs()){
@@ -1496,6 +1502,7 @@ const panelRefreshTasks: Array<{name:string;run:()=>Promise<number|{updated:numb
      const permissions=channel.permissionsFor(me);
      if(!permissions?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]))continue;
      const recent=await channel.messages.fetch({limit:100});
+     const marker=toolPanelMarkers[cfg.kind];
      const matches=[...recent.values()].filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes(marker)).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
      let old=await channel.messages.fetch(cfg.message).catch((error:unknown)=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
      if(!old)old=matches[0]??null;
@@ -1538,6 +1545,8 @@ async function refreshBannerPanels(){
   console.log('[Painéis] Verificação automática concluída: '+result.updated+' atualizados; '+result.failed+' falhas em '+result.total+' rotinas.');
  }catch(error){console.warn('[Painéis] Verificação automática parcial: '+(error instanceof Error?error.name:'falha'));}
 }
+// A primeira reconciliação ocorre após o Gateway ficar pronto; depois, a cada 10 minutos.
+onClientReady(client,()=>{void refreshBannerPanels();});
 const bannerPanelTimer=setInterval(()=>{void refreshBannerPanels();},600000);
 bannerPanelTimer.unref();
 const timer=setInterval(()=>{void settleGiveaways();},15000);
