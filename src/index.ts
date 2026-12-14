@@ -361,23 +361,26 @@ client.on(Events.InteractionCreate, async (i) => {
         profile = (await biox.profile(i.user.id))?.username;
       } catch {}
       const url = dashboardUrl(db, i.guildId, i.user.id, profile);
-      await i.editReply({
-        embeds: [
-          embed(
-            '💜 Painel disponível',
-            'Cópia de consulta dos seus dados deste servidor, válida por 10 minutos. Não compartilhe o link. Para atualizar, use .dashboard novamente.'
-          ),
-        ],
-        components: [
-          new ActionRowBuilder<ButtonBuilder>().addComponents(
-            new ButtonBuilder()
-              .setURL(url)
-              .setLabel('Visualizar painel')
-              .setStyle(ButtonStyle.Link)
-          ),
-        ],
-        allowedMentions: { parse: [] },
-      });
+      await i.editReply(
+        v2Edit(
+          containerPayload(
+            [
+              embed(
+                '💜 Painel disponível',
+                'Cópia de consulta dos seus dados deste servidor, válida por 10 minutos. Não compartilhe o link. Para atualizar, use .dashboard novamente.'
+              ),
+            ],
+            [
+              new ActionRowBuilder<ButtonBuilder>().addComponents(
+                new ButtonBuilder()
+                  .setURL(url)
+                  .setLabel('Visualizar painel')
+                  .setStyle(ButtonStyle.Link)
+              ),
+            ]
+          )
+        )
+      );
     } catch (e) {
       const content =
         e instanceof RuleError
@@ -765,16 +768,18 @@ client.on(Events.InteractionCreate, async (i) => {
           i.commandName
         )
       )
-        await i.editReply({ embeds: [embed('Não foi possível concluir', content)] });
+        await i.editReply(
+          v2Edit(containerPayload([embed('Não foi possível concluir', content)]))
+        );
       else if (i.replied || i.deferred)
         await i.followUp({
-          embeds: [embed('Não foi possível concluir', content)],
-          flags: MessageFlags.Ephemeral,
+          ...containerPayload([embed('Não foi possível concluir', content)]),
+          flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
         });
       else
         await i.reply({
-          embeds: [embed('Não foi possível concluir', content)],
-          flags: MessageFlags.Ephemeral,
+          ...containerPayload([embed('Não foi possível concluir', content)]),
+          flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
         });
     } catch {
       console.error('Não foi possível responder à interação.');
@@ -1021,7 +1026,7 @@ client.on(Events.MessageCreate, async (m) => {
     if(parsed.name==='participar'&&parsed.code)void refreshGiveaway(m.guildId,parsed.code);
   } catch(e) {
     if(!(e instanceof RuleError)) console.error('Falha no comando de prefixo:',e instanceof Error?e.name:'Erro');
-    try {await commandReply(m,{embeds:[embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')],allowedMentions:{parse:[],repliedUser:false}});}
+    try {await commandReply(m,{...containerPayload([embed('Não foi possível concluir',e instanceof RuleError?e.message:'Tente novamente em instantes.')]),allowedMentions:{parse:[],repliedUser:false}});}
     catch {console.error('Não foi possível responder à mensagem.');}
   } finally {
     if(!await cleanupInvocation(m)&&silentCommandOwner(m.author.id)&&isKnownPrefixCommand(m.content))console.warn('Nyvox: comando não apagado; confira Gerenciar mensagens e permissões do canal.');
