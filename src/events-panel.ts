@@ -506,18 +506,69 @@ export async function handleEventsModal(interaction: ModalSubmitInteraction): Pr
     flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
   });
 
+  return true;
+}
+
+
+export async function refreshEventsPanel(client: import('discord.js').Client) {
+  if (!client.isReady()) return false;
+  let updated = false;
+  const locate = async (id: string) => {
+    for (const candidate of client.guilds.cache.values()) {
+      const found = await candidate.channels.fetch(id, { force: true }).catch(() => null);
+      if (found?.type === ChannelType.GuildText) return { guild: candidate, channel: found };
+    }
+    return null;
+  };
+
+  if (state.channelId) {
+    try {
+      const located = await locate(state.channelId);
+      if (located) {
+        const { guild, channel } = located;
+        const me = guild.members.me ?? await guild.members.fetchMe();
+        const permissions = channel.permissionsFor(me);
+        if (permissions?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) {
+          let old = state.messageId ? await channel.messages.fetch(state.messageId).catch(error => {
+            if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
+            throw error;
+          }) : null;
+          if (!state.messageId) {
+            const recent = await channel.messages.fetch({ limit: 100 });
+            old = recent.find(message => message.author.id === client.user?.id && JSON.stringify(message.components).includes('events:btn:request')) ?? null;
+          }
+          if (!old || old.author.id === client.user?.id) {
+            const files: AttachmentBuilder[] = [];
+            let banner = state.bannerUrl;
+            if (state.bannerAsset && existsSync(state.bannerAsset)) {
+              const filename = 'eventos-banner.png';
+              files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
+              banner = 'attachment://' + filename;
+            }
+            if (!files.length || permissions.has(P.AttachFiles)) {
+              const posted = await channel.send({ components: [buildEventsPanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+              state.messageId = posted.id;
+              state.channelId = posted.channelId;
+              saveState(state);
+              if (old) await old.delete().catch(() => {});
+              updated = true;
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('[Auto-Recovery] Painel de eventos indisponível: ' + (error instanceof Error ? error.name : 'falha'));
+    }
+  }
+
   if (state.pendingChannelId && state.pendingMessageId) {
     try {
-      let pendingGuild: import('discord.js').Guild | undefined;
-      let pendingChannel: TextChannel | null = null;
-      for (const candidate of client.guilds.cache.values()) {
-        const found = await candidate.channels.fetch(state.pendingChannelId, { force: true }).catch(() => null);
-        if (found?.type === ChannelType.GuildText) { pendingGuild = candidate; pendingChannel = found; break; }
-      }
-      if (pendingGuild && pendingChannel) {
-        const me = pendingGuild.members.me ?? await pendingGuild.members.fetchMe();
-        if (pendingChannel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) {
-          const old = await pendingChannel.messages.fetch(state.pendingMessageId).catch(error => {
+      const located = await locate(state.pendingChannelId);
+      if (located) {
+        const { guild, channel } = located;
+        const me = guild.members.me ?? await guild.members.fetchMe();
+        if (channel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) {
+          const old = await channel.messages.fetch(state.pendingMessageId).catch(error => {
             if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
             throw error;
           });
@@ -526,10 +577,11 @@ export async function handleEventsModal(interaction: ModalSubmitInteraction): Pr
               '### Canal de Pedidos Pendentes',
               `Pedidos enviados em **Pedir Evento** aparecerão aqui em <#${state.pendingChannelId}>.`,
             ].join('\\n')));
-            const posted = await pendingChannel.send({ components: [panel], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+            const posted = await channel.send({ components: [panel], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
             state.pendingMessageId = posted.id;
             saveState(state);
             if (old) await old.delete().catch(() => {});
+            updated = true;
           }
         }
       }
@@ -537,47 +589,5 @@ export async function handleEventsModal(interaction: ModalSubmitInteraction): Pr
       console.warn('[Auto-Recovery] Painel de pedidos pendentes indisponível: ' + (error instanceof Error ? error.name : 'falha'));
     }
   }
-  return true;
-}
-
-
-export async function refreshEventsPanel(client: import('discord.js').Client) {
-  if (!client.isReady() || !state.channelId) return false;
-  try {
-    let guild: import('discord.js').Guild | undefined;
-    let channel: TextChannel | null = null;
-    for (const candidate of client.guilds.cache.values()) {
-      const found = await candidate.channels.fetch(state.channelId, { force: true }).catch(() => null);
-      if (found?.type === ChannelType.GuildText) { guild = candidate; channel = found; break; }
-    }
-    if (!guild || !channel) return false;
-    const me = guild.members.me ?? await guild.members.fetchMe();
-    if (!channel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) return false;
-    let old = state.messageId ? await channel.messages.fetch(state.messageId).catch(error => {
-      if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
-      throw error;
-    }) : null;
-    if (!state.messageId) {
-      const recent = await channel.messages.fetch({ limit: 100 });
-      old = recent.find(message => message.author.id === client.user?.id && JSON.stringify(message.components).includes('events:btn:request')) ?? null;
-    }
-    if (old && old.author.id !== client.user?.id) return false;
-    const files: AttachmentBuilder[] = [];
-    let banner = state.bannerUrl;
-    if (state.bannerAsset && existsSync(state.bannerAsset)) {
-      const filename = 'eventos-banner.png';
-      files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
-      banner = 'attachment://' + filename;
-    }
-    if (files.length && !channel.permissionsFor(me)?.has(P.AttachFiles)) return false;
-    const posted = await channel.send({ components: [buildEventsPanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
-    state.messageId = posted.id;
-    state.channelId = posted.channelId;
-    saveState(state);
-    if (old) await old.delete().catch(() => {});
-    return true;
-  } catch (error) {
-    console.warn('[Auto-Recovery] Painel de eventos indisponível: ' + (error instanceof Error ? error.name : 'falha'));
-    return false;
-  }
+  return updated;
 }
