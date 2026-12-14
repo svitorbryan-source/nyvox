@@ -1535,7 +1535,12 @@ async function refreshBannerPanels(){
   results.push(['Vagas',vacancies]);
   const voice=await voicePanels.refreshPanels(client);
   results.push(['TempVoice e Rank Voice',voice]);
-  console.log('[Banners] Atualização automática concluída: '+results.map(([name,count])=>name+'='+count).join('; '));
+  for(const [name,kind] of [['Showcase','showcase'],['Sugestões','sugestoes'],['Eventos','eventos']] as const){
+   const result=await refreshCommunityPanels(client,community,communityBlocked,[kind]);
+   results.push([name,result.updated]);
+   if(result.failed)console.warn('[Painéis] '+name+': '+result.failed+' falha(s) na atualização automática.');
+  }
+  console.log('[Painéis] Atualização automática de 10 minutos concluída: '+results.map(([name,count])=>name+'='+count).join('; '));
  }catch(error){
   console.warn('[Banners] Atualização automática parcial: '+(error instanceof Error?error.name:'falha'));
  }finally{panelRefreshBusy=false;}
