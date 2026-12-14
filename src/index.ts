@@ -1,6 +1,7 @@
 import { containerPayload, v2Edit } from './container-view.ts';
 import {
   Client,
+  ChannelType,
   Events,
   REST,
   Routes,
@@ -869,9 +870,9 @@ client.on(Events.MessageCreate, async (m) => {
       if (m.guildId) toolPanels.set(m.guildId, panelKind, m.channelId, posted.id);
       if (previous && (previous.channel !== m.channelId || previous.message !== posted.id)) {
         const oldChannel = await m.guild.channels.fetch(previous.channel).catch(() => null);
-        if (oldChannel?.isTextBased() && 'messages' in oldChannel) {
+        if (oldChannel?.type === ChannelType.GuildText) {
           const oldMessage = await oldChannel.messages.fetch(previous.message).catch(() => null);
-          if (oldMessage?.author.id === client.user?.id) await oldMessage.delete().catch(() => {});
+          if (oldMessage && oldMessage.author.id === client.user?.id) await oldMessage.delete().catch(() => {});
         }
       }
       if (!(await removeInvocation(m))) {
@@ -1130,7 +1131,7 @@ const stopAutoRecovery=startAutoRecovery(client,[
      const me=guild.members.me??await guild.members.fetchMe();
      const permissions=channel.permissionsFor(me);
      if(!permissions?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]))continue;
-     const old=await channel.messages.fetch(cfg.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
+     const old=await channel.messages.fetch(cfg.message).catch((error:unknown)=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
      if(old&&old.author.id!==client.user?.id)continue;
      const attach=permissions.has(PermissionFlagsBits.AttachFiles);
      const payload:any=cfg.kind==='microbit'?microbitPanel(true):cfg.kind==='criarservidor'?serverPanelPayload(true):cfg.kind==='automation'?automationPanel(true):cfg.kind==='cloud'?cloudPanel(true):cfg.kind==='rich'?richPanel(true):cfg.kind==='appbuilder'?appBuilderPanel(true):mediaStudioPanel();
