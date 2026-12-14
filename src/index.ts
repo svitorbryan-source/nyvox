@@ -889,17 +889,17 @@ async function restoreKnownLegacyPanels(guild: Guild): Promise<LegacyPanelRecove
     add(name, () => community.setPanel(guildId, kind, panel.channel, panel.message));
   }
   const events = verified.get('Eventos');
-  if (events && !restored.includes('Eventos') && !skipped.includes('Eventos: configuração existente preservada')) {
+  if (events) {
     if (restoreEventsPanelLocation(events.channel, events.message)) restored.push('Eventos (estado)');
     else skipped.push('Eventos: estado já configurado; preservado');
   }
   const suggestions = verified.get('Sugestões');
-  if (suggestions && !restored.includes('Sugestões') && !skipped.includes('Sugestões: configuração existente preservada')) {
+  if (suggestions) {
     if (restoreSuggestionsPanelLocation(suggestions.channel, suggestions.message)) restored.push('Sugestões (estado)');
     else skipped.push('Sugestões: estado já configurado; preservado');
   }
   const showcase = verified.get('Showcase');
-  if (showcase && !restored.includes('Showcase') && !skipped.includes('Showcase: configuração existente preservada')) {
+  if (showcase) {
     if (restoreShowcasePanelLocation(showcase.channel, showcase.message)) restored.push('Showcase (estado)');
     else skipped.push('Showcase: estado já configurado; preservado');
   }
