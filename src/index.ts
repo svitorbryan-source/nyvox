@@ -22,6 +22,7 @@ import { TicketStore } from './ticket-store.ts';
 import { ticketInteraction, refreshTicketPanels, ticketPanelPrefix } from './tickets.ts';
 import {
   ChangelogStore,
+  autoChangelogs,
   changelogInteraction,
   manualChangelog,
 } from './changelog.ts';
@@ -1204,7 +1205,9 @@ const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
 onClientReady(client,()=>{void settleGiveaways();});
 const communityTimer=setInterval(()=>{void tickCommunity(client,community,communityBlocked);void tickRequests(client,requests,communityBlocked);},30000);communityTimer.unref();
+const changelogTimer=setInterval(()=>{if(client.isReady())void autoChangelogs(client,changelogs);},120000);changelogTimer.unref();
+onClientReady(client,()=>{void autoChangelogs(client,changelogs);});
 onClientReady(client,()=>{void tickCommunity(client,community,communityBlocked);});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffInfo.close();toolPanels.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);clearInterval(changelogTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffInfo.close();toolPanels.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
 try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
