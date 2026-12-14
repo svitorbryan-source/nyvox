@@ -1457,6 +1457,24 @@ async function refreshAllPanels(){
  return {total:panelRefreshTasks.length,updated,failed,failures};
 }
 ;
+async function refreshBannerPanels(){
+ if(panelRefreshBusy||!client.isReady())return;
+ panelRefreshBusy=true;
+ const results:Array<[string,number]>=[];
+ try{
+  const ticketsResult=await refreshTicketPanels(client,tickets);
+  results.push(['Tickets',ticketsResult.updated]);
+  const vacancies=await refreshRecruitmentPanels(client,recruitment,communityBlocked);
+  results.push(['Vagas',vacancies]);
+  const voice=await voicePanels.refreshPanels(client);
+  results.push(['TempVoice e Rank Voice',voice]);
+  console.log('[Banners] Atualização automática concluída: '+results.map(([name,count])=>name+'='+count).join('; '));
+ }catch(error){
+  console.warn('[Banners] Atualização automática parcial: '+(error instanceof Error?error.name:'falha'));
+ }finally{panelRefreshBusy=false;}
+}
+const bannerPanelTimer=setInterval(()=>{void refreshBannerPanels();},600000);
+bannerPanelTimer.unref();
 const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
 onClientReady(client,()=>{void settleGiveaways();});
@@ -1465,5 +1483,5 @@ const changelogTimer=setInterval(()=>{if(client.isReady())void autoChangelogs(cl
 onClientReady(client,()=>{void autoChangelogs(client,changelogs);});
 onClientReady(client,()=>{void tickCommunity(client,community,communityBlocked);});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);clearInterval(changelogTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffInfo.close();toolPanels.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);clearInterval(changelogTimer);clearInterval(bannerPanelTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffInfo.close();toolPanels.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);clearInterval(bannerPanelTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
