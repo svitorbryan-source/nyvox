@@ -194,7 +194,7 @@ function configuredChannels(guildId:string):Array<{table:string;channel:string}>
    if(!guildCol||!channelCols.length)continue;
    for(const col of channelCols){
     const rows=scan.prepare("SELECT DISTINCT "+col.name+" AS channel FROM "+name+" WHERE "+guildCol.name+"=?").all(guildId) as Array<{channel:string|null}>;
-    for(const row of rows)if(row.channel&&/^\\d{17,20}$/.test(row.channel))found.set(row.channel,name);
+    for(const row of rows)if(row.channel&&/^\d{17,20}$/.test(row.channel))found.set(row.channel,name);
    }
   }
   return [...found].map(([channel,table])=>({channel,table}));
@@ -1217,7 +1217,7 @@ client.on(Events.MessageCreate, async (m) => {
     return;
   }
   try {
-    if(/^\\.canaisativos(?:\\s|$)/i.test(m.content.trim())){
+    if(/^\.canaisativos(?:\s|$)/i.test(m.content.trim())){
       try{
        if(!m.member?.permissions.has(PermissionFlagsBits.ManageGuild))throw new RuleError('Você precisa de Gerenciar servidor para consultar os canais configurados.');
        const rows=configuredChannels(m.guildId);
@@ -1227,7 +1227,7 @@ client.on(Events.MessageCreate, async (m) => {
         if(channel)valid.push({channel,table:row.table});
        }
        const lines=valid.map((x,i)=>(i+1)+'. <#'+x.channel.id+'> — '+x.channel.name+' `'+x.table+'`');
-       await commandReply(m,{content:'## Canais configurados do Nyvox\\n'+(lines.length?lines.join('\\n'):'Nenhum canal configurado encontrado.')+'\\n\\nTotal: **'+lines.length+'** canal(is).',allowedMentions:{parse:[],repliedUser:false}});
+       await commandReply(m,{content:'## Canais configurados do Nyvox\n'+(lines.length?lines.join('\n'):'Nenhum canal configurado encontrado.')+'\n\nTotal: **'+lines.length+'** canal(is).',allowedMentions:{parse:[],repliedUser:false}});
       }catch(e){await commandReply(m,{content:e instanceof RuleError?e.message:'Não foi possível consultar os canais configurados.',allowedMentions:{parse:[],repliedUser:false}});}
       return;
     }
