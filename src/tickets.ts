@@ -125,7 +125,7 @@ async function setup(i:ChatInputCommandInteraction,store:TicketStore){
 /** Prefix setup reuses the persisted per-guild configuration created by /ticket painel.
  * The command can be sent from any staff channel; the panel is republished in its configured channel. */
 export async function ticketPanelPrefix(m:Message,store:TicketStore):Promise<boolean>{
- if(!/^\\.\\s*painel\\s+ticket\\s*$/i.test(m.content))return false;
+if(!/^\.\s*painel\s+ticket\s*$/i.test(m.content))return false;
  const reply=async(content:string)=>{if(m.channel.isSendable())await m.channel.send({content,allowedMentions:noMentions}).catch(()=>{});};
  try{
   if(!m.guild||!m.member||(!m.member.permissions.has(P.ManageGuild)&&m.author.id!==m.guild.ownerId))
