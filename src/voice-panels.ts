@@ -138,7 +138,7 @@ export class VoicePanels{
   const me=g.members.me??await g.members.fetchMe();
   if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('Nyvox sem acesso ao canal do painel TempVoice.');
   const history=await channel.messages.fetch({limit:100});
-  const matches=history.filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes('nyvox:temp:')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
+  const matches=[...history.values()].filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes('nyvox:temp:')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
   const previous=cfg?.panelChannel===panelId&&cfg.panelMessage?await channel.messages.fetch(cfg.panelMessage).catch(()=>null):null;
   const canonical=previous?.author.id===client.user?.id?previous:matches[0]??null;
   const saved=this.store.image(guildId,'temp'),file=saved?new AttachmentBuilder(saved.data,{name:saved.name}):undefined;
@@ -165,7 +165,7 @@ export class VoicePanels{
     if(current&&current.author.id!==client.user?.id)return;
     const history=await channel.messages.fetch({limit:100});
     const signature=kind==='temp'?'nyvox:temp:':'nyvox:rankvoice';
-    const matches=history.filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes(signature)).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
+    const matches=[...history.values()].filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes(signature)).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
     const canonical=current??matches[0]??null;
     const image=this.store.image(g.id,kind),file=image?new AttachmentBuilder(image.data,{name:image.name}):undefined;
     if(file&&!channel.permissionsFor(me)?.has(P.AttachFiles))return;
@@ -203,7 +203,7 @@ export class VoicePanels{
     if(uploaded&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox a permissão Anexar arquivos neste canal.');
     if(uploaded)this.store.saveImage(g.id,'temp',uploaded);const saved=this.store.image(g.id,'temp'),file=saved?new AttachmentBuilder(saved.data,{name:saved.name}):undefined;
     const history=await c.messages.fetch({limit:100});
-    const matches=history.filter(message=>message.author.id===me.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes('nyvox:temp:')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
+    const matches=[...history.values()].filter(message=>message.author.id===me.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes('nyvox:temp:')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
     const stored=cfg?.panelChannel===c.id&&cfg.panelMessage?await c.messages.fetch(cfg.panelMessage).catch(()=>null):null;
     const canonical=stored?.author.id===me.id?stored:matches[0]??null;
     const payload=tempPanel(file),posted=canonical?await canonical.edit({...payload,attachments:[]}):await c.send(payload);
