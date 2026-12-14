@@ -1083,13 +1083,13 @@ client.on(Events.MessageCreate, async (m) => {
     }
     return;
   }
-  if (m.inGuild() && !m.author.bot && /^\.\s*atualizarpaineis\s*$/i.test(m.content)) {
+  if (m.inGuild() && !m.author.bot && /^\.\s*(?:atualizarpaineis|atualizarcanais|atualizar\s+(?:os\s+)?canais)\s*$/i.test(m.content)) {
     try {
       authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,m.guild?.ownerId===m.author.id);
       if (!m.channel.isSendable()) throw new RuleError('Canal incompatível.');
       if (!m.deletable) throw new RuleError('Conceda ao Nyvox a permissão Gerenciar mensagens neste canal.');
       await removeInvocation(m);
-      const notice=await m.channel.send({content:'🔄 Atualizando os painéis cadastrados...',allowedMentions:{parse:[]}});
+      const notice=await m.channel.send({content:'🔄 Atualizando todos os canais com painéis cadastrados no Nyvox...',allowedMentions:{parse:[]}});
       const result=await refreshAllPanels();
       const summary=result.failed ? '⚠️ '+result.updated+' painel(is) atualizado(s), '+result.failed+' falha(s) em '+result.total+' rotinas: '+result.failures.join(', ')+'.' : result.updated ? '✅ '+result.updated+' painel(is) atualizado(s) em '+result.total+' rotinas. Nenhuma falha reportada.' : '⚠️ Nenhum painel foi recriado. Verifique se os painéis estão cadastrados e se o banco de dados está persistente.';
       await notice.edit({content:summary,allowedMentions:{parse:[]}});
