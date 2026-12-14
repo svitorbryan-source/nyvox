@@ -247,9 +247,8 @@ export async function refreshCommunityPanels(
     if(current&&current.author.id!==client.user?.id)throw new RuleError('A mensagem cadastrada não pertence ao bot.');
     const payload=communityPanel(kind,true);
     if(payload.files.length&&!permissions.has(P.AttachFiles))throw new RuleError('Permissão Anexar arquivos ausente.');
-    const posted=await channel.send(payload);
+    const posted=current?await current.edit({...payload,attachments:[]}):await channel.send(payload);
     store.rotatePanel(guild.id,kind,channel.id,posted.id);
-    if(current)await current.delete().catch(()=>{});
     updated++;
     console.log('[Painéis] '+kind+' atualizado em '+guild.id+'; mensagem '+posted.id);
    }catch(error){
