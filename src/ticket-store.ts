@@ -53,6 +53,7 @@ export class TicketStore {
  configs(){return this.db.prepare('SELECT * FROM nyvox_ticket_config').all() as TicketConfig[];}
  disableLegacyAI(){this.db.exec('UPDATE nyvox_ticket_ai_config SET enabled=0; UPDATE nyvox_ticket_ai SET consent=0; DELETE FROM nyvox_ticket_attachments;');}
  config(g:string){return this.db.prepare('SELECT * FROM nyvox_ticket_config WHERE guild=?').get(g) as TicketConfig|undefined;}
+ panelConfig(g:string){return this.config(g);}
  configure(c:TicketConfig){
   this.db.prepare('INSERT INTO nyvox_ticket_config VALUES (?,?,?,?,?) ON CONFLICT(guild) DO UPDATE SET role=excluded.role,category=excluded.category,panel=excluded.panel,message=excluded.message').run(c.guild,c.role,c.category,c.panel,c.message);
  }
