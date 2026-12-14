@@ -870,9 +870,9 @@ async function restoreKnownLegacyPanels(guild: Guild): Promise<LegacyPanelRecove
     { name: 'Central da Staff', channel: '1579608436524580864', message: '1581934603265122327', markers: ['nyvox:staff:commands'] },
     { name: 'Informações Staff', channel: '1577118877408694343', message: '1581809831948451921', markers: ['nyvox:staffinfo:punicoes', 'nyvox:staffinfo:cargos'] },
     { name: 'Rank Voice', channel: '1579596110173970627', message: '1581925539633959037', markers: ['call rank'] },
-    { name: 'Eventos', channel: '1579242522008363008', message: '1581523029735776266', markers: ['events:btn:request', 'events:btn:my_orders', 'events:btn:active'] },
-    { name: 'Sugestões', channel: '1579242478236864633', message: '1581522863788269782', markers: ['suggestions:btn:send', 'suggestions:btn:mine'] },
-    { name: 'Showcase', channel: '1579242362700308540', message: '1581840766387486762', markers: ['showcase:btn:publish', 'showcase:btn:mine'] },
+    { name: 'Eventos', channel: '1579242522008363008', message: '1581523029735776266', markers: ['nyvox:eventreq:open', 'nyvox:eventreq:mine', 'nyvox:community:active', 'nyvox:community:agenda'] },
+    { name: 'Sugestões', channel: '1579242478236864633', message: '1581522863788269782', markers: ['nyvox:community:open:sugestoes', 'nyvox:community:browse:sugestoes'] },
+    { name: 'Showcase', channel: '1579242362700308540', message: '1581840766387486762', markers: ['nyvox:community:open:showcase', 'nyvox:community:browse:showcase'] },
     { name: 'Feedbacks', channel: '1580005434629292213', message: '1580012378442178692', markers: ['social:review:1', 'social:review:2', 'social:review:3', 'social:review:4', 'social:review:5'] },
   ] as const;
   const verified = new Map<string, { channel: string; message: string }>();
@@ -887,7 +887,7 @@ async function restoreKnownLegacyPanels(guild: Guild): Promise<LegacyPanelRecove
       }
       const message = await channel.messages.fetch(item.message);
       if (message.author.id !== client.user?.id) { failures.push(item.name + ': autor diferente do Nyvox'); continue; }
-      const raw = JSON.stringify(message.components).toLowerCase();
+      const raw = JSON.stringify(message.components.map(component => component.toJSON())).toLowerCase();
       if (!item.markers.every(marker => raw.includes(marker.toLowerCase()))) {
         failures.push(item.name + ': componentes não correspondem'); continue;
       }
@@ -896,7 +896,7 @@ async function restoreKnownLegacyPanels(guild: Guild): Promise<LegacyPanelRecove
       failures.push(item.name + ': mensagem indisponível');
     }
   }
-  if (!verified.size) return { summary: 'Nenhum painel passou na validação. O banco não foi alterado.' };
+  if (!verified.size) return { summary: 'Nenhum painel foi validado. O banco não foi alterado. Motivos: ' + failures.join('; ') };
 
   const backup = path + '.before-panel-recovery-' + Date.now() + '.bak';
   const backupDb = new DatabaseSync(path);
@@ -1018,10 +1018,10 @@ client.on(Events.MessageCreate, async (m) => {
           ['Rank Staff',[/staff.*rank/i,/rank.*staff/i]],
           ['Projetos e Sites',[/sites?:/i,/projects?:/i]],
           ['Studio e formulários',[/studio:/i,/form:/i,/formul[aá]rio/i]],
-          ['Eventos',[/events?:/i,/event:/i,/eventos/i]],
-          ['Sugestões',[/suggestions?:/i,/suggestion:/i,/sugest/i]],
-          ['Showcase',[/showcase/i]],
-          ['Central de Painéis',[/panels_hub:/i,/pain[eé]is/i]],
+          ['Eventos',[/nyvox:eventreq:(?:open|mine)/i,/nyvox:community:(?:active|agenda)/i]],
+          ['Sugestões',[/nyvox:community:(?:open|browse):sugestoes/i]],
+          ['Showcase',[/nyvox:community:(?:open|browse):showcase/i]],
+          ['Central de Painéis',[/panels_hub:/i]],
           ['Ferramentas',[/nyvox:microbit:/i,/nyvox:automation:/i,/nyvox:cloud:/i,/nyvox:server:/i]]
         ];
         return rules.filter(([,patterns])=>patterns.some(p=>p.test(raw))).map(([name])=>name);
@@ -1042,7 +1042,7 @@ client.on(Events.MessageCreate, async (m) => {
             for(const message of batch.values()){
               if(message.author.id!==client.user?.id)continue;
               let raw='';
-              try{raw=JSON.stringify({content:message.content,embeds:message.embeds.map(e=>({title:e.title,description:e.description,fields:e.fields})),components:message.components});}catch{raw=message.content??'';}
+              try{raw=JSON.stringify({content:message.content,embeds:message.embeds.map(e=>({title:e.title,description:e.description,fields:e.fields})),components:message.components.map(component=>component.toJSON())});}catch{raw=message.content??'';}
               for(const kind of classify(raw)){
                 const key=kind+':'+message.id;
                 if(!found.has(key)){
