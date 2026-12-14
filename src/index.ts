@@ -1137,7 +1137,7 @@ const stopAutoRecovery=startAutoRecovery(client,[
      ];
      for(const candidate of channels.values()){
       if(!candidate||candidate.type!==ChannelType.GuildText||!/painel|tools|ferramenta|staff/i.test(candidate.name))continue;
-      const textChannel=candidate;
+      const textChannel=candidate as import('discord.js').TextChannel;
       const missing=markers.filter(([kind])=>!toolPanels.get(guild.id,kind));
       if(!missing.length)break;
       const me=guild.members.me??await guild.members.fetchMe();
