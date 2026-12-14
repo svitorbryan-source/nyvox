@@ -1447,10 +1447,13 @@ async function settleGiveaways(){
 }
 const panelRefreshTasks: Array<{name:string;run:()=>Promise<number|{updated:number;failed:number}>}> = [
  {name:'ticket panels',run:()=>refreshTicketPanels(client,tickets)},
- {name:'Showcase',run:()=>refreshCommunityPanels(client,community,communityBlocked,['showcase'])},
- {name:'Sugestões',run:()=>refreshCommunityPanels(client,community,communityBlocked,['sugestoes'])},
- {name:'Eventos',run:()=>refreshCommunityPanels(client,community,communityBlocked,['eventos'])},
- {name:'staff panel',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
+ {name:'Showcase (mensagem principal)',run:async()=>await refreshShowcasePanel(client)?1:0},
+ {name:'Sugestões (mensagem principal)',run:async()=>await refreshSuggestionsPanel(client)?1:0},
+ {name:'Eventos (mensagem principal)',run:async()=>await refreshEventsPanel(client)?1:0},
+ {name:'Showcase (registros comunitários)',run:()=>refreshCommunityPanels(client,community,communityBlocked,['showcase'])},
+ {name:'Sugestões (registros comunitários)',run:()=>refreshCommunityPanels(client,community,communityBlocked,['sugestoes'])},
+ {name:'Eventos (registros comunitários)',run:()=>refreshCommunityPanels(client,community,communityBlocked,['eventos'])},
+ {name:'Staff e Moderação',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
  {name:'staff ranking hierarchy',run:async()=>staffRank.refreshPanels(client)},
  {name:'recruitment application panel',run:async()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
  {name:'TempVoice and Call Rank panels',run:async()=>voicePanels.refreshPanels(client)},
@@ -1527,24 +1530,10 @@ async function refreshAllPanels(){
 ;
 async function refreshBannerPanels(){
  if(panelRefreshBusy||!client.isReady())return;
- panelRefreshBusy=true;
- const results:Array<[string,number]>=[];
  try{
-  const ticketsResult=await refreshTicketPanels(client,tickets);
-  results.push(['Tickets',ticketsResult.updated]);
-  const vacancies=await refreshRecruitmentPanels(client,recruitment,communityBlocked);
-  results.push(['Vagas',vacancies]);
-  const voice=await voicePanels.refreshPanels(client);
-  results.push(['TempVoice e Rank Voice',voice]);
-  for(const [name,kind] of [['Showcase','showcase'],['Sugestões','sugestoes'],['Eventos','eventos']] as const){
-   const result=await refreshCommunityPanels(client,community,communityBlocked,[kind]);
-   results.push([name,result.updated]);
-   if(result.failed)console.warn('[Painéis] '+name+': '+result.failed+' falha(s) na atualização automática.');
-  }
-  console.log('[Painéis] Atualização automática de 10 minutos concluída: '+results.map(([name,count])=>name+'='+count).join('; '));
- }catch(error){
-  console.warn('[Banners] Atualização automática parcial: '+(error instanceof Error?error.name:'falha'));
- }finally{panelRefreshBusy=false;}
+  const result=await refreshAllPanels();
+  console.log('[Painéis] Verificação automática concluída: '+result.updated+' atualizados; '+result.failed+' falhas em '+result.total+' rotinas.');
+ }catch(error){console.warn('[Painéis] Verificação automática parcial: '+(error instanceof Error?error.name:'falha'));}
 }
 const bannerPanelTimer=setInterval(()=>{void refreshBannerPanels();},600000);
 bannerPanelTimer.unref();
