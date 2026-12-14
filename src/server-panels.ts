@@ -152,7 +152,7 @@ export async function refreshRecruitmentPanels(client:Client,store:RecruitmentSt
  let refreshed=0;
  for(const guild of client.guilds.cache.values()){
   const cfg=store.get(guild.id);
-  if(!cfg||!cfg.enabled||blocked(guild.id,cfg.channel))continue;
+  if(!cfg||blocked(guild.id,cfg.channel))continue;
   try{
    const channel=await guild.channels.fetch(cfg.channel,{force:true});
    if(channel?.type!==ChannelType.GuildText||channel.guildId!==guild.id)continue;
@@ -168,8 +168,8 @@ export async function refreshRecruitmentPanels(client:Client,store:RecruitmentSt
     throw error;
    });
    if(old&&old.author.id!==client.user?.id)continue;
-   const posted=await channel.send({...recruitmentPanel(cfg.destination,true,gif),allowedMentions:noMentions});
-   store.configure(guild.id,channel.id,posted.id,cfg.destination,true);
+   const posted=await channel.send({...recruitmentPanel(cfg.destination,Boolean(cfg.enabled),gif),allowedMentions:noMentions});
+   store.configure(guild.id,channel.id,posted.id,cfg.destination,Boolean(cfg.enabled));
    if(old)await old.delete().catch(()=>{});
    refreshed++;
    console.log('[Auto-Recovery] Painel de vagas atualizado: '+guild.id);
