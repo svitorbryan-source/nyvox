@@ -391,15 +391,10 @@ export async function refreshTicketPanels(client:import('discord.js').Client,sto
     throw error;
    });
    if(prev&&prev.author.id!==client.user?.id)continue;
-   if(prev&&prev.flags.has(MessageFlags.IsComponentsV2)&&JSON.stringify(prev.components.map(c=>c.toJSON())).includes('"value":"parceria"'))continue;
-   if(!prev){
-    const recent=await ch.messages.fetch({limit:50});
-    const existing=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(c=>c.toJSON())).includes('nyvox:ticket:open'));
-    if(existing){store.configure({...config,message:existing.id});continue;}
-   }
-   const msg=await publishTicketPanel(g,ch,prev??null,store);
-   store.configure({...config,message:msg.id});
-   if(!prev)console.log('Nyvox: painel de tickets restaurado em '+g.id+'.');
-  }catch{console.warn('Nyvox: não foi possível atualizar um painel de tickets.');}
+   const msg=await publishTicketPanel(g,ch,null,store);
+    store.configure({...config,message:msg.id});
+    if(prev)await prev.delete().catch(()=>{});
+    console.log('Nyvox: painel de tickets atualizado em '+g.id+'.');
+   }catch{console.warn('Nyvox: não foi possível atualizar um painel de tickets.');}
  }
 }
