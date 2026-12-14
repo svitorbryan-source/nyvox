@@ -22,6 +22,7 @@ import {
 } from 'discord.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { upsertOwnedPanel } from './panel-upsert.ts';
 
 const STATE_FILE = process.env.EVENTS_STATE_PATH?.trim() || './data/events-state.json';
 
@@ -270,23 +271,31 @@ export async function handleEventsPrefix(message: Message): Promise<boolean> {
       )
     );
 
-    const oldPending = state.pendingMessageId ? await (message.channel as TextChannel).messages.fetch(state.pendingMessageId).catch(() => null) : null;
-    const pendingPosted = await (message.channel as TextChannel).send({
-      components: [painel],
-      flags: MessageFlags.IsComponentsV2,
-      allowedMentions: { parse: [] },
-    });
+    const pendingPosted = await upsertOwnedPanel(
+      message.channel as TextChannel,
+      'Canal de Pedidos Pendentes',
+      state.pendingMessageId,
+      {
+        components: [painel],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      },
+    );
     state.pendingMessageId = pendingPosted.id;
     saveState(state);
-    if (oldPending?.author.id === message.client.user?.id) await oldPending.delete().catch(() => {});
 
     const pendentes = state.orders.filter((o) => o.status === 'Pendente');
     for (const order of pendentes) {
-      await (message.channel as TextChannel).send({
-        components: [buildPendingOrderCard(order)],
-        flags: MessageFlags.IsComponentsV2,
-        allowedMentions: { parse: [] },
-      });
+      await upsertOwnedPanel(
+        message.channel as TextChannel,
+        `Pedido #${order.id}`,
+        undefined,
+        {
+          components: [buildPendingOrderCard(order)],
+          flags: MessageFlags.IsComponentsV2,
+          allowedMentions: { parse: [] },
+        },
+      );
     }
 
     return true;
@@ -325,14 +334,20 @@ export async function handleEventsPrefix(message: Message): Promise<boolean> {
 
   const container = buildEventsPanel(bannerSource);
 
-  const sentMessage = await (message.channel as TextChannel).send({
-    components: [container],
-    files,
-    flags: MessageFlags.IsComponentsV2,
-  });
+  const posted = await upsertOwnedPanel(
+    message.channel as TextChannel,
+    'events:btn:request',
+    state.messageId,
+    {
+      components: [container],
+      files,
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    },
+  );
 
-  state.channelId = sentMessage.channelId;
-  state.messageId = sentMessage.id;
+  state.channelId = posted.channelId;
+  state.messageId = posted.id;
   saveState(state);
 
   await message.reply({
@@ -556,30 +571,24 @@ export async function refreshEventsPanel(client: import('discord.js').Client) {
         const me = guild.members.me ?? await guild.members.fetchMe();
         const permissions = channel.permissionsFor(me);
         if (permissions?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) {
-          let old = state.messageId ? await channel.messages.fetch(state.messageId).catch(error => {
-            if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
-            throw error;
-          }) : null;
-          if (!state.messageId) {
-            const recent = await channel.messages.fetch({ limit: 100 });
-            old = recent.find(message => message.author.id === client.user?.id && JSON.stringify(message.components).includes('events:btn:request')) ?? null;
+          const files: AttachmentBuilder[] = [];
+          let banner = state.bannerUrl;
+          if (state.bannerAsset && existsSync(state.bannerAsset)) {
+            const filename = basename(state.bannerAsset);
+            files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
+            banner = 'attachment://' + filename;
           }
-          if (!old || old.author.id === client.user?.id) {
-            const files: AttachmentBuilder[] = [];
-            let banner = state.bannerUrl;
-            if (state.bannerAsset && existsSync(state.bannerAsset)) {
-              const filename = basename(state.bannerAsset);
-              files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
-              banner = 'attachment://' + filename;
-            }
-            if (!files.length || permissions.has(P.AttachFiles)) {
-              const payload = { components: [buildEventsPanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
-              const posted = old ? await old.edit({ ...payload, attachments: [] }) : await channel.send(payload);
-              state.messageId = posted.id;
-              state.channelId = posted.channelId;
-              saveState(state);
-              updated = true;
-            }
+          if (!files.length || permissions.has(P.AttachFiles)) {
+            const posted = await upsertOwnedPanel(channel, 'events:btn:request', state.messageId, {
+              components: [buildEventsPanel(banner)],
+              files,
+              flags: MessageFlags.IsComponentsV2,
+              allowedMentions: { parse: [] },
+            });
+            state.messageId = posted.id;
+            state.channelId = posted.channelId;
+            saveState(state);
+            updated = true;
           }
         }
       }
@@ -588,28 +597,25 @@ export async function refreshEventsPanel(client: import('discord.js').Client) {
     }
   }
 
-  if (state.pendingChannelId && state.pendingMessageId) {
+  if (state.pendingChannelId) {
     try {
       const located = await locate(state.pendingChannelId);
       if (located) {
         const { guild, channel } = located;
         const me = guild.members.me ?? await guild.members.fetchMe();
         if (channel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) {
-          const old = await channel.messages.fetch(state.pendingMessageId).catch(error => {
-            if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
-            throw error;
+          const panel = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent([
+            '### Canal de Pedidos Pendentes',
+            `Pedidos enviados em **Pedir Evento** aparecerão aqui em <#${state.pendingChannelId}>.`,
+          ].join('\\n')));
+          const posted = await upsertOwnedPanel(channel, 'Canal de Pedidos Pendentes', state.pendingMessageId, {
+            components: [panel],
+            flags: MessageFlags.IsComponentsV2,
+            allowedMentions: { parse: [] },
           });
-          if (!old || old.author.id === client.user?.id) {
-            const panel = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent([
-              '### Canal de Pedidos Pendentes',
-              `Pedidos enviados em **Pedir Evento** aparecerão aqui em <#${state.pendingChannelId}>.`,
-            ].join('\\n')));
-            const payload = { components: [panel], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
-            const posted = old ? await old.edit({ ...payload, attachments: [] }) : await channel.send(payload);
-            state.pendingMessageId = posted.id;
-            saveState(state);
-            updated = true;
-          }
+          state.pendingMessageId = posted.id;
+          saveState(state);
+          updated = true;
         }
       }
     } catch (error) {
