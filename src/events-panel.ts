@@ -115,6 +115,14 @@ function saveState(state: EventsState): void {
 
 let state: EventsState = loadState();
 
+export function restoreEventsPanelLocation(channelId: string, messageId: string): boolean {
+  if (state.channelId || !/^\\d{17,20}$/.test(channelId) || !/^\\d{17,20}$/.test(messageId)) return false;
+  state.channelId = channelId;
+  state.messageId = messageId;
+  saveState(state);
+  return state.channelId === channelId && state.messageId === messageId;
+}
+
 export function getActiveEvents(): ActiveEventItem[] {
   return [...state.activeEvents];
 }
