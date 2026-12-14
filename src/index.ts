@@ -1143,6 +1143,7 @@ const stopAutoRecovery=startAutoRecovery(client,[
    }
   }},
   {name:'staff information panel',run:()=>refreshStaffInfoPanels(client,staffInfo,staffPanelBlocked)},
+  {name:'community review panel',run:()=>social.refreshReviewPanels(client)},
   {name:'events panel',run:()=>refreshEventsPanel(client)},
   {name:'showcase panel',run:()=>refreshShowcasePanel(client)},
   {name:'suggestions panel',run:()=>refreshSuggestionsPanel(client)},
