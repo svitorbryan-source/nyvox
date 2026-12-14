@@ -1099,6 +1099,7 @@ const stopAutoRecovery=startAutoRecovery(client,[
  {name:'painéis de tickets',run:()=>refreshTicketPanels(client,tickets)},
  {name:'painéis comunitários',run:()=>refreshCommunityPanels(client,community,communityBlocked)},
  {name:'central da staff',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
+ {name:'painéis TempVoice e Call Rank',run:()=>voicePanels.refreshPanels(client)},
  {name:'publicações de atualização',run:()=>autoChangelogs(client,changelogs)},
 ]);
 const timer=setInterval(()=>{void settleGiveaways();},15000);
