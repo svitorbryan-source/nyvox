@@ -113,17 +113,21 @@ export async function staffInfoInteraction(i:ButtonInteraction,blocked:Blocked){
 }
 
 
-export async function refreshStaffInfoPanels(client:Client,store:StaffInfoStore,blocked:Blocked){
+export async function refreshStaffInfoPanels(client:Client,store:StaffInfoStore,blocked:Blocked,legacyChannel?:(guild:string)=>string|undefined){
  if(!client.isReady())return 0;
  let refreshed=0;
- for(const cfg of store.configs()){
-  const guild=client.guilds.cache.get(cfg.guild);if(!guild?.available||blocked(cfg.guild,cfg.channel))continue;
+ const configs=store.configs();
+ const known=new Set(configs.map(x=>x.guild));
+ for(const guild of client.guilds.cache.values()){
+  const cfg=store.get(guild.id)??(!known.has(guild.id)&&legacyChannel?.(guild.id)?{guild:guild.id,channel:legacyChannel(guild.id)!,message:''}:undefined);
+  if(!cfg||!guild.available||blocked(guild.id,cfg.channel))continue;
   try{
    const channel=await guild.channels.fetch(cfg.channel,{force:true});
    if(channel?.type!==ChannelType.GuildText||!isPrivate(channel))continue;
    const me=guild.members.me??await guild.members.fetchMe();
    if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
-   const old=await channel.messages.fetch(cfg.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
+   let old=cfg.message?await channel.messages.fetch(cfg.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;}):null;
+   if(!cfg.message){const recent=await channel.messages.fetch({limit:100});old=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components).includes(prefix+'punicoes'))??null;}
    if(old&&old.author.id!==client.user?.id)continue;
    const posted=await channel.send(staffInfoPanel());
    store.set(guild.id,channel.id,posted.id);
