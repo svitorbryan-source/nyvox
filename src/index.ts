@@ -817,6 +817,7 @@ async function restoreKnownLegacyPanels(guild: Guild): Promise<LegacyPanelRecove
     { name: 'Eventos', channel: '1579242522008363008', message: '1581523029735776266', markers: ['events:btn:request', 'events:btn:my_orders', 'events:btn:active'] },
     { name: 'Sugestões', channel: '1579242478236864633', message: '1581522863788269782', markers: ['suggestions:btn:send', 'suggestions:btn:mine'] },
     { name: 'Showcase', channel: '1579242362700308540', message: '1581840766387486762', markers: ['showcase:btn:publish', 'showcase:btn:mine'] },
+    { name: 'Feedbacks', channel: '1580005434629292213', message: '1580012378442178692', markers: ['social:review:1', 'social:review:2', 'social:review:3', 'social:review:4', 'social:review:5'] },
   ] as const;
   const verified = new Map<string, { channel: string; message: string }>();
   const failures: string[] = [];
@@ -888,6 +889,11 @@ async function restoreKnownLegacyPanels(guild: Guild): Promise<LegacyPanelRecove
     if (!panel) continue;
     if (community.panel(guildId, kind)) { skipped.push(name + ': configuração existente preservada'); continue; }
     add(name, () => community.setPanel(guildId, kind, panel.channel, panel.message));
+  }
+  const feedbacks = verified.get('Feedbacks');
+  if (feedbacks) {
+    if (social.restoreReviewPanel(guildId, feedbacks.channel, feedbacks.message)) restored.push('Feedbacks');
+    else skipped.push('Feedbacks: configuração existente preservada');
   }
   const events = verified.get('Eventos');
   if (events) {
