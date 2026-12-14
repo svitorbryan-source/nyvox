@@ -1,5 +1,5 @@
-import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,TextInputBuilder,TextInputStyle,ContainerBuilder,SectionBuilder,ThumbnailBuilder,MessageFlags,escapeMarkdown} from 'discord.js';
-import {panelText,panelSeparator} from './panel-style.ts';
+import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,TextInputBuilder,TextInputStyle,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,SectionBuilder,ThumbnailBuilder,MessageFlags,escapeMarkdown} from 'discord.js';
+import {panelText,panelSeparator,panelArtwork} from './panel-style.ts';
 import {RuleError} from './economy.ts';
 const noMentions={parse:[] as []};
 const safe=(s:string)=>escapeMarkdown(s).replace(/@/g,'@\u200b');
@@ -12,8 +12,8 @@ export function reviewComment(s:string){
 }
 export function reviewPanel(name:string){
  const buttons=[1,2,3,4,5].map(n=>new ButtonBuilder().setCustomId('social:review:'+n).setLabel(String(n)).setEmoji('⭐').setStyle(ButtonStyle.Secondary));
- const c=new ContainerBuilder().addTextDisplayComponents(panelText('## Avalie '+safe(name)+'\nCompartilhe sua experiência com a comunidade.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Como avaliar**\nSelecione uma nota de 1 a 5 e escreva seu comentário.\nSua avaliação, nome e foto de perfil serão públicos.')).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(...buttons)).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Seja respeitoso. Sem spam, links, ofensas ou dados pessoais de terceiros. Uma avaliação a cada 24 horas.\n-# '+safe(name)+' • Central de avaliações'));
- return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
+ const c=new ContainerBuilder();\n const artwork=panelArtwork('recado');\n if(artwork)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+artwork.name).setDescription('Central de avaliações')));\n c.addTextDisplayComponents(panelText('## Avalie '+safe(name)+'\nCompartilhe sua experiência com a comunidade.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Como avaliar**\nSelecione uma nota de 1 a 5 e escreva seu comentário.\nSua avaliação, nome e foto de perfil serão públicos.')).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(...buttons)).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Seja respeitoso. Sem spam, links, ofensas ou dados pessoais de terceiros. Uma avaliação a cada 24 horas.\n-# '+safe(name)+' • Central de avaliações'));
+ return {components:[c],files:artwork?[artwork]:[],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export function reviewModal(user:string,rating:number,panel:string){
  return new ModalBuilder().setCustomId('social:reviewform:'+user+':'+rating+':'+panel).setTitle('Avaliação pública — '+rating+'/5').addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('comment').setLabel('Comentário público (obrigatório)').setPlaceholder('Conte como foi sua experiência com a comunidade.').setStyle(TextInputStyle.Paragraph).setMinLength(3).setMaxLength(500).setRequired(true)));

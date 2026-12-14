@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
-import {ChannelType,ContainerBuilder,Events,MessageFlags,MessageType,PermissionFlagsBits as P} from 'discord.js';
+import {ChannelType,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,Events,MessageFlags,MessageType,PermissionFlagsBits as P} from 'discord.js';
 import type {Client,Guild,GuildMember,Message,TextChannel} from 'discord.js';
-import {panelText,panelSeparator} from './panel-style.ts';
+import {panelText,panelSeparator,panelArtwork} from './panel-style.ts';
 import {RuleError} from './economy.ts';
 import {authorizePanelPublication} from './owners.ts';
 import {removeInvocation} from './command-cleanup.ts';
@@ -42,11 +42,14 @@ export class StaffRankStore{
  }
 }
 export function staffRankView(rows:StaffRankRow[]){
- const c=new ContainerBuilder().addTextDisplayComponents(panelText('## 🏆 Ranking da Staff — Geral\nAtualizado automaticamente a cada 10 minutos.')).addSeparatorComponents(panelSeparator());
+ const c=new ContainerBuilder();
+ const artwork=panelArtwork('geral');
+ if(artwork)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+artwork.name).setDescription('Ranking da Staff')));
+ c.addTextDisplayComponents(panelText('## 🏆 Ranking da Staff — Geral\nAtualizado automaticamente a cada 10 minutos.')).addSeparatorComponents(panelSeparator());
  const medals=['🥇','🥈','🥉'];
  if(!rows.length)c.addTextDisplayComponents(panelText('Ainda não há atividades registradas para a equipe.'));
  else c.addTextDisplayComponents(panelText(rows.slice(0,10).map((r,i)=>(medals[i]??'#'+(i+1))+' | <@'+r.member+'>\n**'+r.points+' Pontos**\n'+'\x60'+r.messages+' msgs | '+r.tickets+' tickets | '+r.punishments+' punições\x60').join('\n\n')));
- return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
+ return {components:[c],files:artwork?[artwork]:[],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 // Discord may supply numeric component IDs; those are not part of the visual payload.
 export function sameRankComponents(a:unknown,b:unknown){
@@ -144,9 +147,8 @@ export class StaffRank{
    if(m?.author.id!==me.id)return;
    const roles=this.store.roles(g.id);
    const payload=staffRankView(await this.ranked(g,roles));
-   const posted=await c.send(payload);
-   this.store.configure(g.id,c.id,posted.id,roles);
-   await m.delete().catch(()=>{});
+   await m.edit({...payload,attachments:[]});
+   this.store.configure(g.id,c.id,m.id,roles);
   }finally{this.busy.delete(g.id);}
  }
  private async tick(client:Client){

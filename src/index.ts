@@ -1495,14 +1495,17 @@ const panelRefreshTasks: Array<{name:string;run:()=>Promise<number|{updated:numb
      const me=guild.members.me??await guild.members.fetchMe();
      const permissions=channel.permissionsFor(me);
      if(!permissions?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]))continue;
-     const old=await channel.messages.fetch(cfg.message).catch((error:unknown)=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
+     const recent=await channel.messages.fetch({limit:100});
+     const matches=[...recent.values()].filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes(marker)).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
+     let old=await channel.messages.fetch(cfg.message).catch((error:unknown)=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
+     if(!old)old=matches[0]??null;
      if(old&&old.author.id!==client.user?.id)continue;
      const attach=permissions.has(PermissionFlagsBits.AttachFiles);
      const payload:any=cfg.kind==='tools'?toolsPanel(true):cfg.kind==='microbit'?microbitPanel(true):cfg.kind==='criarservidor'?serverPanelPayload(true):cfg.kind==='automation'?automationPanel(true):cfg.kind==='cloud'?cloudPanel(true):cfg.kind==='rich'?richPanel(true):cfg.kind==='appbuilder'?appBuilderPanel(true):mediaStudioPanel();
      if(Array.isArray(payload.files)&&payload.files.length&&!attach)continue;
-     const posted=await channel.send(payload);
+     const posted=old?await old.edit({...payload,attachments:[]}):await channel.send(payload);
      toolPanels.set(guild.id,cfg.kind,channel.id,posted.id);
-     if(old)await old.delete().catch(()=>{});
+     for(const duplicate of matches)if(duplicate.id!==posted.id)await duplicate.delete().catch(()=>{});
      updated++;
     }catch(error){failed++;console.warn('[Auto-Recovery] Painel de ferramenta indisponível: '+cfg.kind+' / '+(error instanceof Error?error.name:'falha'));}
    }

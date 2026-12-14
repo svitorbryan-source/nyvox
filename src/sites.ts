@@ -1,8 +1,8 @@
 import {DatabaseSync} from 'node:sqlite';
-import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MessageFlags,PermissionFlagsBits as P} from 'discord.js';
+import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,PermissionFlagsBits as P} from 'discord.js';
 import type {Message,Interaction,Client} from 'discord.js';
 import {BIOX_URL} from './biox.ts';
-import {panelText,panelSeparator} from './panel-style.ts';
+import {panelText,panelSeparator,panelArtwork} from './panel-style.ts';
 import {authorizePanelPublication} from './owners.ts';
 import {RuleError} from './economy.ts';
 import {removeInvocation} from './command-cleanup.ts';
@@ -47,7 +47,9 @@ export function sonDownloadPayload(url:string|null){
  return {components:[c],flags:MessageFlags.IsComponentsV2|MessageFlags.Ephemeral,allowedMentions:{parse:[] as []}};
 }
 export function sitesPayload(pdtools:string|null){
- const c=new ContainerBuilder()
+ const c=new ContainerBuilder();
+ const artwork=panelArtwork('geral');
+ if(artwork)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+artwork.name).setDescription('Projetos Nyvox')));
  .addTextDisplayComponents(panelText('## Nossos projetos\nAcesse as plataformas disponíveis e acompanhe as novidades.'))
  .addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('### BioX\nPersonalize seu perfil e sua identidade digital.\n-# Disponível'))
@@ -60,7 +62,7 @@ export function sitesPayload(pdtools:string|null){
  .addActionRowComponents(sonRow())
  .addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('-# As atualizações dos projetos serão publicadas neste canal.'));
- return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
+ return {components:[c],files:artwork?[artwork]:[],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
 export function siteUpdatePayload(site:Site,body:string,pdtools:string|null){
  if(!body.trim()||body.length>1800)throw new RuleError('Informe o texto da atualização (1 a 1800 caracteres).');
@@ -137,9 +139,9 @@ export async function refreshSitesPanels(client:Client,store:SitesStore,blocked:
     throw error;
    });
    if(old&&old.author.id!==client.user?.id)continue;
-   const posted=await channel.send(sitesPayload(cfg.pdtools));
+   const payload=sitesPayload(cfg.pdtools);
+   const posted=old?await old.edit({...payload,attachments:[]}):await channel.send(payload);
    store.panel(guild.id,channel.id,posted.id);
-   if(old)await old.delete().catch(()=>{});
    refreshed++;
   }catch{console.warn('Nyvox: painel de projetos indisponível para atualização.');}
  }

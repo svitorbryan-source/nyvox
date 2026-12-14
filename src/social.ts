@@ -94,9 +94,9 @@ export class Social{
     const channel=await this.reviewChannel(guild,cfg.channel);if(!channel)continue;
     const old=await channel.messages.fetch(cfg.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
     if(old&&old.author.id!==client.user?.id)continue;
-    const posted=await channel.send(reviewPanel(guild.name));
+    const payload=reviewPanel(guild.name);
+    const posted=old?await old.edit({...payload,attachments:[]}):await channel.send(payload);
     this.store.rotateReviewPanel(guild.id,channel.id,posted.id);
-    if(old)await old.delete().catch(()=>{});
     refreshed++;
    }catch(error){console.warn('[Auto-Recovery] Painel de avaliações indisponível: '+(error instanceof Error?error.name:'falha'));}
   }

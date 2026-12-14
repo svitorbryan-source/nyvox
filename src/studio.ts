@@ -97,9 +97,9 @@ export class Studio{
      if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
      const old=await channel.messages.fetch(pub.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
      if(old&&old.author.id!==client.user?.id)continue;
-     const posted=await channel.send(renderDraft(pub.draft,pub.id,false,true));
+     const payload=renderDraft(pub.draft,pub.id,false,true);
+     const posted=old?await old.edit({...payload,attachments:[]}):await channel.send(payload);
      this.store.updatePublicationMessage(guild.id,pub.id,channel.id,posted.id);
-     if(old)await old.delete().catch(()=>{});
      refreshed++;
     }catch(error){console.warn('[Auto-Recovery] Publicação Studio indisponível: '+(error instanceof Error?error.name:'falha'));}
    }
