@@ -256,7 +256,7 @@ export async function handleSuggestionsPrefix(message: Message): Promise<boolean
     state.bannerAsset = undefined;
     state.bannerUrl = customUrl;
   } else if ((!state.bannerAsset || !existsSync(state.bannerAsset)) && !state.bannerUrl) {
-    state.bannerAsset = existsSync('assets/sugestao-banner.png') ? 'assets/sugestao-banner.png' : undefined;
+    state.bannerAsset = existsSync('assets/nyvox-sugestoes.png') ? 'assets/nyvox-sugestoes.png' : undefined;
   }
 
   if (state.bannerAsset && existsSync(state.bannerAsset)) {
