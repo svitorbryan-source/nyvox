@@ -150,11 +150,10 @@ export async function refreshStaffPanels(
    if(channel?.type!==ChannelType.GuildText||!privateStaffChannel(channel,guild.members.me??await guild.members.fetchMe()))continue;
    const me=guild.members.me??await guild.members.fetchMe();
    if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
-   let current;
-   try{current=await channel.messages.fetch(config.message);}
-   catch(error){
-    if(!(error&&typeof error==='object'&&'code' in error&&error.code===10008))throw error;
-   }
+   const current=await channel.messages.fetch(config.message).catch(error=>{
+    if(error&&typeof error==='object'&&'code' in error&&error.code===10008)return null;
+    throw error;
+   });
    if(current)continue;
    const recent=await channel.messages.fetch({limit:50});
    const existing=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(component=>component.toJSON())).includes(prefix));
