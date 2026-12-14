@@ -197,7 +197,7 @@ function configuredChannels(guildId:string):Array<{table:string;channel:string}>
    if(!guildCol)continue;
    const channelCols=cols.filter(x=>{
     const key=normalized(x.name);
-    return key==='channel'||key==='channelid'||key==='panel'||key==='panelchannel'||key==='panelchannelid'||key==='logchannel'||key==='voicechannel'||key==='lobby'||key==='lobbychannel'||key==='rankchannel'||key==='alertchannel'||key==='destinationchannel'||key==='reviewchannel';
+    return key==='channel'||key==='channelid'||key==='panel'||key==='panelchannel'||key==='panelchannelid'||key==='logchannel'||key==='voicechannel'||key==='lobby'||key==='lobbychannel'||key==='rankchannel'||key==='alertchannel'||key==='destinationchannel'||key==='reviewchannel'||key==='category'||key==='categoryid';
    });
    for(const col of channelCols){
     const rows=scan.prepare('SELECT DISTINCT "'+col.name+'" AS channel FROM "'+name+'" WHERE "'+guildCol.name+'"=?').all(guildId) as Array<{channel:unknown}>;
