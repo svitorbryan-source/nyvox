@@ -5,7 +5,7 @@ import type {Client,Guild,Message,StringSelectMenuInteraction,TextChannel} from 
 import {RuleError} from './economy.ts';
 import {authorizePanelPublication} from './owners.ts';
 import {removeInvocation} from './command-cleanup.ts';
-import {panelText,panelSeparator} from './panel-style.ts';
+import {panelText,panelSeparator,panelArtwork} from './panel-style.ts';
 const noMentions={parse:[] as []},prefix='nyvox:staff:commands',maxBanner=4*1024*1024;
 type Entry={command:string;description:string;permission:string};
 type Category={id:string;title:string;emoji:string;entries:Entry[]};
