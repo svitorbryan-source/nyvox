@@ -1,6 +1,8 @@
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,TextInputBuilder,TextInputStyle,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
 import type {Client,Message,ButtonInteraction,ModalSubmitInteraction} from 'discord.js';
 import {panelHeader,panelText,panelSeparator,PANEL_COLOR} from './panel-style.ts';
+import {mkdirSync,readdirSync,unlinkSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {authorizePanelPublication} from './owners.ts';
 import {RuleError} from './economy.ts';
 import type {Economy} from './economy.ts';
@@ -72,6 +74,19 @@ export function communityPost(p:Post,count:{up:number;down:number;total:number},
 }
 export function communityCommandKind(content:string){const m=/^\.\s*(showcase|sugestoes|eventos)(?:\s|$)/i.exec(content);return m?.[1].toLowerCase() as Kind|undefined;}
 const configuring=new Set<string>();
+async function persistCommunityBanner(kind:Kind,attachment:{url:string;contentType:string|null}){
+ const response=await fetch(attachment.url,{signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw new RuleError('Não foi possível baixar o banner anexado.');
+ const mime=(response.headers.get('content-type')||attachment.contentType||'').split(';')[0].trim().toLowerCase();
+ const ext=mime==='image/png'?'png':mime==='image/jpeg'?'jpg':mime==='image/webp'?'webp':mime==='image/gif'?'gif':null;
+ if(!ext)throw new RuleError('Use um banner PNG, JPG, WEBP ou GIF.');
+ const bytes=Buffer.from(await response.arrayBuffer());
+ if(!bytes.length||bytes.length>10*1024*1024)throw new RuleError('O banner deve ter até 10 MB.');
+ const dir=join(process.cwd(),'data','community-banners');
+ mkdirSync(dir,{recursive:true});
+ for(const name of readdirSync(dir))if(name.startsWith(kind+'.'))unlinkSync(join(dir,name));
+ writeFileSync(join(dir,kind+'.'+ext),bytes);
+}
 export async function communityCommand(m:Message<true>,store:CommunityStore,db:Economy,blocked:(g:string,c:string)=>boolean){
  const kind=communityCommandKind(m.content);if(!kind)return false;
  const notify=async(content:string)=>{await m.author.send({content,allowedMentions:noMentions}).catch(()=>{});};
@@ -95,6 +110,8 @@ export async function communityCommand(m:Message<true>,store:CommunityStore,db:E
   const permissions=c.permissionsFor(me);
   if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.AttachFiles]))throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens, Ler histórico e Anexar arquivos.');
   const key=g+':'+kind;if(configuring.has(key))throw new RuleError('Já existe uma publicação em andamento.');configuring.add(key);
+  const image=m.attachments.find(a=>(a.contentType||'').startsWith('image/')||/\\.(png|jpe?g|webp|gif)(\\?|$)/i.test(a.url));
+  if(image)await persistCommunityBanner(kind,image);
   try{
    const previous=store.panel(g,kind);
    const payload=communityPanel(kind);
