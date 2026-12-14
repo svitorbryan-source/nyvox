@@ -807,7 +807,7 @@ client.on(Events.MessageCreate, async (m) => {
       notice=await m.channel.send({content:'🔎 Inventariando mensagens antigas do Nyvox. Nenhum painel será apagado ou substituído...',allowedMentions:{parse:[]}});
       const guild=m.guild!;
       const me=guild.members.me??await guild.members.fetchMe();
-      const found=new Map<string,{channel:string;message:string;kind:string;url:string}>();
+      const found=new Map<string,{channel:string;message:string;kind:string;url:string;title:string;content:string;customIds:string[];labels:string[]}>();
       const classify=(raw:string):string[]=>{
         const rules:Array<[string,RegExp[]]>=[
           ['Tickets',[/nyvox:ticket:/i,/ticket.*open/i,/ticket/i]],
@@ -845,8 +845,15 @@ client.on(Events.MessageCreate, async (m) => {
               let raw='';
               try{raw=JSON.stringify({content:message.content,embeds:message.embeds.map(e=>({title:e.title,description:e.description,fields:e.fields})),components:message.components});}catch{raw=message.content??'';}
               for(const kind of classify(raw)){
-                const key=kind+':'+channel.id;
-                if(!found.has(key))found.set(key,{channel:channel.name,message:message.id,kind,url:message.url});
+                const key=kind+':'+message.id;
+                if(!found.has(key)){
+                  const customIds:string[]=[];
+                  const labels:string[]=[];
+                  const walk=(items:unknown[])=>{for(const item of items){if(!item||typeof item!=='object')continue;const x=item as {customId?:string;label?:string;components?:unknown[]};if(x.customId)customIds.push(x.customId);if(x.label)labels.push(x.label);if(Array.isArray(x.components))walk(x.components);}};
+                  walk(message.components as unknown[]);
+                  const firstEmbed=message.embeds[0];
+                  found.set(key,{channel:channel.name,message:message.id,kind,url:message.url,title:firstEmbed?.title??'',content:(message.content||firstEmbed?.description||'').replace(/\\s+/g,' ').slice(0,150),customIds:[...new Set(customIds)].slice(0,12),labels:[...new Set(labels)].slice(0,12)});
+                }
               }
             }
             before=batch.last()?.id;
@@ -857,11 +864,16 @@ client.on(Events.MessageCreate, async (m) => {
           console.warn('Inventário de painéis: falha no canal '+channel.id,error instanceof Error?error.message:'erro');
         }
       }
-      const rows=[...found.values()];
-      const lines=rows.map(x=>'• **'+x.kind+'** — #'+x.channel+' — [mensagem]('+x.url+')');
-      let summary=lines.join('\n')||'Nenhuma mensagem reconhecível foi encontrada no histórico acessível.';
-      if(summary.length>1200)summary=summary.slice(0,1150)+'\n… Lista abreviada para caber na mensagem.';
-      await notice.edit({content:'🔎 **Inventário de recuperação concluído**\nCanais examinados: **'+channelsScanned+'** | Mensagens analisadas: **'+scanned+'**\nCanais sem permissão: **'+inaccessible+'** | Falhas ao ler canais: **'+channelErrors+'**\nCandidatos encontrados: **'+rows.length+'**\n\n'+summary+'\n\n⚠️ Nenhum painel foi apagado ou alterado. Esta etapa identifica mensagens; configurações não visíveis, como cargo e categoria de tickets, ainda precisam ser validadas.',allowedMentions:{parse:[]}});
+      const rows=[...found.values()].sort((a,b)=>a.kind.localeCompare(b.kind)||a.channel.localeCompare(b.channel));
+      await notice.edit({content:'🔎 **Inventário detalhado concluído**\\nCanais examinados: **'+channelsScanned+'** | Mensagens analisadas: **'+scanned+'**\\nCanais sem permissão: **'+inaccessible+'** | Falhas ao ler canais: **'+channelErrors+'**\\nCandidatos encontrados: **'+rows.length+'**\\n\\nVou enviar os detalhes em mensagens separadas. Nenhum painel foi alterado.',allowedMentions:{parse:[]}});
+      const details=rows.map((x,index)=>'**'+(index+1)+'. '+x.kind+'** — #'+x.channel+'\\nMensagem: '+x.message+'\\n'+(x.title?'Título: '+x.title.slice(0,100)+'\\n':'')+(x.content?'Texto: '+x.content+'\\n':'')+(x.labels.length?'Botões: '+x.labels.join(' | ').slice(0,250)+'\\n':'')+(x.customIds.length?'IDs: `'+x.customIds.join('`, `').slice(0,450)+'`\\n':'')+'Link: '+x.url);
+      let chunk='';
+      for(const line of details){
+        if((chunk+'\\n\\n'+line).length>1750&&chunk){await m.channel.send({content:chunk,allowedMentions:{parse:[]}});chunk='';}
+        chunk+=(chunk?'\\n\\n':'')+line;
+      }
+      if(chunk)await m.channel.send({content:chunk,allowedMentions:{parse:[]}});
+      await m.channel.send({content:'⚠️ Inventário somente leitura. Os registros do banco ainda não foram modificados.',allowedMentions:{parse:[]}});
     } catch(e) {
       console.error('Inventário de painéis antigos falhou:',e);
       const detail=e instanceof Error?e.message:'Erro desconhecido';
