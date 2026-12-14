@@ -224,20 +224,12 @@ export async function refreshCommunityPanels(
      throw error;
     });
     if(current){
-     if(current.author.id===client.user?.id)continue;
-     continue;
-    }
-    const recent=await channel.messages.fetch({limit:50});
-    const marker=titles[kind];
-    const existing=recent.find(message=>
-     message.author.id===client.user?.id&&
-     JSON.stringify(message.components.map(component=>component.toJSON())).includes(marker)
-    );
-    if(existing){store.setPanel(guild.id,kind,channel.id,existing.id);continue;}
-    const payload=communityPanel(kind,permissions.has(P.AttachFiles));
-    const posted=await channel.send(payload);
-    store.setPanel(guild.id,kind,channel.id,posted.id);
-    console.log('[Auto-Recovery] Painel comunitário restaurado: '+kind+' / '+guild.id);
+     if(current&&current.author.id!==client.user?.id)continue;
+     const payload=communityPanel(kind,permissions.has(P.AttachFiles));
+     const posted=await channel.send(payload);
+     store.setPanel(guild.id,kind,channel.id,posted.id);
+     if(current)await current.delete().catch(()=>{});
+     console.log('[Auto-Recovery] Painel comunitário atualizado: '+kind+' / '+guild.id);
    }catch(error){
     console.warn('[Auto-Recovery] Painel comunitário '+kind+' indisponível: '+(error instanceof Error?error.name:'falha'));
    }
