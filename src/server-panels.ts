@@ -158,7 +158,7 @@ export async function refreshRecruitmentPanels(client:Client,store:RecruitmentSt
    if(channel?.type!==ChannelType.GuildText||channel.guildId!==guild.id)continue;
    const me=guild.members.me??await guild.members.fetchMe();
    const permissions=channel.permissionsFor(me);
-   if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.ManageMessages]))continue;
+   if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
    const gif=store.banner(guild.id);
    if(gif&&!permissions.has(P.AttachFiles))continue;
    const destination=await destinationFor(guild,cfg.destination,blocked).catch(()=>null);
