@@ -257,6 +257,7 @@ export async function refreshCommunityPanels(
    }
   }
  }
- if(configured===0)failed=kinds.length;
+ // Ausência de painel comunitário configurado é um estado válido, não uma falha.
+ // Só contabilizamos erro quando havia configuração e a atualização falhou.
  return {updated,failed};
 }
