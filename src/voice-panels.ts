@@ -127,6 +127,26 @@ export class VoicePanels{
   const tick=async()=>{if(this.ticking||!client.isReady())return;this.ticking=true;try{this.sample(client);for(const cfg of this.store.configs()){const g=client.guilds.cache.get(cfg.guild);if(!g?.available)continue;await this.rankUpdate(g).catch(()=>{});for(const r of this.store.rooms(g.id))await this.clean(g,r.channel);}}finally{this.ticking=false;}};
   onClientReady(client,()=>{void tick();});this.timer=setInterval(()=>{void tick();},300000);this.timer.unref();
  }
+
+ /** Configura e publica o painel TempVoice com validação dos canais e substituição segura. */
+ async provisionTempPanel(client:Client,guildId:string,lobbyId:string,categoryId:string,panelId:string){
+  const g=client.guilds.cache.get(guildId);if(!g)throw new RuleError('Servidor configurado não está disponível.');
+  const cfg=this.store.config(guildId);
+  if(cfg?.category&&cfg.category!==categoryId&&this.store.rooms(guildId).length)throw new RuleError('Há salas temporárias ativas na categoria anterior; não é seguro migrá-las automaticamente.');
+  const channel=await g.channels.fetch(panelId,{force:true});
+  if(channel?.type!==ChannelType.GuildText||this.blocked(guildId,panelId))throw new RuleError('Canal do painel TempVoice inválido ou bloqueado.');
+  const me=g.members.me??await g.members.fetchMe();
+  if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('Nyvox sem acesso ao canal do painel TempVoice.');
+  await this.roomCategory(g,{guild:guildId,lobby:lobbyId,category:categoryId,panelChannel:panelId,panelMessage:'',rankChannel:cfg?.rankChannel??'',rankMessage:cfg?.rankMessage??''});
+  const previous=cfg?.panelChannel===panelId&&cfg.panelMessage?await channel.messages.fetch(cfg.panelMessage).catch(()=>null):null;
+  const saved=this.store.image(guildId,'temp'),file=saved?new AttachmentBuilder(saved.data,{name:saved.name}):undefined;
+  if(file&&!channel.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Nyvox precisa de Anexar arquivos para publicar o banner TempVoice.');
+  const posted=await channel.send(tempPanel(file));
+  this.store.temp(guildId,lobbyId,categoryId,panelId,posted.id);
+  if(previous?.author.id===client.user?.id)await previous.delete().catch(()=>{});
+  return {messageId:posted.id,oldRemoved:Boolean(previous?.author.id===client.user?.id)};
+ }
+
  async refreshPanels(client:Client){
   let restored=0;
   for(const cfg of this.store.configs()){
