@@ -667,10 +667,13 @@ export async function handlePanelsHubModal(
 export async function refreshPanelsHub(client: import('discord.js').Client) {
   if (!client.isReady() || !state.channelId || !state.messageId) return false;
   try {
-    const guild = client.guilds.cache.find(g => g.channels.cache.has(state.channelId!));
-    if (!guild) return false;
-    const channel = await guild.channels.fetch(state.channelId, { force: true });
-    if (channel?.type !== ChannelType.GuildText) return false;
+    let guild: import('discord.js').Guild | undefined;
+    let channel: TextChannel | null = null;
+    for (const candidate of client.guilds.cache.values()) {
+      const found = await candidate.channels.fetch(state.channelId, { force: true }).catch(() => null);
+      if (found?.type === ChannelType.GuildText) { guild = candidate; channel = found; break; }
+    }
+    if (!guild || !channel) return false;
     const me = guild.members.me ?? await guild.members.fetchMe();
     if (!channel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) return false;
     const old = await channel.messages.fetch(state.messageId).catch(error => {
@@ -685,6 +688,7 @@ export async function refreshPanelsHub(client: import('discord.js').Client) {
       files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
       banner = 'attachment://' + filename;
     }
+    if (files.length && !channel.permissionsFor(me)?.has(P.AttachFiles)) return false;
     const posted = await channel.send({ components: [buildPanelsHub(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
     state.messageId = posted.id;
     state.channelId = posted.channelId;
