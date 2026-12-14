@@ -199,11 +199,17 @@ export class VoicePanels{
     const lobby=args.length===2?idOf(args[0]):cfg?.lobby,category=args.length===2?idOf(args[1]):cfg?.category;
     if(!lobby||!category||args.length!==0&&args.length!==2)throw new RuleError('Use .painel tempvoice #call-de-entrada ID_DA_CATEGORIA.');
     if(cfg?.category&&cfg.category!==category&&this.store.rooms(g.id).length)throw new RuleError('Aguarde as salas temporárias existentes ficarem vazias antes de mudar de categoria.');
-    await this.roomCategory(g,{guild:g.id,lobby,category,panelChannel:c.id,panelMessage:'',rankChannel:'',rankMessage:''});
     const uploaded=await commandImage(m,'tempvoice-custom');
     if(uploaded&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox a permissão Anexar arquivos neste canal.');
-    if(uploaded)this.store.saveImage(g.id,'temp',uploaded);const saved=this.store.image(g.id,'temp'),file=saved?new AttachmentBuilder(saved.data,{name:saved.name}):undefined;const payload=tempPanel(file),old=cfg?.panelChannel===c.id?await c.messages.fetch(cfg.panelMessage).catch(()=>null):null;
-    const posted=old?.author.id===me.id?await old.edit({...payload,attachments:[]}):await c.send(payload);this.store.temp(g.id,lobby,category,c.id,posted.id);
+    if(uploaded)this.store.saveImage(g.id,'temp',uploaded);const saved=this.store.image(g.id,'temp'),file=saved?new AttachmentBuilder(saved.data,{name:saved.name}):undefined;
+    const history=await c.messages.fetch({limit:100});
+    const matches=history.filter(message=>message.author.id===me.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes('nyvox:temp:')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
+    const stored=cfg?.panelChannel===c.id&&cfg.panelMessage?await c.messages.fetch(cfg.panelMessage).catch(()=>null):null;
+    const canonical=stored?.author.id===me.id?stored:matches[0]??null;
+    const payload=tempPanel(file),posted=canonical?await canonical.edit({...payload,attachments:[]}):await c.send(payload);
+    this.store.temp(g.id,lobby,category,c.id,posted.id);
+    for(const duplicate of matches)if(duplicate.id!==posted.id)await duplicate.delete().catch(()=>{});
+    await this.roomCategory(g,{guild:g.id,lobby,category,panelChannel:c.id,panelMessage:posted.id,rankChannel:cfg?.rankChannel??'',rankMessage:cfg?.rankMessage??''});
    }
    await removeInvocation(m);
   }catch(e){if(m.channel.isSendable())await m.channel.send({content:e instanceof RuleError?e.message:'Não foi possível configurar o painel.',allowedMentions:noMentions}).catch(()=>{});}
