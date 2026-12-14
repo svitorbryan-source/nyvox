@@ -110,9 +110,9 @@ export async function communityCommand(m:Message<true>,store:CommunityStore,db:E
   const permissions=c.permissionsFor(me);
   if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.AttachFiles]))throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens, Ler histórico e Anexar arquivos.');
   const key=g+':'+kind;if(configuring.has(key))throw new RuleError('Já existe uma publicação em andamento.');configuring.add(key);
-  const image=m.attachments.find(a=>(a.contentType||'').startsWith('image/')||/\\.(png|jpe?g|webp|gif)(\\?|$)/i.test(a.url));
-  if(image)await persistCommunityBanner(kind,image);
   try{
+   const image=m.attachments.find(a=>(a.contentType||'').startsWith('image/')||/\.(png|jpe?g|webp|gif)(\?|$)/i.test(a.url));
+   if(image)await persistCommunityBanner(kind,image);
    const previous=store.panel(g,kind);
    const payload=communityPanel(kind);
    if(!payload.files.length)throw new RuleError('Banner indisponível.');
