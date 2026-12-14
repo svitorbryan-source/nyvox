@@ -137,14 +137,18 @@ export class VoicePanels{
   if(channel?.type!==ChannelType.GuildText||this.blocked(guildId,panelId))throw new RuleError('Canal do painel TempVoice inválido ou bloqueado.');
   const me=g.members.me??await g.members.fetchMe();
   if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('Nyvox sem acesso ao canal do painel TempVoice.');
-  await this.roomCategory(g,{guild:guildId,lobby:lobbyId,category:categoryId,panelChannel:panelId,panelMessage:'',rankChannel:cfg?.rankChannel??'',rankMessage:cfg?.rankMessage??''});
+  const history=await channel.messages.fetch({limit:100});
+  const matches=history.filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes('nyvox:temp:')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
   const previous=cfg?.panelChannel===panelId&&cfg.panelMessage?await channel.messages.fetch(cfg.panelMessage).catch(()=>null):null;
+  const canonical=previous?.author.id===client.user?.id?previous:matches[0]??null;
   const saved=this.store.image(guildId,'temp'),file=saved?new AttachmentBuilder(saved.data,{name:saved.name}):undefined;
   if(file&&!channel.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Nyvox precisa de Anexar arquivos para publicar o banner TempVoice.');
-  const posted=await channel.send(tempPanel(file));
+  const payload=tempPanel(file);
+  const posted=canonical?await canonical.edit({...payload,attachments:[]}):await channel.send(payload);
   this.store.temp(guildId,lobbyId,categoryId,panelId,posted.id);
-  if(previous?.author.id===client.user?.id)await previous.delete().catch(()=>{});
-  return {messageId:posted.id,oldRemoved:Boolean(previous?.author.id===client.user?.id)};
+  for(const duplicate of matches)if(duplicate.id!==posted.id)await duplicate.delete().catch(()=>{});
+  await this.roomCategory(g,{guild:guildId,lobby:lobbyId,category:categoryId,panelChannel:panelId,panelMessage:posted.id,rankChannel:cfg?.rankChannel??'',rankMessage:cfg?.rankMessage??''});
+  return {messageId:posted.id,oldRemoved:matches.length>1};
  }
 
  async refreshPanels(client:Client){
@@ -159,12 +163,17 @@ export class VoicePanels{
     if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))return;
     const current=await channel.messages.fetch(messageId).catch((e:unknown)=>{if(e&&typeof e==='object'&&'code' in e&&e.code===10008)return null;throw e;});
     if(current&&current.author.id!==client.user?.id)return;
+    const history=await channel.messages.fetch({limit:100});
+    const signature=kind==='temp'?'nyvox:temp:':'nyvox:rankvoice';
+    const matches=history.filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes(signature)).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
+    const canonical=current??matches[0]??null;
     const image=this.store.image(g.id,kind),file=image?new AttachmentBuilder(image.data,{name:image.name}):undefined;
     if(file&&!channel.permissionsFor(me)?.has(P.AttachFiles))return;
     const payload=kind==='temp'?tempPanel(file):rankPanel(await this.rankRows(g),Date.now(),false,image?.name,file);
-    const posted=current?await current.edit({...payload,attachments:[]}):await channel.send(payload);
+    const posted=canonical?await canonical.edit({...payload,attachments:[]}):await channel.send(payload);
     if(kind==='temp')this.store.temp(g.id,cfg.lobby,cfg.category,channel.id,posted.id);
     else this.store.rank(g.id,channel.id,posted.id);
+    for(const duplicate of matches)if(duplicate.id!==posted.id)await duplicate.delete().catch(()=>{});
     restored++;
    };
    if(cfg.panelChannel&&cfg.panelMessage)await restore(cfg.panelChannel,cfg.panelMessage,'temp');
