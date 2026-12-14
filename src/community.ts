@@ -224,7 +224,8 @@ export async function refreshCommunityPanels(
      throw error;
     });
     if(current&&current.author.id!==client.user?.id)continue;
-    const payload=communityPanel(kind,permissions.has(P.AttachFiles));
+    const payload=communityPanel(kind,true);
+    if(payload.files.length&&!permissions.has(P.AttachFiles))continue;
     const posted=await channel.send(payload);
     store.setPanel(guild.id,kind,channel.id,posted.id);
     if(current)await current.delete().catch(()=>{});
