@@ -426,8 +426,12 @@ export async function refreshTicketPanels(client:import('discord.js').Client,sto
     throw error;
    });
    if(prev&&prev.author.id!==client.user?.id)continue;
-   const msg=await publishTicketPanel(g,ch,prev,store);
+   const history=await ch.messages.fetch({limit:100});
+   const matches=history.filter(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(x=>x.toJSON())).includes('nyvox:ticket:open')).sort((a,b)=>a.createdTimestamp-b.createdTimestamp);
+   const canonical=prev??matches[0]??null;
+   const msg=await publishTicketPanel(g,ch,canonical,store);
    store.configure({...config,message:msg.id});
+   for(const duplicate of matches)if(duplicate.id!==msg.id)await duplicate.delete().catch(()=>{});
    updated++;
    console.log('Nyvox: painel de tickets atualizado em '+g.id+'.');
   }catch(error){
