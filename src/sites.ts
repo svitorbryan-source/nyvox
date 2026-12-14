@@ -50,7 +50,7 @@ export function sitesPayload(pdtools:string|null){
  const c=new ContainerBuilder();
  const artwork=panelArtwork('geral');
  if(artwork)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+artwork.name).setDescription('Projetos Nyvox')));
- .addTextDisplayComponents(panelText('## Nossos projetos\nAcesse as plataformas disponíveis e acompanhe as novidades.'))
+ c.addTextDisplayComponents(panelText('## Nossos projetos\nAcesse as plataformas disponíveis e acompanhe as novidades.'))
  .addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('### BioX\nPersonalize seu perfil e sua identidade digital.\n-# Disponível'))
  .addActionRowComponents(linkRow('Acessar BioX',BIOX_URL))

@@ -12,7 +12,14 @@ export function reviewComment(s:string){
 }
 export function reviewPanel(name:string){
  const buttons=[1,2,3,4,5].map(n=>new ButtonBuilder().setCustomId('social:review:'+n).setLabel(String(n)).setEmoji('⭐').setStyle(ButtonStyle.Secondary));
- const c=new ContainerBuilder();\n const artwork=panelArtwork('recado');\n if(artwork)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+artwork.name).setDescription('Central de avaliações')));\n c.addTextDisplayComponents(panelText('## Avalie '+safe(name)+'\nCompartilhe sua experiência com a comunidade.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Como avaliar**\nSelecione uma nota de 1 a 5 e escreva seu comentário.\nSua avaliação, nome e foto de perfil serão públicos.')).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(...buttons)).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Seja respeitoso. Sem spam, links, ofensas ou dados pessoais de terceiros. Uma avaliação a cada 24 horas.\n-# '+safe(name)+' • Central de avaliações'));
+ const c=new ContainerBuilder();
+ const artwork=panelArtwork('recado');
+ if(artwork)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+artwork.name).setDescription('Central de avaliações')));
+ c.addTextDisplayComponents(panelText('## Avalie '+safe(name)+'
+Compartilhe sua experiência com a comunidade.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Como avaliar**
+Selecione uma nota de 1 a 5 e escreva seu comentário.
+Sua avaliação, nome e foto de perfil serão públicos.')).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(...buttons)).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Seja respeitoso. Sem spam, links, ofensas ou dados pessoais de terceiros. Uma avaliação a cada 24 horas.
+-# '+safe(name)+' • Central de avaliações'));
  return {components:[c],files:artwork?[artwork]:[],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export function reviewModal(user:string,rating:number,panel:string){
@@ -20,6 +27,9 @@ export function reviewModal(user:string,rating:number,panel:string){
 }
 export function reviewPost(guild:string,user:string,name:string,avatar:string,rating:number,comment:string,now=Date.now()){
  reviewRating(String(rating));const body=reviewComment(comment);
- const c=new ContainerBuilder().addSectionComponents(new SectionBuilder().addTextDisplayComponents(panelText('## Nova avaliação\n**'+safe(name)+'** · <@'+user+'>\n'+'★'.repeat(rating)+'☆'.repeat(5-rating)+'  **'+rating+'/5**')).setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Comentário**\n'+safe(body))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# '+safe(guild)+' • Avaliações • <t:'+Math.floor(now/1000)+':f>'));
+ const c=new ContainerBuilder().addSectionComponents(new SectionBuilder().addTextDisplayComponents(panelText('## Nova avaliação
+**'+safe(name)+'** · <@'+user+'>
+'+'★'.repeat(rating)+'☆'.repeat(5-rating)+'  **'+rating+'/5**')).setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Comentário**
+'+safe(body))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# '+safe(guild)+' • Avaliações • <t:'+Math.floor(now/1000)+':f>'));
  return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
