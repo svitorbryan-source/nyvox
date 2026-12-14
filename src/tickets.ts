@@ -386,11 +386,10 @@ export async function refreshTicketPanels(client:import('discord.js').Client,sto
    const ch=await getChannel(g,config.panel);if(ch?.type!==ChannelType.GuildText)continue;
    const me=await g.members.fetchMe();
    if(!ch.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
-   let prev;
-   try{prev=await ch.messages.fetch(config.message);}
-   catch(error){
-    if(!(error&&typeof error==='object'&&'code' in error&&error.code===10008))throw error;
-   }
+   const prev=await ch.messages.fetch(config.message).catch(error=>{
+    if(error&&typeof error==='object'&&'code' in error&&error.code===10008)return null;
+    throw error;
+   });
    if(prev&&prev.author.id!==client.user?.id)continue;
    if(prev&&prev.flags.has(MessageFlags.IsComponentsV2)&&JSON.stringify(prev.components.map(c=>c.toJSON())).includes('"value":"parceria"'))continue;
    if(!prev){
