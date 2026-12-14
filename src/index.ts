@@ -23,7 +23,7 @@ import {
   escapeMarkdown,
 } from 'discord.js';
 import { TicketStore } from './ticket-store.ts';
-import { ticketInteraction, refreshTicketPanels, ticketPanelPrefix } from './tickets.ts';
+import { ticketInteraction, refreshTicketPanels, ticketPanelPrefix, provisionTicketPanel } from './tickets.ts';
 import {
   ChangelogStore,
   autoChangelogs,
@@ -247,6 +247,20 @@ const partnerships = new Partnerships(
 
 social.attach(client);
 onClientReady(client, () => questAlerts.start(client));
+
+const provisionConfiguredPanels=async()=>{
+ const guildId='1575287195760197742';
+ try{
+  const ticket=await provisionTicketPanel(client,tickets,guildId,'1575312228264058931','1581935344809545809','1575312394832318524');
+  console.log('Nyvox: Tickets provisionado; mensagem '+ticket.messageId+'; antiga removida='+ticket.oldRemoved);
+ }catch(e){console.error('Nyvox: falha ao provisionar Tickets: '+(e instanceof Error?e.message:'erro'));}
+ try{
+  const temp=await voicePanels.provisionTempPanel(client,guildId,'1579598184907276310','1575312264586858637','1579595746003521636');
+  console.log('Nyvox: TempVoice provisionado; mensagem '+temp.messageId+'; antiga removida='+temp.oldRemoved);
+ }catch(e){console.error('Nyvox: falha ao provisionar TempVoice: '+(e instanceof Error?e.message:'erro'));}
+};
+onClientReady(client,()=>{void provisionConfiguredPanels();});
+
 voicePanels.attach(client);
 staffRank.attach(client);
 guard.attach(client);
