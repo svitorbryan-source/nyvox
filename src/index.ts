@@ -807,6 +807,7 @@ type LegacyPanelRecoveryResult = { summary: string; backup?: string };
 
 async function restoreKnownLegacyPanels(guild: Guild): Promise<LegacyPanelRecoveryResult> {
   const guildId = guild.id;
+  if (guildId !== '1575287195760197742') throw new RuleError('Este conjunto de IDs pertence ao servidor Vexora configurado.');
   const me = guild.members.me ?? await guild.members.fetchMe();
   const known = [
     { name: 'Vagas', channel: '1579329178887659630', message: '1581935007646220338', markers: ['nyvox:recruit:open:1575312419247362048'] },
