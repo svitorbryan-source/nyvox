@@ -1098,7 +1098,7 @@ async function settleGiveaways(){
 const stopAutoRecovery=startAutoRecovery(client,[
  {name:'painéis de tickets',run:()=>refreshTicketPanels(client,tickets)},
  {name:'painéis comunitários',run:()=>refreshCommunityPanels(client,community,communityBlocked)},
- {name:'central da staff',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
+ {name:'central da staff',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},\n {name:'painel de vagas e formulário de candidatura',run:()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
  {name:'painéis TempVoice e Call Rank',run:()=>voicePanels.refreshPanels(client)},
  {name:'publicações de atualização',run:()=>autoChangelogs(client,changelogs)},
 ]);
