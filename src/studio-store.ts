@@ -72,6 +72,8 @@ export class StudioStore{
  versions(p:Project){return this.db.prepare('SELECT revision FROM studio_versions WHERE id=? ORDER BY revision DESC LIMIT 10').all(p.id).map(r=>Number(r.revision));}
  restore(g:string,u:string,id:string,revision:number,old:number){const p=this.get(g,u,id);if(p.revision!==revision)return fail('Versão alterada.');const row=this.db.prepare('SELECT body FROM studio_versions WHERE id=? AND revision=?').get(id,old);if(!row)return fail('Versão indisponível.');return this.save(g,u,id,revision,validateDraft(JSON.parse(String(row.body))));}
  remove(g:string,u:string,id:string,revision:number){return this.tx(()=>{this.get(g,u,id);if(this.db.prepare('DELETE FROM studio_projects WHERE guild=? AND owner=? AND id=? AND revision=?').run(g,u,id,revision).changes!==1)return fail('Versão alterada.');this.db.prepare('DELETE FROM studio_versions WHERE id=?').run(id);});}
+ allPublications(g:string){return (this.db.prepare('SELECT * FROM studio_publications WHERE guild=? ORDER BY rowid').all(g) as Pub[]).map(row=>({...row,draft:validateDraft(JSON.parse(row.body))}));}
+ updatePublicationMessage(g:string,id:string,channel:string,message:string){this.db.prepare('UPDATE studio_publications SET channel=?,message=? WHERE guild=? AND id=?').run(channel,message,g,id);}
  published(g:string,id:string){const row=this.db.prepare('SELECT * FROM studio_publications WHERE guild=? AND id=?').get(g,id) as Pub|undefined;return row?{...row,draft:validateDraft(JSON.parse(row.body))}:undefined;}
  command(g:string,slug:string){const row=this.db.prepare("SELECT id FROM studio_publications WHERE guild=? AND slug=? AND slug<>''").get(g,slug);return row?this.published(g,String(row.id)):undefined;}
  publish(p:Project,id:string,channel:string,message:string){
