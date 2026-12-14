@@ -181,6 +181,25 @@ const token = required('DISCORD_TOKEN');
 const path = process.env.DATABASE_PATH?.trim() || '/app/data/bot.sqlite';
 mkdirSync(dirname(path), { recursive: true });
 console.log('Banco de dados Nyvox: '+path);
+function configuredChannels(guildId:string):Array<{table:string;channel:string}>{
+ const scan=new DatabaseSync(path,{readOnly:true});
+ try{
+  const tables=scan.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as Array<{name:string}>;
+  const found=new Map<string,string>();
+  for(const {name} of tables){
+   if(!/^[a-zA-Z0-9_]+$/.test(name))continue;
+   const cols=scan.prepare("PRAGMA table_info("+name+")").all() as Array<{name:string}>;
+   const guildCol=cols.find(x=>/^(guild|guild_id|server|server_id)$/i.test(x.name));
+   const channelCols=cols.filter(x=>/^(channel|channel_id|panel_channel|log_channel|voice_channel|lobby_channel|alert_channel)$/i.test(x.name));
+   if(!guildCol||!channelCols.length)continue;
+   for(const col of channelCols){
+    const rows=scan.prepare("SELECT DISTINCT "+col.name+" AS channel FROM "+name+" WHERE "+guildCol.name+"=?").all(guildId) as Array<{channel:string|null}>;
+    for(const row of rows)if(row.channel&&/^\\d{17,20}$/.test(row.channel))found.set(row.channel,name);
+   }
+  }
+  return [...found].map(([channel,table])=>({channel,table}));
+ }finally{scan.close();}
+}
 const db = new Economy(path);
 const tickets = new TicketStore(path);
 tickets.disableLegacyAI();
@@ -1198,6 +1217,20 @@ client.on(Events.MessageCreate, async (m) => {
     return;
   }
   try {
+    if(/^\\.canaisativos(?:\\s|$)/i.test(m.content.trim())){
+      try{
+       if(!m.member?.permissions.has(PermissionFlagsBits.ManageGuild))throw new RuleError('Você precisa de Gerenciar servidor para consultar os canais configurados.');
+       const rows=configuredChannels(m.guildId);
+       const valid=[];
+       for(const row of rows){
+        const channel=await m.guild.channels.fetch(row.channel).catch(()=>null);
+        if(channel)valid.push({channel,table:row.table});
+       }
+       const lines=valid.map((x,i)=>(i+1)+'. <#'+x.channel.id+'> — '+x.channel.name+' `'+x.table+'`');
+       await commandReply(m,{content:'## Canais configurados do Nyvox\\n'+(lines.length?lines.join('\\n'):'Nenhum canal configurado encontrado.')+'\\n\\nTotal: **'+lines.length+'** canal(is).',allowedMentions:{parse:[],repliedUser:false}});
+      }catch(e){await commandReply(m,{content:e instanceof RuleError?e.message:'Não foi possível consultar os canais configurados.',allowedMentions:{parse:[],repliedUser:false}});}
+      return;
+    }
     if (await antiScamCommand(m, antiScam)) {
       await cleanupInvocation(m);
       return;
