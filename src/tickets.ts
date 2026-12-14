@@ -105,7 +105,7 @@ async function setup(i:ChatInputCommandInteraction,store:TicketStore){
   await i.deferReply({flags:MessageFlags.Ephemeral});
   const role=i.options.getRole('equipe',true),me=await verifyBot(g,role.id);
   const upload=i.options.getAttachment('imagem');
-  if(upload)store.saveBanner(g.id,await downloadTicketImage(upload));
+  if(upload)store.saveBanner(g.id,(await downloadTicketImage(upload)).attachment);
   const panel=await getChannel(g,i.channelId);
   if(store.byChannel(g.id,i.channelId))throw new RuleError('Publique o painel no canal de abertura, fora de um atendimento privado.');
   if(!panel||panel.type!==ChannelType.GuildText||!panel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.EmbedLinks,P.ReadMessageHistory]))throw new RuleError('Execute em um canal de texto onde o Nyvox possa enviar e ler mensagens.');

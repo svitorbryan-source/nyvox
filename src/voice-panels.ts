@@ -133,7 +133,7 @@ export class VoicePanels{
    if(name.includes('rankvoice')){if(args.length===1&&args[0]==='desativar'){for(const [k,s] of this.sessions)if(s.guild===g.id)this.sessions.delete(k);this.store.rank(g.id,'','');await removeInvocation(m);await c.send({content:'Ranking de voz desativado. O tempo já salvo permanece disponível; cada membro pode apagá-lo com .rankvoice sair.',allowedMentions:noMentions});return true;}if(args.length)throw new RuleError('Use .painel rankvoice ou .rankvoice desativar.');
     const uploaded=await commandImage(m,'rankvoice-custom');
     if(uploaded&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox a permissão Anexar arquivos neste canal.');
-    const payload=rankPanel(await this.rankRows(g),Date.now(),false,uploaded?.name,uploaded);const old=cfg?.rankChannel===c.id?await c.messages.fetch(cfg.rankMessage).catch(()=>null):null;
+    const payload=rankPanel(await this.rankRows(g),Date.now(),false,uploaded?.name??undefined,uploaded);const old=cfg?.rankChannel===c.id?await c.messages.fetch(cfg.rankMessage).catch(()=>null):null;
     const posted=old?.author.id===me.id?await old.edit({...payload,attachments:[]}):await c.send(payload);this.store.rank(g.id,c.id,posted.id);
     for(const v of g.voiceStates.cache.values())this.sync(v);
    }else{
