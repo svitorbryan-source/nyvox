@@ -122,18 +122,15 @@ async function setup(i:ChatInputCommandInteraction,store:TicketStore){
  }finally{busy.delete(key);}
 }
 
-/** Prefix setup for the Vexora ticket panel. The command message may be sent in any staff channel;
- * the public panel is always published in the configured support channel. */
+/** Prefix setup reuses the persisted per-guild configuration created by /ticket painel.
+ * The command can be sent from any staff channel; the panel is republished in its configured channel. */
 export async function ticketPanelPrefix(m:Message,store:TicketStore):Promise<boolean>{
- if(!/^\.\s*painel\s+ticket\s*$/i.test(m.content))return false;
+ if(!/^\\.\\s*painel\\s+ticket\\s*$/i.test(m.content))return false;
  const reply=async(content:string)=>{if(m.channel.isSendable())await m.channel.send({content,allowedMentions:noMentions}).catch(()=>{});};
  try{
   if(!m.guild||!m.member||(!m.member.permissions.has(P.ManageGuild)&&m.author.id!==m.guild.ownerId))
    throw new RuleError('Somente a equipe autorizada pode configurar o painel de tickets.');
-  const SUPPORT_CHANNEL='1575312394832318524';
-  const TICKET_CATEGORY='1575312263009796208';
-  const SUPPORT_ROLE='1575312218394984500';
-  const key='setup:'+m.guild.id;
+  const g=m.guild,key='setup:'+g.id;
   if(busy.has(key))throw new RuleError('Configuração de tickets em andamento.');
   busy.add(key);
   try{
@@ -141,27 +138,23 @@ export async function ticketPanelPrefix(m:Message,store:TicketStore):Promise<boo
    const upload=m.attachments.first();
    if(!upload)throw new RuleError('Não encontrei a imagem anexada. Envie .painel ticket com a imagem na mesma mensagem.');
    const banner=await downloadTicketImage(upload);
-   const g=m.guild;
-   const me=await verifyBot(g,SUPPORT_ROLE);
-   const panel=await getChannel(g,SUPPORT_CHANNEL);
-   if(!panel||panel.type!==ChannelType.GuildText)throw new RuleError('O canal configurado como #support não foi encontrado ou não é um canal de texto.');
-   if(store.byChannel(g.id,panel.id))throw new RuleError('O canal #support está registrado como ticket. Escolha um canal público para o painel.');
+   const config=store.config(g.id);
+   if(!config)throw new RuleError('Configure a central primeiro com /ticket painel. Depois, use .painel ticket com a imagem anexada para atualizar o banner.');
+   const me=await verifyBot(g,config.role);
+   const panel=await getChannel(g,config.panel);
+   if(!panel||panel.type!==ChannelType.GuildText)throw new RuleError('O canal configurado para o painel de tickets não foi encontrado ou não é um canal de texto.');
+   if(store.byChannel(g.id,panel.id))throw new RuleError('O canal configurado para o painel está registrado como ticket. Reconfigure com /ticket painel em um canal público.');
    if(!panel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.AttachFiles]))
-    throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens, Ler histórico e Anexar arquivos em #support.');
-   const cat=await getChannel(g,TICKET_CATEGORY);
-   if(!cat||cat.type!==ChannelType.GuildCategory)throw new RuleError('A categoria configurada para os tickets não foi encontrada.');
-   // Keep unrelated category overwrites intact while enforcing private access.
-   await cat.permissionOverwrites.edit(g.id,{ViewChannel:false});
-   await cat.permissionOverwrites.edit(SUPPORT_ROLE,{ViewChannel:true,SendMessages:true,ReadMessageHistory:true,AttachFiles:true,EmbedLinks:true});
-   await cat.permissionOverwrites.edit(me.id,{ViewChannel:true,SendMessages:true,ReadMessageHistory:true,AttachFiles:true,EmbedLinks:true,ManageChannels:true,ManageRoles:true});
+    throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens, Ler histórico e Anexar arquivos no canal configurado para o painel.');
+   const cat=await getChannel(g,config.category);
+   if(!cat||cat.type!==ChannelType.GuildCategory)throw new RuleError('A categoria configurada para os tickets não foi encontrada. Reconfigure com /ticket painel.');
    if(!cat.permissionsFor(me)?.has([P.ViewChannel,P.ManageChannels,P.ManageRoles]))
     throw new RuleError('O Nyvox não tem permissões suficientes na categoria de tickets.');
    store.saveBanner(g.id,banner.attachment);
-   const old=store.config(g.id);
-   const prev=old?.panel===panel.id?await panel.messages.fetch(old.message).catch(()=>null):null;
+   const prev=await panel.messages.fetch(config.message).catch(()=>null);
    const msg=await publishTicketPanel(g,panel,prev?.author.id===me.id?prev:null,store);
-   store.configure({guild:g.id,role:SUPPORT_ROLE,category:cat.id,panel:panel.id,message:msg.id});
-   await reply('✅ Painel de tickets publicado em <#'+panel.id+'>. Os atendimentos serão criados na categoria <#'+cat.id+'> e ficarão privados para o solicitante, a equipe e o Nyvox.');
+   store.configure({...config,message:msg.id});
+   await reply('✅ Banner atualizado. Painel de tickets publicado em <#'+panel.id+'>.');
    await m.delete().catch(()=>{});
   }finally{busy.delete(key);}
  }catch(e){
@@ -171,7 +164,6 @@ export async function ticketPanelPrefix(m:Message,store:TicketStore):Promise<boo
  }
  return true;
 }
-
 async function reconcile(g:Guild,t:Ticket,store:TicketStore){
  if(t.channel){
   const ch=await getChannel(g,t.channel);
@@ -341,7 +333,11 @@ export async function ticketInteraction(i:Interaction,store:TicketStore,logs?:St
      if(i.message.flags.has(MessageFlags.IsComponentsV2)){
       const details=i.message.components[1];
       if(details?.type===ComponentType.Container)await i.message.edit({components:[embedContainer(ticketView(updated)),details.toJSON(),controls(updated)],allowedMentions:noMentions}).catch(()=>{});
-     }else await i.message.edit({embeds:[ticketView(updated),...i.message.embeds.slice(1)],components:[controls(updated)],allowedMentions:noMentions}).catch(()=>{});
+     }else{
+      // Migrate any legacy ticket message to Components V2 instead of perpetuating embeds.
+      const migrated=containerPayload([ticketView(updated),...i.message.embeds.slice(1)],[controls(updated)]);
+      await i.message.edit({...migrated,content:null,embeds:[]}).catch(()=>{});
+     }
     }
     await ch.send(containerPayload([embed('🙋 Atendimento assumido',mention(i.user.id)+' está cuidando deste atendimento.')])).catch(()=>{});
     await i.editReply('✅ Você assumiu este atendimento.');
