@@ -91,7 +91,7 @@ export class VoicePanels{
  private key(g:string,u:string){return g+':'+u;}
  private flush(k:string,now:number){const s=this.sessions.get(k);if(s){this.store.add(s.guild,s.user,Math.max(0,now-s.start));this.sessions.delete(k);}}
  private sync(v:VoiceState,now=Date.now()){const k=this.key(v.guild.id,v.id);if(eligibleVoice(v,this.store)&&!this.blocked(v.guild.id,v.channelId!)){if(!this.sessions.has(k))this.sessions.set(k,{guild:v.guild.id,user:v.id,start:now});}else this.flush(k,now);}
- private sample(client:Client){const now=Date.now();for(const [k,s] of this.sessions){const g=client.guilds.cache.get(s.guild),v=g?.voiceStates.cache.get(s.user);if(g?.available&&v&&eligibleVoice(v,this.store)&&!this.blocked(g.id,v.channelId!)){this.flush(k,now);this.sessions.set(k,{...s,start:now});}else this.sessions.delete(k);}for(const g of client.guilds.cache.values())if(g.available)for(const v of g.voiceStates.cache.values())this.sync(v,now);}
+ private sample(client:Client){const now=Date.now();for(const [k,s] of this.sessions){const g=client.guilds.cache.get(s.guild),v=g?.voiceStates.cache.get(s.user);if(g?.available&&v&&eligibleVoice(v,this.store)&&!this.blocked(g.id,v.channelId!)){this.flush(k,now);this.sessions.set(k,{...s,start:now});}else this.flush(k,now);}for(const g of client.guilds.cache.values())if(g.available)for(const v of g.voiceStates.cache.values())this.sync(v,now);}
  private async rankRows(g:Guild){const rows:{id:string;name:string;avatar:string;ms:number}[]=[];for(const r of this.store.top(g.id)){const m=g.members.cache.get(r.user)??await g.members.fetch(r.user).catch(()=>null);if(m&&!m.user.bot&&!this.store.excluded(g.id,m.id))rows.push({id:m.id,name:m.displayName,avatar:m.displayAvatarURL({size:64}),ms:r.ms});if(rows.length===10)break;}return rows;}
  private async rankUpdate(g:Guild){const cfg=this.store.config(g.id);if(!cfg?.rankChannel||!cfg.rankMessage)return;const c=await g.channels.fetch(cfg.rankChannel,{force:true}).catch(()=>null);if(c?.type!==ChannelType.GuildText||this.blocked(g.id,c.id)||!c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))return;const m=await c.messages.fetch(cfg.rankMessage).catch(()=>null);if(m?.author.id===g.client.user.id&&this.store.config(g.id)?.rankMessage===m.id){
   const banner=m.attachments.find(a=>/^rankvoice-custom\.(png|jpe?g|gif|webp)$/i.test(a.name));
@@ -120,7 +120,7 @@ export class VoicePanels{
   catch{}finally{busy.delete(key);}
  }
  attach(client:Client){client.on(Events.VoiceStateUpdate,(a,b)=>{this.sync(b);if(a.channelId!==b.channelId){void this.createRoom(b);if(a.channelId)void this.clean(a.guild,a.channelId);}});
-  client.on(Events.ShardDisconnect,()=>this.sessions.clear());client.on(Events.GuildDelete,g=>{for(const [k,s] of this.sessions)if(s.guild===g.id)this.sessions.delete(k);});
+  client.on(Events.ShardDisconnect,()=>{const now=Date.now();for(const k of this.sessions.keys())this.flush(k,now);});client.on(Events.GuildDelete,g=>{for(const [k,s] of this.sessions)if(s.guild===g.id)this.sessions.delete(k);});
   const tick=async()=>{if(this.ticking||!client.isReady())return;this.ticking=true;try{this.sample(client);for(const cfg of this.store.configs()){const g=client.guilds.cache.get(cfg.guild);if(!g?.available)continue;await this.rankUpdate(g).catch(()=>{});for(const r of this.store.rooms(g.id))await this.clean(g,r.channel);}}finally{this.ticking=false;}};
   onClientReady(client,()=>{void tick();});this.timer=setInterval(()=>{void tick();},300000);this.timer.unref();
  }
