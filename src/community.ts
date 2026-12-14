@@ -208,7 +208,8 @@ export async function refreshCommunityPanels(
  store:CommunityStore,
  blocked:(guild:string,channel:string)=>boolean
 ){
- if(!client.isReady())return;
+ let updated=0,failed=0;
+ if(!client.isReady())return {updated,failed};
  for(const guild of client.guilds.cache.values()){
   for(const kind of KINDS){
    const config=store.panel(guild.id,kind);
@@ -229,10 +230,13 @@ export async function refreshCommunityPanels(
     const posted=await channel.send(payload);
     store.rotatePanel(guild.id,kind,channel.id,posted.id);
     if(current)await current.delete().catch(()=>{});
+    updated++;
     console.log('[Auto-Recovery] Painel comunitário atualizado: '+kind+' / '+guild.id);
    }catch(error){
+    failed++;
     console.warn('[Auto-Recovery] Painel comunitário '+kind+' indisponível: '+(error instanceof Error?error.name:'falha'));
    }
   }
  }
+ return {updated,failed};
 }
