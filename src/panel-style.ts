@@ -19,6 +19,14 @@ const art:Record<Artwork,string[]>={
  server:['server-builder.png','file_0000000000a4820e921d1be9f4ecea65.png','Nyvox-banner.png','geral-nyvox.png','geral-nyvox.jpg']
 };
 export function panelArtwork(kind:Artwork){
+ const customDir=new URL('../data/community-banners/',import.meta.url);
+ for(const ext of ['png','jpg','webp','gif']){
+  try{
+   const customName=kind+'.'+ext;
+   const customBytes=readFileSync(new URL(customName,customDir));
+   return {name:kind+'-nyvox.'+ext,attachment:customBytes};
+  }catch{}
+ }
  for(const source of art[kind]){
   try{return {name:kind+'-nyvox.'+(source.endsWith('.jpg')?'jpg':'png'),attachment:readFileSync(new URL('../assets/'+source,import.meta.url))};}catch{}
  }
