@@ -124,6 +124,29 @@ export class VoicePanels{
   const tick=async()=>{if(this.ticking||!client.isReady())return;this.ticking=true;try{this.sample(client);for(const cfg of this.store.configs()){const g=client.guilds.cache.get(cfg.guild);if(!g?.available)continue;await this.rankUpdate(g).catch(()=>{});for(const r of this.store.rooms(g.id))await this.clean(g,r.channel);}}finally{this.ticking=false;}};
   onClientReady(client,()=>{void tick();});this.timer=setInterval(()=>{void tick();},300000);this.timer.unref();
  }
+ async refreshPanels(client:Client){
+  let restored=0;
+  for(const cfg of this.store.configs()){
+   const g=client.guilds.cache.get(cfg.guild);if(!g?.available)continue;
+   const restore=async(channelId:string,messageId:string,kind:'temp'|'rank')=>{
+    if(!channelId||!messageId)return;
+    const channel=await g.channels.fetch(channelId,{force:true}).catch((e:unknown)=>{if(e&&typeof e==='object'&&'code' in e&&e.code===10003)return null;throw e;});
+    if(channel?.type!==ChannelType.GuildText||this.blocked(g.id,channel.id)||!channel.isSendable())return;
+    const me=g.members.me??await g.members.fetchMe();
+    if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))return;
+    const current=await channel.messages.fetch(messageId).catch((e:unknown)=>{if(e&&typeof e==='object'&&'code' in e&&e.code===10008)return null;throw e;});
+    if(current?.author.id===client.user?.id||current)return;
+    const payload=kind==='temp'?tempPanel():rankPanel(await this.rankRows(g));
+    const posted=await channel.send(payload);
+    if(kind==='temp')this.store.temp(g.id,cfg.lobby,cfg.category,channel.id,posted.id);
+    else this.store.rank(g.id,channel.id,posted.id);
+    restored++;
+   };
+   if(cfg.panelChannel&&cfg.panelMessage)await restore(cfg.panelChannel,cfg.panelMessage,'temp');
+   if(cfg.rankChannel&&cfg.rankMessage)await restore(cfg.rankChannel,cfg.rankMessage,'rank');
+  }
+  return restored;
+ }
  async command(m:Message<true>){const match=/^\.\s*(rankvoice|tempvoice|painel\s+(?:rankvoice|tempvoice))(?:\s+([\s\S]*))?$/i.exec(m.content.trim());if(!match)return false;
   try{const name=match[1].toLowerCase().replace(/\s+/g,' '),args=(match[2]??'').trim().split(/\s+/).filter(Boolean),g=m.guild,c=m.channel;
    if(!c.isSendable())throw new RuleError('Canal incompatível.');
