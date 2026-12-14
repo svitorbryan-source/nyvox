@@ -21,6 +21,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   escapeMarkdown,
+  WebSocketStatus,
 } from 'discord.js';
 import { TicketStore } from './ticket-store.ts';
 import { ticketInteraction, refreshTicketPanels, ticketPanelPrefix, provisionTicketPanel } from './tickets.ts';
@@ -311,7 +312,7 @@ attachWelcome(client, welcome, communityBlocked);
 
 let hostHttp: HostHttp | undefined;
 try {
-  hostHttp = await startHostHttp(() => client.isReady());
+  hostHttp = await startHostHttp(() => client.isReady() && client.ws.status === WebSocketStatus.Ready);
   hostHttp.setGuard(guardWeb(client, guard));
 } catch (e) {
   console.error('Nyvox HTTP: ' + activityStartupDiagnostic(e));
@@ -1565,11 +1566,14 @@ client.once(Events.ClientReady,()=>{
  gatewayWatchdogStarted=true;
  let unavailableSince:number|undefined;
  const gatewayWatchdog=setInterval(()=>{
-  if(client.isReady()){unavailableSince=undefined;return;}
+  // Client.isReady() can remain true while discord.js is reconnecting.
+  // The WebSocket manager status is the actual Gateway connection state.
+  const gatewayReady=client.isReady()&&client.ws.status===WebSocketStatus.Ready;
+  if(gatewayReady){unavailableSince=undefined;return;}
   unavailableSince??=Date.now();
   const unavailableFor=Date.now()-unavailableSince;
-  if(unavailableFor>=120000){
-   console.error('[Gateway] conexão indisponível por 120 segundos; encerrando processo para o Railway reiniciar o Nyvox.');
+  if(unavailableFor>=180000){
+   console.error('[Gateway] WebSocket indisponível por 180 segundos (status='+client.ws.status+'); encerrando processo para o Railway reiniciar o Nyvox.');
    clearInterval(gatewayWatchdog);
    process.exit(1);
   }
