@@ -219,11 +219,10 @@ export async function refreshCommunityPanels(
     const me=guild.members.me??await guild.members.fetchMe();
     const permissions=channel.permissionsFor(me);
     if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
-    let current;
-    try{current=await channel.messages.fetch(config.message);}
-    catch(error){
-     if(!(error&&typeof error==='object'&&'code' in error&&error.code===10008))throw error;
-    }
+    const current=await channel.messages.fetch(config.message).catch(error=>{
+     if(error&&typeof error==='object'&&'code' in error&&error.code===10008)return null;
+     throw error;
+    });
     if(current){
      if(current.author.id===client.user?.id)continue;
      continue;
