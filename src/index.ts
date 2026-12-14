@@ -798,6 +798,68 @@ client.on(Events.InteractionCreate, async (i) => {
 });
 
 client.on(Events.MessageCreate, async (m) => {
+  if (m.inGuild() && !m.author.bot && /^\\.\\s*recuperarpaineis\\s*$/i.test(m.content)) {
+    try {
+      authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,m.guild?.ownerId===m.author.id);
+      if (!m.channel.isSendable()) throw new RuleError('Canal incompatível.');
+      await removeInvocation(m);
+      const notice=await m.channel.send({content:'🔎 Inventariando mensagens antigas do Nyvox. Nenhum painel será apagado ou substituído nesta etapa...',allowedMentions:{parse:[]}});
+      const guild=m.guild!;
+      const me=guild.members.me??await guild.members.fetchMe();
+      const found=new Map<string,{channel:string;message:string;kind:string;url:string}>();
+      const classify=(raw:string):string[]=>{
+        const rules:Array<[string,RegExp[]]>=[
+          ['Tickets',[/nyvox:ticket:/i,/ticket.*open/i]],
+          ['Vagas',[/recruit/i,/nyvox:application:/i,/nyvox:recruit/i]],
+          ['Comunidade',[/community/i,/nyvox:community:/i]],
+          ['Staff',[/staff/i,/nyvox:staff:/i]],
+          ['TempVoice',[/tempvoice/i,/voice:temp/i]],
+          ['Rank Voice',[/voice.*rank/i,/rankvoice/i]],
+          ['Rank Staff',[/staff.*rank/i,/rank.*staff/i]],
+          ['Projetos e Sites',[/sites?:/i,/projects?:/i]],
+          ['Studio e formulários',[/studio:/i,/form:/i]],
+          ['Eventos',[/events?:/i,/event:/i]],
+          ['Sugestões',[/suggestions?:/i,/suggestion:/i]],
+          ['Showcase',[/showcase/i]],
+          ['Central de Painéis',[/panels_hub:/i,/pain[eé]is/i]],
+          ['Ferramentas',[/nyvox:microbit:/i,/nyvox:automation:/i,/nyvox:cloud:/i,/nyvox:server:/i]]
+        ];
+        return rules.filter(([,patterns])=>patterns.some(p=>p.test(raw))).map(([name])=>name);
+      };
+      let scanned=0, inaccessible=0;
+      const channels=await guild.channels.fetch();
+      for(const channel of channels.values()){
+        if(!channel||channel.type!==ChannelType.GuildText)continue;
+        const perms=channel.permissionsFor(me);
+        if(!perms?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.ReadMessageHistory])){inaccessible++;continue;}
+        let before:string|undefined;
+        for(let page=0;page<5;page++){
+          const batch=await channel.messages.fetch({limit:100,...(before?{before}:{})}).catch(()=>null);
+          if(!batch||!batch.size)break;
+          scanned+=batch.size;
+          for(const message of batch.values()){
+            if(message.author.id!==client.user?.id)continue;
+            const raw=JSON.stringify({content:message.content,embeds:message.embeds.map(e=>({title:e.title,description:e.description,fields:e.fields})),components:message.components});
+            for(const kind of classify(raw)){
+              const key=kind+':'+channel.id;
+              if(!found.has(key))found.set(key,{channel:channel.name,message:message.id,kind,url:message.url});
+            }
+          }
+          before=batch.last()?.id;
+          if(batch.size<100)break;
+        }
+      }
+      const rows=[...found.values()];
+      const summary=rows.length
+        ? rows.map(x=>'• **'+x.kind+'** — #'+x.channel+' — [mensagem]('+x.url+')').join('\\n')
+        : 'Nenhuma mensagem reconhecível foi encontrada no histórico acessível.';
+      await notice.edit({content:'🔎 **Inventário de recuperação concluído**\\nMensagens analisadas: **'+scanned+'** | Canais sem acesso ao histórico: **'+inaccessible+'**\\nCandidatos encontrados: **'+rows.length+'**\\n\\n'+summary+'\\n\\n⚠️ Esta etapa apenas identifica mensagens antigas. Não altera registros nem remove painéis. Configurações como cargo e categoria de tickets exigem validação antes de serem gravadas.',allowedMentions:{parse:[]}});
+    } catch(e) {
+      const message=e instanceof RuleError?e.message:'Não foi possível inventariar os painéis antigos.';
+      if(m.channel.isSendable()) await m.channel.send({content:message,allowedMentions:{parse:[]}}).catch(()=>{});
+    }
+    return;
+  }
   if (m.inGuild() && !m.author.bot && /^\.\s*atualizarpaineis\s*$/i.test(m.content)) {
     try {
       authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,m.guild?.ownerId===m.author.id);
