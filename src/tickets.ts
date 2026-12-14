@@ -386,9 +386,21 @@ export async function refreshTicketPanels(client:import('discord.js').Client,sto
    const ch=await getChannel(g,config.panel);if(ch?.type!==ChannelType.GuildText)continue;
    const me=await g.members.fetchMe();
    if(!ch.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
-   const prev=await ch.messages.fetch(config.message).catch(()=>null);
-   if(!prev||prev.author.id!==client.user?.id||(prev.flags.has(MessageFlags.IsComponentsV2)&&JSON.stringify(prev.components.map(c=>c.toJSON())).includes('"value":"parceria"')))continue;
-   const msg=await publishTicketPanel(g,ch,prev,store);store.configure({...config,message:msg.id});
+   let prev;
+   try{prev=await ch.messages.fetch(config.message);}
+   catch(error){
+    if(!(error&&typeof error==='object'&&'code' in error&&error.code===10008))throw error;
+   }
+   if(prev&&prev.author.id!==client.user?.id)continue;
+   if(prev&&prev.flags.has(MessageFlags.IsComponentsV2)&&JSON.stringify(prev.components.map(c=>c.toJSON())).includes('"value":"parceria"'))continue;
+   if(!prev){
+    const recent=await ch.messages.fetch({limit:50});
+    const existing=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(c=>c.toJSON())).includes('nyvox:ticket:open'));
+    if(existing){store.configure({...config,message:existing.id});continue;}
+   }
+   const msg=await publishTicketPanel(g,ch,prev??null,store);
+   store.configure({...config,message:msg.id});
+   if(!prev)console.log('Nyvox: painel de tickets restaurado em '+g.id+'.');
   }catch{console.warn('Nyvox: não foi possível atualizar um painel de tickets.');}
  }
 }
