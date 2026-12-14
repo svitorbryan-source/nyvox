@@ -154,15 +154,13 @@ export async function refreshStaffPanels(
     if(error&&typeof error==='object'&&'code' in error&&error.code===10008)return null;
     throw error;
    });
-   if(current)continue;
-   const recent=await channel.messages.fetch({limit:50});
-   const existing=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(component=>component.toJSON())).includes(prefix));
+   if(current&&current.author.id!==client.user?.id)continue;
    const banner=store.banner(guild.id);
-   if(existing){store.save(guild.id,channel.id,existing.id,banner);continue;}
    const payload=staffPanelView(banner);
    const posted=await channel.send(payload);
    store.save(guild.id,channel.id,posted.id,banner);
-   console.log('[Auto-Recovery] Central da staff restaurada em '+guild.id+'.');
+   if(current)await current.delete().catch(()=>{});
+   console.log('[Auto-Recovery] Central da staff atualizada em '+guild.id+'.');
   }catch(error){
    console.warn('[Auto-Recovery] Central da staff indisponível: '+(error instanceof Error?error.name:'falha'));
   }
