@@ -188,7 +188,7 @@ async function openTicket(i:import('discord.js').ModalSubmitInteraction,store:Ti
  try{
   await i.deferReply({flags:MessageFlags.Ephemeral});
   const config=store.config(g.id);
-  if(!config||!/^\d{17,20}$/.test(panelId)||config.panel!==i.channelId||!ticketPanelTopic(topic))throw new RuleError('Painel antigo ou inválido. Abra o painel atual.');
+  if(!config||!store.panelMessageValid(g.id,i.channelId,panelId)||!ticketPanelTopic(topic))throw new RuleError('Painel antigo ou inválido. Abra o painel atual.');
   await guildMember(g,i.user.id);
   const me=await verifyBot(g,config.role);
   const cat=await getChannel(g,config.category);
