@@ -1,7 +1,7 @@
 import {containerPayload} from './container-view.ts';
 import {DatabaseSync} from 'node:sqlite';
 import {ActionRowBuilder,ChannelType,ContainerBuilder,EmbedBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,PermissionFlagsBits as P,StringSelectMenuBuilder} from 'discord.js';
-import type {Guild,Message,StringSelectMenuInteraction,TextChannel} from 'discord.js';
+import type {Client,Guild,Message,StringSelectMenuInteraction,TextChannel} from 'discord.js';
 import {RuleError} from './economy.ts';
 import {authorizePanelPublication} from './owners.ts';
 import {removeInvocation} from './command-cleanup.ts';
@@ -133,4 +133,39 @@ export async function staffPanelInteraction(i:StringSelectMenuInteraction,store:
   await i.editReply({...containerPayload([staffCategoryView(i.values[0])]),allowedMentions:noMentions});
  }catch(err){const content=err instanceof RuleError?'⚠️ '+err.message:'❌ Não foi possível consultar os comandos.';if(i.deferred||i.replied)await i.editReply({content,allowedMentions:noMentions}).catch(()=>{});else await i.reply({content,flags:MessageFlags.Ephemeral,allowedMentions:noMentions}).catch(()=>{});}
  return true;
+}
+
+
+export async function refreshStaffPanels(
+ client:Client,
+ store:StaffPanelStore,
+ blocked:(guild:string,channel:string)=>boolean
+){
+ if(!client.isReady())return;
+ for(const guild of client.guilds.cache.values()){
+  const config=store.get(guild.id);
+  if(!config||blocked(guild.id,config.channel))continue;
+  try{
+   const channel=await guild.channels.fetch(config.channel,{force:true});
+   if(channel?.type!==ChannelType.GuildText||!privateStaffChannel(channel,guild.members.me??await guild.members.fetchMe()))continue;
+   const me=guild.members.me??await guild.members.fetchMe();
+   if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
+   let current;
+   try{current=await channel.messages.fetch(config.message);}
+   catch(error){
+    if(!(error&&typeof error==='object'&&'code' in error&&error.code===10008))throw error;
+   }
+   if(current)continue;
+   const recent=await channel.messages.fetch({limit:50});
+   const existing=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components.map(component=>component.toJSON())).includes(prefix));
+   const banner=store.banner(guild.id);
+   if(existing){store.save(guild.id,channel.id,existing.id,banner);continue;}
+   const payload=staffPanelView(banner);
+   const posted=await channel.send(payload);
+   store.save(guild.id,channel.id,posted.id,banner);
+   console.log('[Auto-Recovery] Central da staff restaurada em '+guild.id+'.');
+  }catch(error){
+   console.warn('[Auto-Recovery] Central da staff indisponível: '+(error instanceof Error?error.name:'falha'));
+  }
+ }
 }
