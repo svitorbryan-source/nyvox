@@ -84,6 +84,23 @@ export class Social{
  }finally{this.reviewPublishing.delete(g.id);}
  }catch(e){await notify(e instanceof RuleError?e.message:'Não foi possível publicar o painel de avaliações.');}
  }
+ async refreshReviewPanels(client:Client){
+  if(!client.isReady())return 0;
+  let refreshed=0;
+  for(const guild of client.guilds.cache.values()){
+   const cfg=this.store.reviewPanel(guild.id);if(!cfg||this.blocked(guild.id,cfg.channel))continue;
+   try{
+    const channel=await this.reviewChannel(guild,cfg.channel);if(!channel)continue;
+    const old=await channel.messages.fetch(cfg.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
+    if(old&&old.author.id!==client.user?.id)continue;
+    const posted=await channel.send(reviewPanel(guild.name));
+    this.store.setReviewPanel(guild.id,channel.id,posted.id);
+    if(old)await old.delete().catch(()=>{});
+    refreshed++;
+   }catch(error){console.warn('[Auto-Recovery] Painel de avaliações indisponível: '+(error instanceof Error?error.name:'falha'));}
+  }
+  return refreshed;
+ }
  private rank(rows:{user:string,total:number}[],unit:string){return rows.map((r,i)=> (['🥇','🥈','🥉'][i]??(i+1)+'º')+' <@'+r.user+'> — **'+r.total+' '+unit+'**').join('\n')||'Ainda não há registros.';}
  private chatPanel(g:string,period:string,u:string){const buttons=new ActionRowBuilder<ButtonBuilder>().addComponents(...Object.entries(periods).map(([key,label])=>new ButtonBuilder().setCustomId('social:chat:'+u+':'+key).setLabel(label).setStyle(period===key?ButtonStyle.Primary:ButtonStyle.Secondary)));return containerPayload([embed('📊 Ranking de mensagens',periods[period]+'\n\n'+this.rank(this.store.rankChat(g,period),'mensagens')+'\n\n-# Apenas canais públicos monitorados a partir da ativação.')],[buttons],{accent:0x8654ca});}
  async command(m:Message<true>){
