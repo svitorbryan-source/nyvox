@@ -335,7 +335,7 @@ export async function ticketInteraction(i:Interaction,store:TicketStore,logs?:St
       if(details?.type===ComponentType.Container)await i.message.edit({components:[embedContainer(ticketView(updated)),details.toJSON(),controls(updated)],allowedMentions:noMentions}).catch(()=>{});
      }else{
       // Migrate any legacy ticket message to Components V2 instead of perpetuating embeds.
-      const migrated=containerPayload([ticketView(updated),...i.message.embeds.slice(1)],[controls(updated)]);
+      const migrated=containerPayload([ticketView(updated),...i.message.embeds.slice(1).map(e=>e.toJSON())],[controls(updated)]);
       await i.message.edit({...migrated,content:null,embeds:[]}).catch(()=>{});
      }
     }
