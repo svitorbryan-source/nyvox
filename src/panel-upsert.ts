@@ -1,12 +1,5 @@
 import { Message, TextChannel } from 'discord.js';
 
-type PanelPayload = {
-  components: unknown[];
-  files?: unknown[];
-  flags?: number;
-  allowedMentions?: unknown;
-};
-
 /**
  * Atualiza um painel do Nyvox sem criar cópias.
  * Só reutiliza/remove mensagens do próprio bot que contenham o marcador do painel.
@@ -15,7 +8,7 @@ export async function upsertOwnedPanel(
   channel: TextChannel,
   marker: string,
   knownMessageId: string | null | undefined,
-  payload: PanelPayload,
+  payload: any,
 ): Promise<Message> {
   const botId = channel.client.user?.id;
   if (!botId) throw new Error('Cliente Discord ainda não está pronto.');
@@ -45,7 +38,7 @@ export async function upsertOwnedPanel(
 
   const posted = existing
     ? await existing.edit({ ...payload, attachments: [] })
-    : await channel.send(payload as never);
+    : await channel.send(payload);
 
   const duplicates = matches.filter((message) => message.id !== posted.id);
   for (const duplicate of duplicates.values()) {
