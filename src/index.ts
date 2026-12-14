@@ -1143,7 +1143,7 @@ const stopAutoRecovery=startAutoRecovery(client,[
     }catch(error){console.warn('[Auto-Recovery] Painel de ferramenta indisponível: '+cfg.kind+' / '+(error instanceof Error?error.name:'falha'));}
    }
   }},
-  {name:'staff information panel',run:()=>refreshStaffInfoPanels(client,staffInfo,staffPanelBlocked)},
+  {name:'staff information panel',run:()=>refreshStaffInfoPanels(client,staffInfo,staffPanelBlocked,g=>staffPanel.get(g)?.channel)},
   {name:'community review panel',run:()=>social.refreshReviewPanels(client)},
   {name:'events panel',run:()=>refreshEventsPanel(client)},
   {name:'showcase panel',run:()=>refreshShowcasePanel(client)},
