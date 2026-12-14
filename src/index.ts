@@ -806,7 +806,7 @@ client.on(Events.MessageCreate, async (m) => {
       await removeInvocation(m);
       const notice=await m.channel.send({content:'🔄 Atualizando os painéis cadastrados...',allowedMentions:{parse:[]}});
       const result=await refreshAllPanels();
-      const summary=result.failures.length ? '⚠️ Atualização concluída com '+result.failures.length+' falha(s) em '+result.total+' grupos: '+result.failures.join(', ')+'.' : '✅ Todos os grupos de painéis foram atualizados com sucesso ('+result.total+' grupos).';
+      const summary=result.failed ? '⚠️ '+result.updated+' painel(is) atualizado(s), '+result.failed+' falha(s) em '+result.total+' rotinas: '+result.failures.join(', ')+'.' : result.updated ? '✅ '+result.updated+' painel(is) atualizado(s) em '+result.total+' rotinas. Nenhuma falha reportada.' : '⚠️ Nenhum painel foi recriado. Verifique se os painéis estão cadastrados e se o banco de dados está persistente.';
       await notice.edit({content:summary,allowedMentions:{parse:[]}});
     } catch(e) {
       const message=e instanceof RuleError?e.message:'Não foi possível atualizar os painéis.';
