@@ -1,5 +1,5 @@
 import {DatabaseSync} from 'node:sqlite';
-import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ContainerBuilder,MessageFlags,PermissionFlagsBits as P} from 'discord.js';
+import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MessageFlags,PermissionFlagsBits as P} from 'discord.js';
 import type {Message,Interaction,Client} from 'discord.js';
 import {BIOX_URL} from './biox.ts';
 import {panelText,panelSeparator} from './panel-style.ts';
