@@ -1130,13 +1130,22 @@ const stopAutoRecovery=startAutoRecovery(client,[
     migratedToolPanelGuilds.add(guild.id);
     try{
      const channels=await guild.channels.fetch();
+     const markers:Array<[ToolPanelKind,string]>=[
+      ['tools','studio:home'],['microbit','nyvox:microbit:create'],['criarservidor','nyvox:server:open:build'],
+      ['automation','nyvox:automation:create'],['cloud','nyvox:cloud:'],['rich','nyvox:rich:'],
+      ['appbuilder','nyvox:app:'],['videoai','nyvox:media:'],
+     ];
      for(const candidate of channels.values()){
-      if(candidate.type!==ChannelType.GuildText||!/painel|tools|ferramenta/i.test(candidate.name))continue;
+      if(candidate.type!==ChannelType.GuildText||!/painel|tools|ferramenta|staff/i.test(candidate.name))continue;
+      const missing=markers.filter(([kind])=>!toolPanels.get(guild.id,kind));
+      if(!missing.length)break;
       const me=guild.members.me??await guild.members.fetchMe();
       if(!candidate.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.ReadMessageHistory]))continue;
       const recent=await candidate.messages.fetch({limit:50});
-      const legacy=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components).includes('studio:home'));
-      if(legacy){toolPanels.set(guild.id,'tools',candidate.id,legacy.id);break;}
+      for(const [kind,marker] of missing){
+       const legacy=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components).includes(marker));
+       if(legacy)toolPanels.set(guild.id,kind,candidate.id,legacy.id);
+      }
      }
     }catch(error){console.warn('[Auto-Recovery] Migração do painel de ferramentas indisponível: '+(error instanceof Error?error.name:'falha'));}
    }
