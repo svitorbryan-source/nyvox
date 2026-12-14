@@ -181,7 +181,7 @@ async function reconcile(g:Guild,t:Ticket,store:TicketStore){
  throw new RuleError('Seu atendimento está sendo criado. Tente novamente em um minuto.');
 }
 async function openTicket(i:import('discord.js').ModalSubmitInteraction,store:TicketStore,topic:string,panelId:string,logs?:StaffLogs){
- if(!i.guild||i.user.bot)throw new RuleError('Use o painel em um servidor.');
+ if(!i.guild||!i.channelId||i.user.bot)throw new RuleError('Use o painel em um servidor.');
  const g=i.guild,key='user:'+g.id+':'+i.user.id;
  if(busy.has(key))throw new RuleError('Seu atendimento já está sendo processado.');
  busy.add(key);
