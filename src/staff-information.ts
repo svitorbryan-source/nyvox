@@ -1,5 +1,6 @@
+import {DatabaseSync} from 'node:sqlite';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MessageFlags,PermissionFlagsBits as P} from 'discord.js';
-import type {Message,ButtonInteraction,TextChannel} from 'discord.js';
+import type {Message,ButtonInteraction,TextChannel,Client} from 'discord.js';
 import {panelText,panelSeparator,staffPanelNotice} from './panel-style.ts';
 import {authorizePanelPublication,teamUserIds} from './owners.ts';
 import {removeInvocation} from './command-cleanup.ts';
@@ -9,6 +10,14 @@ const prefix='nyvox:staffinfo:',noMentions={parse:[] as []};
 export function staffInfoCommandName(content:string){return /^\.\s*informacoes(?:\s|$)/i.test(content.normalize('NFD').replace(/[\u0300-\u036f]/g,''));}
 const exactCommand=(content:string)=>/^\.\s*informacoes\s*$/i.test(content.normalize('NFD').replace(/[\u0300-\u036f]/g,''));
 type Blocked=(g:string,c:string)=>boolean;
+export class StaffInfoStore {
+ private db: DatabaseSync;
+ constructor(path:string){this.db=new DatabaseSync(path);this.db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_staff_info_panel(guild TEXT PRIMARY KEY,channel TEXT NOT NULL,message TEXT NOT NULL);");}
+ get(g:string){return this.db.prepare('SELECT guild,channel,message FROM nyvox_staff_info_panel WHERE guild=?').get(g) as {guild:string;channel:string;message:string}|undefined;}
+ set(g:string,c:string,m:string){this.db.prepare('INSERT INTO nyvox_staff_info_panel VALUES(?,?,?) ON CONFLICT(guild) DO UPDATE SET channel=excluded.channel,message=excluded.message').run(g,c,m);}
+ configs(){return this.db.prepare('SELECT guild,channel,message FROM nyvox_staff_info_panel').all() as {guild:string;channel:string;message:string}[];}
+ close(){this.db.close();}
+}
 function isPrivate(c:TextChannel){const p=c.permissionsFor(c.guild.roles.everyone);return Boolean(p&&!p.has(P.ViewChannel));}
 function base(title:string){return new ContainerBuilder().addTextDisplayComponents(panelText('# '+title));}
 function payload(c:ContainerBuilder){return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};}
@@ -76,7 +85,7 @@ export function rolesInfoPanel(ids:readonly string[]=teamUserIds()){
  part(c,'-# Staff e Gestão identificam os grupos da equipe. Respeite a hierarquia e procure primeiro o responsável direto.');
  return payload(c);
 }
-export async function staffInfoCommand(m:Message<true>,blocked:Blocked,audit:(id:string,g:string,u:string,action:string)=>void){
+export async function staffInfoCommand(m:Message<true>,blocked:Blocked,audit:(id:string,g:string,u:string,action:string)=>void,store:StaffInfoStore){
  if(!staffInfoCommandName(m.content.trim()))return false;
  try{
  authorizePanelPublication(m.author.id,m.member?.permissions.has(P.ManageGuild)??false);
@@ -84,7 +93,8 @@ export async function staffInfoCommand(m:Message<true>,blocked:Blocked,audit:(id
  const c=m.channel;if(c.type!==ChannelType.GuildText||blocked(m.guildId,c.id)||!isPrivate(c))throw new RuleError('Publique as informações em um canal privado da staff.');
  const me=m.guild.members.me??await m.guild.members.fetchMe();
  if(!m.deletable||!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ManageMessages]))throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens e Gerenciar mensagens.');
- await c.send({...staffInfoPanel(),nonce:m.id,enforceNonce:true});
+ const posted=await c.send({...staffInfoPanel(),nonce:m.id,enforceNonce:true});
+ store.set(m.guildId,c.id,posted.id);
  audit(m.id,m.guildId,m.author.id,'Painel de informações da staff publicado');
  if(!await removeInvocation(m))await m.author.send(staffPanelNotice('Informações da staff','Painel publicado, mas não consegui apagar o comando.')).catch(()=>{});
  }catch(e){await m.author.send(staffPanelNotice('Não foi possível publicar',e instanceof RuleError?e.message:'Não foi possível publicar as informações.')).catch(()=>{});}
@@ -100,4 +110,26 @@ export async function staffInfoInteraction(i:ButtonInteraction,blocked:Blocked){
  await i.reply({...p,flags:MessageFlags.IsComponentsV2|MessageFlags.Ephemeral});
  }catch(e){if(!i.replied&&!i.deferred)await i.reply({...staffPanelNotice('Não foi possível consultar',e instanceof RuleError?e.message:'Não foi possível consultar as informações.'),flags:MessageFlags.IsComponentsV2|MessageFlags.Ephemeral}).catch(()=>{});}
  return true;
+}
+
+
+export async function refreshStaffInfoPanels(client:Client,store:StaffInfoStore,blocked:Blocked){
+ if(!client.isReady())return 0;
+ let refreshed=0;
+ for(const cfg of store.configs()){
+  const guild=client.guilds.cache.get(cfg.guild);if(!guild?.available||blocked(cfg.guild,cfg.channel))continue;
+  try{
+   const channel=await guild.channels.fetch(cfg.channel,{force:true});
+   if(channel?.type!==ChannelType.GuildText||!isPrivate(channel))continue;
+   const me=guild.members.me??await guild.members.fetchMe();
+   if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
+   const old=await channel.messages.fetch(cfg.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
+   if(old&&old.author.id!==client.user?.id)continue;
+   const posted=await channel.send(staffInfoPanel());
+   store.set(guild.id,channel.id,posted.id);
+   if(old)await old.delete().catch(()=>{});
+   refreshed++;
+  }catch(error){console.warn('[Auto-Recovery] Informações da staff indisponíveis: '+(error instanceof Error?error.name:'falha'));}
+ }
+ return refreshed;
 }
