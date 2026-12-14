@@ -6,6 +6,7 @@ import {panelHeader,panelText,panelSeparator,panelArtwork} from './panel-style.t
 import {removeInvocation} from './command-cleanup.ts';
 import {RuleError} from './economy.ts';
 type Config={guild:string;rankChannel:string;rankMessage:string;lobby:string;category:string;panelChannel:string;panelMessage:string};
+type VoiceImage={name:string;data:Buffer};
 type Room={guild:string;channel:string;owner:string};
 type Session={guild:string;user:string;start:number};
 const prefix='nyvox:temp:',noMentions={parse:[] as []},snow=/^\d{17,20}$/;
@@ -14,7 +15,7 @@ const safe=(s:string)=>escapeMarkdown(s).replace(/@/g,'@\u200b').slice(0,100);
 export function clock(ms:number){const s=Math.floor(Math.max(0,ms)/1000);return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(x=>String(x).padStart(2,'0')).join(':');}
 export class VoicePanelStore{
  private db:DatabaseSync;
- constructor(path:string){this.db=new DatabaseSync(path);this.db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_voice_config(guild TEXT PRIMARY KEY,rankChannel TEXT NOT NULL DEFAULT '',rankMessage TEXT NOT NULL DEFAULT '',lobby TEXT NOT NULL DEFAULT '',category TEXT NOT NULL DEFAULT '',panelChannel TEXT NOT NULL DEFAULT '',panelMessage TEXT NOT NULL DEFAULT ''); CREATE TABLE IF NOT EXISTS nyvox_voice_totals(guild TEXT NOT NULL,user TEXT NOT NULL,ms INTEGER NOT NULL,PRIMARY KEY(guild,user)); CREATE TABLE IF NOT EXISTS nyvox_voice_optout(guild TEXT NOT NULL,user TEXT NOT NULL,PRIMARY KEY(guild,user)); CREATE TABLE IF NOT EXISTS nyvox_temp_rooms(guild TEXT NOT NULL,channel TEXT PRIMARY KEY,owner TEXT NOT NULL,UNIQUE(guild,owner));");}
+ constructor(path:string){this.db=new DatabaseSync(path);this.db.exec("PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS nyvox_voice_config(guild TEXT PRIMARY KEY,rankChannel TEXT NOT NULL DEFAULT '',rankMessage TEXT NOT NULL DEFAULT '',lobby TEXT NOT NULL DEFAULT '',category TEXT NOT NULL DEFAULT '',panelChannel TEXT NOT NULL DEFAULT '',panelMessage TEXT NOT NULL DEFAULT ''); CREATE TABLE IF NOT EXISTS nyvox_voice_totals(guild TEXT NOT NULL,user TEXT NOT NULL,ms INTEGER NOT NULL,PRIMARY KEY(guild,user)); CREATE TABLE IF NOT EXISTS nyvox_voice_optout(guild TEXT NOT NULL,user TEXT NOT NULL,PRIMARY KEY(guild,user)); CREATE TABLE IF NOT EXISTS nyvox_temp_rooms(guild TEXT NOT NULL,channel TEXT PRIMARY KEY,owner TEXT NOT NULL,UNIQUE(guild,owner)); CREATE TABLE IF NOT EXISTS nyvox_voice_panel_images(guild TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('temp','rank')),name TEXT NOT NULL,image BLOB NOT NULL,PRIMARY KEY(guild,kind));");}
  close(){this.db.close();}
  config(g:string){return this.db.prepare('SELECT * FROM nyvox_voice_config WHERE guild=?').get(g) as Config|undefined;}
  configs(){return this.db.prepare('SELECT * FROM nyvox_voice_config').all() as Config[];}
@@ -63,7 +64,7 @@ export function eligibleVoice(v:VoiceState,store:VoicePanelStore){
  return Boolean(rankChannel?.type===ChannelType.GuildText&&c.permissionsFor(member)?.has([P.ViewChannel,P.Connect])&&!store.excluded(v.guild.id,v.id));
 }
 const busy=new Set<string>();
-async function commandImage(m:Message<true>,prefixName:'rankvoice-custom'|'tempvoice-custom'){
+async function commandImage(m:Message<true>,prefixName:'rankvoice-custom'|'tempvoice-custom'):Promise<VoiceImage|undefined>{
  const attachment=m.attachments.find(a=>a.contentType?.startsWith('image/')||/\.(png|jpe?g|gif|webp)$/i.test(a.name??''));
  if(!attachment)return undefined;
  const url=new URL(attachment.url);
@@ -158,7 +159,7 @@ export class VoicePanels{
    if(name.includes('rankvoice')){if(args.length===1&&args[0]==='desativar'){for(const [k,s] of this.sessions)if(s.guild===g.id)this.sessions.delete(k);this.store.rank(g.id,'','');await removeInvocation(m);await c.send({content:'Ranking de voz desativado. O tempo já salvo permanece disponível; cada membro pode apagá-lo com .rankvoice sair.',allowedMentions:noMentions});return true;}if(args.length)throw new RuleError('Use .painel rankvoice ou .rankvoice desativar.');
     const uploaded=await commandImage(m,'rankvoice-custom');
     if(uploaded&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox a permissão Anexar arquivos neste canal.');
-    const payload=rankPanel(await this.rankRows(g),Date.now(),false,uploaded?.name??undefined,uploaded);const old=cfg?.rankChannel===c.id?await c.messages.fetch(cfg.rankMessage).catch(()=>null):null;
+    if(uploaded)this.store.saveImage(g.id,'rank',uploaded);const saved=this.store.image(g.id,'rank'),file=saved?new AttachmentBuilder(saved.data,{name:saved.name}):undefined;const payload=rankPanel(await this.rankRows(g),Date.now(),false,saved?.name,file);const old=cfg?.rankChannel===c.id?await c.messages.fetch(cfg.rankMessage).catch(()=>null):null;
     const posted=old?.author.id===me.id?await old.edit({...payload,attachments:[]}):await c.send(payload);this.store.rank(g.id,c.id,posted.id);
     for(const v of g.voiceStates.cache.values())this.sync(v);
    }else{
@@ -168,7 +169,7 @@ export class VoicePanels{
     await this.roomCategory(g,{guild:g.id,lobby,category,panelChannel:c.id,panelMessage:'',rankChannel:'',rankMessage:''});
     const uploaded=await commandImage(m,'tempvoice-custom');
     if(uploaded&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox a permissão Anexar arquivos neste canal.');
-    const payload=tempPanel(uploaded),old=cfg?.panelChannel===c.id?await c.messages.fetch(cfg.panelMessage).catch(()=>null):null;
+    if(uploaded)this.store.saveImage(g.id,'temp',uploaded);const saved=this.store.image(g.id,'temp'),file=saved?new AttachmentBuilder(saved.data,{name:saved.name}):undefined;const payload=tempPanel(file),old=cfg?.panelChannel===c.id?await c.messages.fetch(cfg.panelMessage).catch(()=>null):null;
     const posted=old?.author.id===me.id?await old.edit({...payload,attachments:[]}):await c.send(payload);this.store.temp(g.id,lobby,category,c.id,posted.id);
    }
    await removeInvocation(m);
