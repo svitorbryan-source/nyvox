@@ -153,7 +153,7 @@ if(!/^\.\s*painel\s+ticket\s*$/i.test(m.content))return false;
    store.saveBanner(g.id,banner.attachment);
    const prev=await panel.messages.fetch(config.message).catch(()=>null);
    const msg=await publishTicketPanel(g,panel,prev?.author.id===me.id?prev:null,store);
-   store.configure({...config,message:msg.id});
+   store.rotatePanelMessage({...config,message:msg.id});
    await reply('✅ Banner atualizado. Painel de tickets publicado em <#'+panel.id+'>.');
    await m.delete().catch(()=>{});
   }finally{busy.delete(key);}
