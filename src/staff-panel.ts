@@ -111,7 +111,7 @@ export async function staffPanelCommand(m:Message<true>,store:StaffPanelStore,bl
   try{
    const c=await g.channels.fetch(m.channelId,{force:true}),me=await g.members.fetchMe({force:true});
    if(c?.type!==ChannelType.GuildText||blocked(g.id,c.id)||!privateStaffChannel(c,me)||!c.permissionsFor(actor)?.has(P.ViewChannel))throw new RuleError('Use um canal exclusivo da staff, com Ver canal negado para @everyone e acesso ao Nyvox.');
-   const uploaded=await uploadBanner(m),banner=uploaded??store.banner(g.id);
+   const uploaded=await uploadBanner(m),banner=uploaded??store.banner(g.id)??(()=>{const art=panelArtwork('geral');if(!art)return undefined;return {ext:art.name.split('.').pop()??'png',data:Buffer.from(art.attachment)};})();
    if(banner&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda Anexar arquivos ao Nyvox neste canal.');
    const old=store.get(g.id),payload=staffPanelView(banner);
    if(!await removeInvocation(m))throw new RuleError('Conceda Gerenciar mensagens ao Nyvox.');
