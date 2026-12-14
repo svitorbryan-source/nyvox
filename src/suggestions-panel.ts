@@ -22,6 +22,7 @@ import {
 } from 'discord.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { upsertOwnedPanel } from './panel-upsert.ts';
 
 const STATE_FILE =
   process.env.SUGGESTIONS_STATE_PATH?.trim() || './data/suggestions-state.json';
@@ -268,14 +269,20 @@ export async function handleSuggestionsPrefix(message: Message): Promise<boolean
   }
 
   const container = buildSuggestionsPanel(bannerSource);
-  const sent = await (message.channel as TextChannel).send({
-    components: [container],
-    files,
-    flags: MessageFlags.IsComponentsV2,
-  });
+  const posted = await upsertOwnedPanel(
+    message.channel as TextChannel,
+    'suggestions:btn:send',
+    state.messageId,
+    {
+      components: [container],
+      files,
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    },
+  );
 
-  state.channelId = sent.channelId;
-  state.messageId = sent.id;
+  state.channelId = posted.channelId;
+  state.messageId = posted.id;
   saveState(state);
 
   await message.reply({
@@ -470,16 +477,8 @@ export async function refreshSuggestionsPanel(client: import('discord.js').Clien
     }
     if (!guild || !channel) return false;
     const me = guild.members.me ?? await guild.members.fetchMe();
-    if (!channel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) return false;
-    let old = state.messageId ? await channel.messages.fetch(state.messageId).catch(error => {
-      if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
-      throw error;
-    }) : null;
-    if (!state.messageId) {
-      const recent = await channel.messages.fetch({ limit: 100 });
-      old = recent.find(message => message.author.id === client.user?.id && JSON.stringify(message.components).includes('suggestions:btn:send')) ?? null;
-    }
-    if (old && old.author.id !== client.user?.id) return false;
+    const permissions = channel.permissionsFor(me);
+    if (!permissions?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) return false;
     const files: AttachmentBuilder[] = [];
     let banner = state.bannerUrl;
     if (state.bannerAsset && existsSync(state.bannerAsset)) {
@@ -487,15 +486,19 @@ export async function refreshSuggestionsPanel(client: import('discord.js').Clien
       files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
       banner = 'attachment://' + filename;
     }
-    if (files.length && !channel.permissionsFor(me)?.has(P.AttachFiles)) return false;
-    const payload = { components: [buildSuggestionsPanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
-    const posted = old ? await old.edit({ ...payload, attachments: [] }) : await channel.send(payload);
+    if (files.length && !permissions.has(P.AttachFiles)) return false;
+    const posted = await upsertOwnedPanel(channel, 'suggestions:btn:send', state.messageId, {
+      components: [buildSuggestionsPanel(banner)],
+      files,
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
     state.messageId = posted.id;
     state.channelId = posted.channelId;
     saveState(state);
     return true;
   } catch (error) {
-    console.warn('[Auto-Recovery] Painel de sugestões indisponível: ' + (error instanceof Error ? error.name : 'falha'));
+    console.warn('[Auto-Recovery] Painel de sugestão indisponível: ' + (error instanceof Error ? error.name : 'falha'));
     return false;
   }
 }
