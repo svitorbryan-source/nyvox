@@ -380,6 +380,8 @@ async function publishTicketPanel(g:Guild,panel:TextChannel,prev:import('discord
  return panel.send(payload);
 }
 export async function refreshTicketPanels(client:import('discord.js').Client,store:TicketStore){
+ let updated=0,failed=0;
+ if(!client.isReady())return {updated,failed};
  for(const config of store.configs()){
   const g=client.guilds.cache.get(config.guild);if(!g)continue;
   try{
@@ -387,14 +389,19 @@ export async function refreshTicketPanels(client:import('discord.js').Client,sto
    const me=await g.members.fetchMe();
    if(!ch.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
    const prev=await ch.messages.fetch(config.message).catch(error=>{
-    if(error&&typeof error==='object'&&'code' in error&&error.code===10008)return null;
+    if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;
     throw error;
    });
    if(prev&&prev.author.id!==client.user?.id)continue;
    const msg=await publishTicketPanel(g,ch,null,store);
-    store.configure({...config,message:msg.id});
-    if(prev)await prev.delete().catch(()=>{});
-    console.log('Nyvox: painel de tickets atualizado em '+g.id+'.');
-   }catch{console.warn('Nyvox: não foi possível atualizar um painel de tickets.');}
+   store.configure({...config,message:msg.id});
+   if(prev)await prev.delete().catch(()=>{});
+   updated++;
+   console.log('Nyvox: painel de tickets atualizado em '+g.id+'.');
+  }catch(error){
+   failed++;
+   console.warn('Nyvox: não foi possível atualizar o painel de tickets ('+(error instanceof Error?error.name:'falha')+').');
+  }
  }
+ return {updated,failed};
 }
