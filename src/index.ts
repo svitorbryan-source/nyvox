@@ -1126,7 +1126,7 @@ const stopAutoRecovery=startAutoRecovery(client,[
   {name:'owner tool panels',run:async()=>{
    if(!client.isReady())return;
    for(const guild of client.guilds.cache.values()){
-    if(toolPanels.get(guild.id,'tools')||migratedToolPanelGuilds.has(guild.id))continue;
+    if(migratedToolPanelGuilds.has(guild.id))continue;
     migratedToolPanelGuilds.add(guild.id);
     try{
      const channels=await guild.channels.fetch();
