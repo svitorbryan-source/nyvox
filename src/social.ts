@@ -94,7 +94,7 @@ export class Social{
     const old=await channel.messages.fetch(cfg.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
     if(old&&old.author.id!==client.user?.id)continue;
     const posted=await channel.send(reviewPanel(guild.name));
-    this.store.setReviewPanel(guild.id,channel.id,posted.id);
+    this.store.rotateReviewPanel(guild.id,channel.id,posted.id);
     if(old)await old.delete().catch(()=>{});
     refreshed++;
    }catch(error){console.warn('[Auto-Recovery] Painel de avaliações indisponível: '+(error instanceof Error?error.name:'falha'));}
@@ -169,7 +169,7 @@ export class Social{
  if(kind==='reviewform'&&i.isModalSubmit()){
  if(i.user.id!==user)throw new RuleError('Este formulário pertence a outro membro.');
  const panel=this.store.reviewPanel(i.guildId);
- if(!panel||panel.channel!==i.channelId||!/^\d{17,20}$/.test(panelId))throw new RuleError('Abra o painel de avaliações atual.');
+ if(!panel||!this.store.reviewPanelValid(i.guildId,i.channelId,panelId))throw new RuleError('Abra o painel de avaliações atual.');
  const key=i.guildId+':'+user;
  if(this.feedbackBusy.has(key))throw new RuleError('Avaliação em processamento.');this.feedbackBusy.add(key);
  try{
