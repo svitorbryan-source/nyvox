@@ -170,9 +170,9 @@ export async function refreshRecruitmentPanels(client:Client,store:RecruitmentSt
     throw error;
    });
    if(old&&old.author.id!==client.user?.id)continue;
-   const posted=await channel.send({...recruitmentPanel(cfg.destination,Boolean(cfg.enabled),gif),allowedMentions:noMentions});
+   const payload={...recruitmentPanel(cfg.destination,Boolean(cfg.enabled),gif),allowedMentions:noMentions};
+   const posted=old?await old.edit({...payload,attachments:[]}):await channel.send(payload);
    store.rotatePanel(guild.id,channel.id,posted.id,cfg.destination,Boolean(cfg.enabled));
-   if(old)await old.delete().catch(()=>{});
    refreshed++;
    console.log('[Auto-Recovery] Painel de vagas atualizado: '+guild.id);
   }catch(error){
