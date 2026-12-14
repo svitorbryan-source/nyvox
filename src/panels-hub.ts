@@ -665,7 +665,7 @@ export async function handlePanelsHubModal(
 
 
 export async function refreshPanelsHub(client: import('discord.js').Client) {
-  if (!client.isReady() || !state.channelId || !state.messageId) return false;
+  if (!client.isReady() || !state.channelId) return false;
   try {
     let guild: import('discord.js').Guild | undefined;
     let channel: TextChannel | null = null;
@@ -676,10 +676,14 @@ export async function refreshPanelsHub(client: import('discord.js').Client) {
     if (!guild || !channel) return false;
     const me = guild.members.me ?? await guild.members.fetchMe();
     if (!channel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) return false;
-    const old = await channel.messages.fetch(state.messageId).catch(error => {
+    let old = state.messageId ? await channel.messages.fetch(state.messageId).catch(error => {
       if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
       throw error;
-    });
+    }) : null;
+    if (!state.messageId) {
+      const recent = await channel.messages.fetch({ limit: 100 });
+      old = recent.find(message => message.author.id === client.user?.id && JSON.stringify(message.components).includes('panels_hub:btn:media_studio')) ?? null;
+    }
     if (old && old.author.id !== client.user?.id) return false;
     const files: AttachmentBuilder[] = [];
     let banner = state.bannerUrl;
