@@ -177,7 +177,7 @@ export class Social{
  const rating=reviewRating(value),comment=reviewComment(i.fields.getTextInputValue('comment'));
  await i.deferReply({flags:MessageFlags.Ephemeral});
  const c=await this.reviewChannel(i.guild,panel.channel);if(!c)throw new RuleError('Canal de avaliações indisponível.');
- const current=this.store.reviewPanel(i.guildId);if(current?.message!==panel.message||current.channel!==panel.channel)throw new RuleError('Abra o painel de avaliações atual.');
+ if(!this.store.reviewPanelValid(i.guildId,panel.channel,panelId))throw new RuleError('Abra o painel de avaliações atual.');
  const member=i.member;
  const post=reviewPost(i.guild.name,user,member.displayName,member.displayAvatarURL(),rating,comment);
  await c.send({...post,nonce:i.id,enforceNonce:true});
