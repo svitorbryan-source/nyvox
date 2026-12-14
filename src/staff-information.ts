@@ -129,9 +129,9 @@ export async function refreshStaffInfoPanels(client:Client,store:StaffInfoStore,
    let old=cfg.message?await channel.messages.fetch(cfg.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;}):null;
    if(!cfg.message){const recent=await channel.messages.fetch({limit:100});old=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components).includes(prefix+'punicoes'))??null;}
    if(old&&old.author.id!==client.user?.id)continue;
-   const posted=await channel.send(staffInfoPanel());
+   const panel=staffInfoPanel();
+   const posted=old?await old.edit({...panel,attachments:[]}):await channel.send(panel);
    store.set(guild.id,channel.id,posted.id);
-   if(old)await old.delete().catch(()=>{});
    refreshed++;
   }catch(error){console.warn('[Auto-Recovery] Informações da staff indisponíveis: '+(error instanceof Error?error.name:'falha'));}
  }
