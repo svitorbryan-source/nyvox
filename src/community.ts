@@ -206,37 +206,41 @@ export async function tickCommunity(client:Client,store:CommunityStore,blocked:(
 export async function refreshCommunityPanels(
  client:Client,
  store:CommunityStore,
- blocked:(guild:string,channel:string)=>boolean
+ blocked:(guild:string,channel:string)=>boolean,
+ kinds:readonly Kind[]=KINDS
 ){
- let updated=0,failed=0;
- if(!client.isReady())return {updated,failed};
+ let updated=0,failed=0,configured=0;
+ if(!client.isReady())return {updated,failed:kinds.length};
  for(const guild of client.guilds.cache.values()){
-  for(const kind of KINDS){
+  for(const kind of kinds){
    const config=store.panel(guild.id,kind);
-   if(!config||blocked(guild.id,config.channel))continue;
+   if(!config)continue;
+   configured++;
    try{
+    if(blocked(guild.id,config.channel))throw new RuleError('Canal bloqueado para publicação.');
     const channel=await guild.channels.fetch(config.channel,{force:true});
-    if(channel?.type!==ChannelType.GuildText||channel.guildId!==guild.id)continue;
+    if(channel?.type!==ChannelType.GuildText||channel.guildId!==guild.id)throw new RuleError('Canal não encontrado.');
     const me=guild.members.me??await guild.members.fetchMe();
     const permissions=channel.permissionsFor(me);
-    if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
+    if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('Permissões insuficientes.');
     const current=await channel.messages.fetch(config.message).catch(error=>{
      if(error&&typeof error==='object'&&'code' in error&&error.code===10008)return null;
      throw error;
     });
-    if(current&&current.author.id!==client.user?.id)continue;
+    if(current&&current.author.id!==client.user?.id)throw new RuleError('A mensagem cadastrada não pertence ao bot.');
     const payload=communityPanel(kind,true);
-    if(payload.files.length&&!permissions.has(P.AttachFiles))continue;
+    if(payload.files.length&&!permissions.has(P.AttachFiles))throw new RuleError('Permissão Anexar arquivos ausente.');
     const posted=await channel.send(payload);
     store.rotatePanel(guild.id,kind,channel.id,posted.id);
     if(current)await current.delete().catch(()=>{});
     updated++;
-    console.log('[Auto-Recovery] Painel comunitário atualizado: '+kind+' / '+guild.id);
+    console.log('[Painéis] '+kind+' atualizado em '+guild.id+'; mensagem '+posted.id);
    }catch(error){
     failed++;
-    console.warn('[Auto-Recovery] Painel comunitário '+kind+' indisponível: '+(error instanceof Error?error.name:'falha'));
+    console.warn('[Painéis] '+kind+' não atualizado em '+guild.id+': '+(error instanceof Error?error.message:'falha'));
    }
   }
  }
+ if(configured===0)failed=kinds.length;
  return {updated,failed};
 }
