@@ -158,9 +158,16 @@ export class StaffRank{
    for(const g of client.guilds.cache.values())if(g.available)await this.refresh(g).catch(()=>{console.warn('Ranking staff: atualização indisponível.');});
   }finally{this.ticking=false;}
  }
- attach(client:Client){
-  onClientReady(client,()=>{void this.tick(client).catch(()=>{});});
-  this.timer=setInterval(()=>{void this.tick(client).catch(()=>{});},120000);this.timer.unref();
+ attach(_client:Client){}
+ async refreshPanels(client:Client){
+  if(!client.isReady())return 0;
+  let refreshed=0;
+  for(const g of client.guilds.cache.values())if(g.available){
+   const before=this.store.get(g.id)?.message;
+   await this.refresh(g);
+   if(before&&this.store.get(g.id)?.message!==before)refreshed++;
+  }
+  return refreshed;
  }
  close(){if(this.timer)clearInterval(this.timer);this.store.close();}
 }
