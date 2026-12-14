@@ -168,6 +168,7 @@ import {
 } from './media-studio.ts';
 import { onClientReady } from './ready.ts';
 import { startAutoRecovery } from './auto-recovery.ts';
+import { ToolPanelStore, type ToolPanelKind } from './panel-registry.ts';
 
 const token = required('DISCORD_TOKEN');
 const path = process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
@@ -181,6 +182,7 @@ const community = new CommunityStore(path);
 const recruitment = new RecruitmentStore(path);
 const staffPanel = new StaffPanelStore(path);
 const staffInfo = new StaffInfoStore(path);
+const toolPanels = new ToolPanelStore(path);
 const welcome = new WelcomeStore(path);
 const requests = new EventRequests(path);
 const communityBlocked = (g: string, c: string) =>
@@ -847,7 +849,9 @@ client.on(Events.MessageCreate, async (m) => {
           PermissionFlagsBits.AttachFiles
         ) ?? false;
       const kind = panelCommand[1].toLowerCase();
-      await m.channel.send(
+      const panelKind = (kind === 'videoia' ? 'videoai' : kind) as ToolPanelKind;
+      const previous = m.guildId ? toolPanels.get(m.guildId, panelKind) : undefined;
+      const payload =
         kind === 'videoai' || kind === 'videoia'
           ? mediaStudioPanel()
           : kind === 'appbuilder'
@@ -860,8 +864,16 @@ client.on(Events.MessageCreate, async (m) => {
                   ? automationPanel(attach)
                   : kind === 'microbit'
                     ? microbitPanel(attach)
-                    : serverPanelPayload(attach)
-      );
+                    : serverPanelPayload(attach);
+      const posted = await m.channel.send(payload);
+      if (m.guildId) toolPanels.set(m.guildId, panelKind, m.channelId, posted.id);
+      if (previous && (previous.channel !== m.channelId || previous.message !== posted.id)) {
+        const oldChannel = await m.guild.channels.fetch(previous.channel).catch(() => null);
+        if (oldChannel?.isTextBased() && 'messages' in oldChannel) {
+          const oldMessage = await oldChannel.messages.fetch(previous.message).catch(() => null);
+          if (oldMessage?.author.id === client.user?.id) await oldMessage.delete().catch(() => {});
+        }
+      }
       if (!(await removeInvocation(m))) {
         await m.channel.send({
           content:
@@ -1108,6 +1120,27 @@ const stopAutoRecovery=startAutoRecovery(client,[
  {name:'recruitment application panel',run:()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
  {name:'TempVoice and Call Rank panels',run:()=>voicePanels.refreshPanels(client)},
  {name:'projects panel',run:()=>refreshSitesPanels(client,sites,staffPanelBlocked)},
+  {name:'owner tool panels',run:async()=>{
+   if(!client.isReady())return;
+   for(const cfg of toolPanels.configs()){
+    const guild=client.guilds.cache.get(cfg.guild);if(!guild?.available)continue;
+    try{
+     const channel=await guild.channels.fetch(cfg.channel,{force:true});
+     if(channel?.type!==ChannelType.GuildText)continue;
+     const me=guild.members.me??await guild.members.fetchMe();
+     const permissions=channel.permissionsFor(me);
+     if(!permissions?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages,PermissionFlagsBits.ReadMessageHistory]))continue;
+     const old=await channel.messages.fetch(cfg.message).catch(error=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
+     if(old&&old.author.id!==client.user?.id)continue;
+     const attach=permissions.has(PermissionFlagsBits.AttachFiles);
+     const payload:any=cfg.kind==='microbit'?microbitPanel(true):cfg.kind==='criarservidor'?serverPanelPayload(true):cfg.kind==='automation'?automationPanel(true):cfg.kind==='cloud'?cloudPanel(true):cfg.kind==='rich'?richPanel(true):cfg.kind==='appbuilder'?appBuilderPanel(true):mediaStudioPanel();
+     if(Array.isArray(payload.files)&&payload.files.length&&!attach)continue;
+     const posted=await channel.send(payload);
+     toolPanels.set(guild.id,cfg.kind,channel.id,posted.id);
+     if(old)await old.delete().catch(()=>{});
+    }catch(error){console.warn('[Auto-Recovery] Painel de ferramenta indisponível: '+cfg.kind+' / '+(error instanceof Error?error.name:'falha'));}
+   }
+  }},
   {name:'staff information panel',run:()=>refreshStaffInfoPanels(client,staffInfo,staffPanelBlocked)},
   {name:'events panel',run:()=>refreshEventsPanel(client)},
   {name:'showcase panel',run:()=>refreshShowcasePanel(client)},
@@ -1121,5 +1154,5 @@ onClientReady(client,()=>{void settleGiveaways();});
 const communityTimer=setInterval(()=>{void tickCommunity(client,community,communityBlocked);void tickRequests(client,requests,communityBlocked);},30000);communityTimer.unref();
 onClientReady(client,()=>{void tickCommunity(client,community,communityBlocked);});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);stopAutoRecovery();client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffInfo.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);stopAutoRecovery();client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffInfo.close();toolPanels.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
 try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);stopAutoRecovery();client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
