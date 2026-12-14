@@ -182,13 +182,13 @@ async function reconcile(g:Guild,t:Ticket,store:TicketStore){
 }
 async function openTicket(i:import('discord.js').ModalSubmitInteraction,store:TicketStore,topic:string,panelId:string,logs?:StaffLogs){
  if(!i.guild||!i.channelId||i.user.bot)throw new RuleError('Use o painel em um servidor.');
- const g=i.guild,key='user:'+g.id+':'+i.user.id;
+ const g=i.guild,channelId=i.channelId,key='user:'+g.id+':'+i.user.id;
  if(busy.has(key))throw new RuleError('Seu atendimento já está sendo processado.');
  busy.add(key);
  try{
   await i.deferReply({flags:MessageFlags.Ephemeral});
   const config=store.config(g.id);
-  if(!config||!store.panelMessageValid(g.id,i.channelId,panelId)||!ticketPanelTopic(topic))throw new RuleError('Painel antigo ou inválido. Abra o painel atual.');
+  if(!config||!store.panelMessageValid(g.id,channelId,panelId)||!ticketPanelTopic(topic))throw new RuleError('Painel antigo ou inválido. Abra o painel atual.');
   await guildMember(g,i.user.id);
   const me=await verifyBot(g,config.role);
   const cat=await getChannel(g,config.category);
