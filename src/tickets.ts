@@ -394,17 +394,17 @@ export async function provisionTicketPanel(client:import('discord.js').Client,st
   if(!panel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('Nyvox sem acesso ao canal do painel de Tickets.');
   if(!category.permissionsFor(me)?.has([P.ViewChannel,P.ManageChannels,P.ManageRoles]))throw new RuleError('Nyvox sem permissão na categoria privada de Tickets.');
   const old=store.config(g.id);
-  const previous=old?.panel===panel.id
-   ?await panel.messages.fetch(old.message).catch(()=>null)
-   :await panel.messages.fetch('1581935353286365305').catch(()=>null);
-  if(!store.banner(g.id)&&previous?.author.id===client.user?.id){
-   const image=previous.attachments.find(a=>/\.(?:png|jpe?g|gif|webp)$/i.test(a.name??''));
+  const previous=old?.panel===panel.id?await panel.messages.fetch(old.message).catch(()=>null):null;
+  const legacy=await panel.messages.fetch('1581935353286365305').catch(()=>null);
+  if(!store.banner(g.id)&&legacy?.author.id===client.user?.id){
+   const image=legacy.attachments.find(a=>/\.(?:png|jpe?g|gif|webp)$/i.test(a.name??''));
    if(image){const restored=await downloadTicketImage(image);store.saveBanner(g.id,restored.attachment);}
   }
   const message=await publishTicketPanel(g,panel,null,store);
   const next={guild:g.id,role:roleId,category:categoryId,panel:panelId,message:message.id};
   store.configure(next);
   if(previous?.author.id===client.user?.id)await previous.delete().catch(()=>{});
+  if(legacy?.id!==previous?.id&&legacy?.author.id===client.user?.id)await legacy.delete().catch(()=>{});
   return {messageId:message.id,oldRemoved:Boolean(previous?.author.id===client.user?.id)};
  }finally{busy.delete(key);}
 }
