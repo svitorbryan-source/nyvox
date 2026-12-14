@@ -1523,11 +1523,12 @@ const panelRefreshTasks: Array<{name:string;run:()=>Promise<number|{updated:numb
  {name:'panels hub',run:async()=>await refreshPanelsHub(client)?1:0},
 ];
 let panelRefreshBusy = false;
-async function refreshAllPanels(){
+const automaticPanelRefreshTasks=panelRefreshTasks.filter(task=>!/^(?:Showcase|Sugestões|Eventos) \(/.test(task.name));
+async function runPanelRefresh(tasks:typeof panelRefreshTasks){
  if(panelRefreshBusy) throw new RuleError('Já existe uma atualização de painéis em andamento.');
  panelRefreshBusy=true; const failures:string[]=[];let updated=0,failed=0;
  try {
-  for(const task of panelRefreshTasks){
+  for(const task of tasks){
    try{
     const result=await task.run();
     if(typeof result==='number')updated+=result;
@@ -1535,13 +1536,15 @@ async function refreshAllPanels(){
    }catch(error){failed++;failures.push(task.name);console.error('[Painéis] '+task.name+': '+(error instanceof Error?error.name:'falha'));}
   }
  }finally{panelRefreshBusy=false;}
- return {total:panelRefreshTasks.length,updated,failed,failures};
+ return {total:tasks.length,updated,failed,failures};
 }
+async function refreshAllPanels(){return runPanelRefresh(panelRefreshTasks);}
+async function refreshAutomaticPanels(){return runPanelRefresh(automaticPanelRefreshTasks);}
 ;
 async function refreshBannerPanels(){
  if(panelRefreshBusy||!client.isReady())return;
  try{
-  const result=await refreshAllPanels();
+  const result=await refreshAutomaticPanels();
   console.log('[Painéis] Verificação automática concluída: '+result.updated+' atualizados; '+result.failed+' falhas em '+result.total+' rotinas.');
  }catch(error){console.warn('[Painéis] Verificação automática parcial: '+(error instanceof Error?error.name:'falha'));}
 }
