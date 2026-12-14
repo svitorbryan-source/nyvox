@@ -888,7 +888,8 @@ async function restoreKnownLegacyPanels(guild: Guild): Promise<LegacyPanelRecove
       const message = await channel.messages.fetch(item.message);
       if (message.author.id !== client.user?.id) { failures.push(item.name + ': autor diferente do Nyvox'); continue; }
       const raw = JSON.stringify(message.components.map(component => component.toJSON())).toLowerCase();
-      if (!item.markers.every(marker => raw.includes(marker.toLowerCase()))) {
+      const legacyEventsPanel = item.name === 'Eventos' && raw.includes('events:btn:request');
+      if (!legacyEventsPanel && !item.markers.every(marker => raw.includes(marker.toLowerCase()))) {
         failures.push(item.name + ': componentes não correspondem'); continue;
       }
       verified.set(item.name, { channel: channel.id, message: message.id });
@@ -1010,7 +1011,7 @@ client.on(Events.MessageCreate, async (m) => {
       const classify=(raw:string):string[]=>{
         const rules:Array<[string,RegExp[]]>=[
           ['Tickets',[/nyvox:ticket:/i,/ticket.*open/i,/ticket/i]],
-          ['Vagas',[/recruit/i,/nyvox:application:/i,/nyvox:recruit/i,/vaga/i]],
+          ['Vagas',[/nyvox:application:/i,/nyvox:recruit/i,/recruit(?:ment)?/i]],
           ['Comunidade',[/community/i,/nyvox:community:/i,/comunidade/i]],
           ['Staff',[/staff/i,/nyvox:staff:/i]],
           ['TempVoice',[/tempvoice/i,/voice:temp/i,/temp.?voice/i]],
@@ -1018,7 +1019,7 @@ client.on(Events.MessageCreate, async (m) => {
           ['Rank Staff',[/staff.*rank/i,/rank.*staff/i]],
           ['Projetos e Sites',[/sites?:/i,/projects?:/i]],
           ['Studio e formulários',[/studio:/i,/form:/i,/formul[aá]rio/i]],
-          ['Eventos',[/nyvox:eventreq:(?:open|mine)/i,/nyvox:community:(?:active|agenda)/i]],
+          ['Eventos',[/nyvox:eventreq:(?:open|mine)/i,/nyvox:community:(?:active|agenda)/i,/events:btn:(?:request|mine|active)/i]],
           ['Sugestões',[/nyvox:community:(?:open|browse):sugestoes/i]],
           ['Showcase',[/nyvox:community:(?:open|browse):showcase/i]],
           ['Central de Painéis',[/panels_hub:/i]],
