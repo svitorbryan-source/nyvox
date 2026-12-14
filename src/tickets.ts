@@ -423,9 +423,8 @@ export async function refreshTicketPanels(client:import('discord.js').Client,sto
     throw error;
    });
    if(prev&&prev.author.id!==client.user?.id)continue;
-   const msg=await publishTicketPanel(g,ch,null,store);
+   const msg=await publishTicketPanel(g,ch,prev,store);
    store.configure({...config,message:msg.id});
-   if(prev)await prev.delete().catch(()=>{});
    updated++;
    console.log('Nyvox: painel de tickets atualizado em '+g.id+'.');
   }catch(error){
