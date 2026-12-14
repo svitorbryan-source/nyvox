@@ -34,6 +34,7 @@ export class Social{
  private audit:(id:string,g:string,u:string,action:string)=>void;
  constructor(store:SocialStore,blocked:(g:string,c:string)=>boolean,audit:(id:string,g:string,u:string,action:string)=>void=()=>{}){this.store=store;this.blocked=blocked;this.audit=audit;}
  close(){if(this.timer)clearInterval(this.timer);this.store.close();}
+ restoreReviewPanel(guild:string,channel:string,message:string){if(this.store.reviewPanel(guild))return false;this.store.setReviewPanel(guild,channel,message);return true;}
  private async snapshot(g:Guild):Promise<Snapshot|undefined>{
  try{if(!g.members.me?.permissions.has(P.ManageGuild))return;const items=await g.invites.fetch();return new Map(items.map(x=>[x.code,{uses:x.uses??0,inviter:x.inviterId??undefined}]));}catch{return;}
  }
