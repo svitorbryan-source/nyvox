@@ -311,7 +311,7 @@ attachWelcome(client, welcome, communityBlocked);
 
 let hostHttp: HostHttp | undefined;
 try {
-  hostHttp = await startHostHttp(() => client.isReady() && Number(client.ws.status) === 7);
+  hostHttp = await startHostHttp(() => client.isReady() && Number.isFinite(client.ws.ping) && client.ws.ping >= 0);
   hostHttp.setGuard(guardWeb(client, guard));
 } catch (e) {
   console.error('Nyvox HTTP: ' + activityStartupDiagnostic(e));
@@ -1566,8 +1566,8 @@ client.once(Events.ClientReady,()=>{
  let unavailableSince:number|undefined;
  const gatewayWatchdog=setInterval(()=>{
   // Client.isReady() can remain true while discord.js is reconnecting.
-  // The WebSocket manager status is the actual Gateway connection state.
-  const gatewayReady=client.isReady()&&Number(client.ws.status)===7;
+  // A valid Gateway heartbeat latency confirms the WebSocket is active.
+  const gatewayReady=client.isReady()&&Number.isFinite(client.ws.ping)&&client.ws.ping>=0;
   if(gatewayReady){unavailableSince=undefined;return;}
   unavailableSince??=Date.now();
   const unavailableFor=Date.now()-unavailableSince;
