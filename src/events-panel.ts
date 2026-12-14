@@ -63,6 +63,7 @@ interface EventsState {
   messageId?: string | null;
   bannerAsset?: string;
   pendingChannelId: string | null;
+  pendingMessageId?: string | null;
   bannerUrl?: string;
   orders: EventOrder[];
   activeEvents: ActiveEventItem[];
@@ -82,6 +83,7 @@ function loadState(): EventsState {
         bannerAsset: typeof parsed.bannerAsset === 'string' ? parsed.bannerAsset : undefined,
         pendingChannelId:
           typeof parsed.pendingChannelId === 'string' ? parsed.pendingChannelId : null,
+        pendingMessageId: typeof parsed.pendingMessageId === 'string' ? parsed.pendingMessageId : null,
         bannerUrl: typeof parsed.bannerUrl === 'string' ? parsed.bannerUrl : undefined,
         orders: Array.isArray(parsed.orders) ? parsed.orders : [],
         activeEvents: Array.isArray(parsed.activeEvents) ? parsed.activeEvents : [],
@@ -95,6 +97,7 @@ function loadState(): EventsState {
     messageId: null,
     bannerAsset: undefined,
     pendingChannelId: null,
+    pendingMessageId: null,
     bannerUrl: undefined,
     orders: [],
     activeEvents: [],
@@ -240,11 +243,15 @@ export async function handleEventsPrefix(message: Message): Promise<boolean> {
       )
     );
 
-    await (message.channel as TextChannel).send({
+    const oldPending = state.pendingMessageId ? await (message.channel as TextChannel).messages.fetch(state.pendingMessageId).catch(() => null) : null;
+    const pendingPosted = await (message.channel as TextChannel).send({
       components: [painel],
       flags: MessageFlags.IsComponentsV2,
       allowedMentions: { parse: [] },
     });
+    state.pendingMessageId = pendingPosted.id;
+    saveState(state);
+    if (oldPending?.author.id === message.client.user?.id) await oldPending.delete().catch(() => {});
 
     const pendentes = state.orders.filter((o) => o.status === 'Pendente');
     for (const order of pendentes) {
@@ -499,6 +506,37 @@ export async function handleEventsModal(interaction: ModalSubmitInteraction): Pr
     flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
   });
 
+  if (state.pendingChannelId && state.pendingMessageId) {
+    try {
+      let pendingGuild: import('discord.js').Guild | undefined;
+      let pendingChannel: TextChannel | null = null;
+      for (const candidate of client.guilds.cache.values()) {
+        const found = await candidate.channels.fetch(state.pendingChannelId, { force: true }).catch(() => null);
+        if (found?.type === ChannelType.GuildText) { pendingGuild = candidate; pendingChannel = found; break; }
+      }
+      if (pendingGuild && pendingChannel) {
+        const me = pendingGuild.members.me ?? await pendingGuild.members.fetchMe();
+        if (pendingChannel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) {
+          const old = await pendingChannel.messages.fetch(state.pendingMessageId).catch(error => {
+            if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
+            throw error;
+          });
+          if (!old || old.author.id === client.user?.id) {
+            const panel = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent([
+              '### Canal de Pedidos Pendentes',
+              `Pedidos enviados em **Pedir Evento** aparecerão aqui em <#${state.pendingChannelId}>.`,
+            ].join('\\n')));
+            const posted = await pendingChannel.send({ components: [panel], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+            state.pendingMessageId = posted.id;
+            saveState(state);
+            if (old) await old.delete().catch(() => {});
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('[Auto-Recovery] Painel de pedidos pendentes indisponível: ' + (error instanceof Error ? error.name : 'falha'));
+    }
+  }
   return true;
 }
 
