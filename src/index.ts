@@ -27,7 +27,7 @@ import {
 } from './changelog.ts';
 import { helpInteraction } from './help.ts';
 import { publishBioxPromo } from './biox-promo.ts';
-import { SitesStore, publishSites, projectsInteraction } from './sites.ts';
+import { SitesStore, publishSites, projectsInteraction, refreshSitesPanels } from './sites.ts';
 import { publishSay } from './say.ts';
 import { StaffLogStore, StaffLogs } from './staff-logs.ts';
 import {
@@ -1102,6 +1102,7 @@ const stopAutoRecovery=startAutoRecovery(client,[
  {name:'staff panel',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
  {name:'recruitment application panel',run:()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
  {name:'TempVoice and Call Rank panels',run:()=>voicePanels.refreshPanels(client)},
+ {name:'projects panel',run:()=>refreshSitesPanels(client,sites,staffPanelBlocked)},
  {name:'automatic changelog posts',run:()=>autoChangelogs(client,changelogs)},
 ]);
 const timer=setInterval(()=>{void settleGiveaways();},15000);
