@@ -1131,9 +1131,9 @@ const stopAutoRecovery=startAutoRecovery(client,[
     try{
      const channels=await guild.channels.fetch();
      const markers:Array<[ToolPanelKind,string]>=[
-      ['tools','studio:home'],['microbit','nyvox:microbit:create'],['criarservidor','nyvox:server:open:build'],
-      ['automation','nyvox:automation:create'],['cloud','nyvox:cloud:'],['rich','nyvox:rich:'],
-      ['appbuilder','nyvox:app:'],['videoai','nyvox:media:'],
+      ['tools','studio:home'],['microbit','nyvox:microbit:examples'],['criarservidor','nyvox:server:open:build'],
+      ['automation','nyvox:automation:models'],['cloud','nyvox:cloud:create'],['rich','nyvox:rich:configure'],
+      ['appbuilder','nyvox:app:create'],['videoai','nyvox:media:video'],
      ];
      for(const candidate of channels.values()){
       if(candidate.type!==ChannelType.GuildText||!/painel|tools|ferramenta|staff/i.test(candidate.name))continue;
