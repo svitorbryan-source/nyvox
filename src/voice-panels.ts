@@ -79,7 +79,7 @@ async function commandImage(m:Message<true>,prefixName:'rankvoice-custom'|'tempv
  if(declared>8*1024*1024)throw new RuleError('A imagem deve ter no máximo 8 MB.');
  const data=Buffer.from(await response.arrayBuffer());
  if(!data.length||data.length>8*1024*1024)throw new RuleError('A imagem deve ter no máximo 8 MB.');
- return new AttachmentBuilder(data,{name:prefixName+'.'+ext});
+ return {name:prefixName+'.'+ext,data};
 }
 export class VoicePanels{
  private sessions=new Map<string,Session>();
@@ -136,11 +136,14 @@ export class VoicePanels{
     const me=g.members.me??await g.members.fetchMe();
     if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))return;
     const current=await channel.messages.fetch(messageId).catch((e:unknown)=>{if(e&&typeof e==='object'&&'code' in e&&e.code===10008)return null;throw e;});
-    if(current?.author.id===client.user?.id||current)return;
-    const payload=kind==='temp'?tempPanel():rankPanel(await this.rankRows(g));
+    if(current&&current.author.id!==client.user?.id)return;
+    const image=this.store.image(g.id,kind),file=image?new AttachmentBuilder(image.data,{name:image.name}):undefined;
+    if(file&&!channel.permissionsFor(me)?.has(P.AttachFiles))return;
+    const payload=kind==='temp'?tempPanel(file):rankPanel(await this.rankRows(g),Date.now(),false,image?.name,file);
     const posted=await channel.send(payload);
     if(kind==='temp')this.store.temp(g.id,cfg.lobby,cfg.category,channel.id,posted.id);
     else this.store.rank(g.id,channel.id,posted.id);
+    if(current)await current.delete().catch(()=>{});
     restored++;
    };
    if(cfg.panelChannel&&cfg.panelMessage)await restore(cfg.panelChannel,cfg.panelMessage,'temp');
