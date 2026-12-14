@@ -22,7 +22,6 @@ import { TicketStore } from './ticket-store.ts';
 import { ticketInteraction, refreshTicketPanels, ticketPanelPrefix } from './tickets.ts';
 import {
   ChangelogStore,
-  autoChangelogs,
   changelogInteraction,
   manualChangelog,
 } from './changelog.ts';
@@ -168,7 +167,6 @@ import {
   mediaStudioMessage,
 } from './media-studio.ts';
 import { onClientReady } from './ready.ts';
-import { startAutoRecovery } from './auto-recovery.ts';
 import { ToolPanelStore, type ToolPanelKind } from './panel-registry.ts';
 
 const token = required('DISCORD_TOKEN');
@@ -795,6 +793,22 @@ client.on(Events.InteractionCreate, async (i) => {
 });
 
 client.on(Events.MessageCreate, async (m) => {
+  if (m.inGuild() && !m.author.bot && /^\\.\\s*atualizarpaineis\\s*$/i.test(m.content)) {
+    try {
+      authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,m.guild?.ownerId===m.author.id);
+      if (!m.channel.isSendable()) throw new RuleError('Canal incompatível.');
+      if (!m.deletable) throw new RuleError('Conceda ao Nyvox a permissão Gerenciar mensagens neste canal.');
+      await removeInvocation(m);
+      const notice=await m.channel.send({content:'🔄 Atualizando os painéis cadastrados...',allowedMentions:{parse:[]}});
+      const result=await refreshAllPanels();
+      const summary=result.failures.length ? '⚠️ Atualização concluída com '+result.failures.length+' falha(s) em '+result.total+' grupos: '+result.failures.join(', ')+'.' : '✅ Todos os grupos de painéis foram atualizados com sucesso ('+result.total+' grupos).';
+      await notice.edit({content:summary,allowedMentions:{parse:[]}});
+    } catch(e) {
+      const message=e instanceof RuleError?e.message:'Não foi possível atualizar os painéis.';
+      if(m.channel.isSendable()) await m.channel.send({content:message,allowedMentions:{parse:[]}}).catch(()=>{});
+    }
+    return;
+  }
   if (m.inGuild() && !m.author.bot && /^\.\s*painel\s+ticket\s*$/i.test(m.content)) {
     await ticketPanelPrefix(m, tickets);
     return;
@@ -1115,7 +1129,7 @@ async function settleGiveaways(){
   }catch{console.error('Falha ao consultar sorteios.');}
   finally{running=false;}
 }
-const stopAutoRecovery=startAutoRecovery(client,[
+const panelRefreshTasks = [
  {name:'ticket panels',run:()=>refreshTicketPanels(client,tickets)},
  {name:'community panels',run:()=>refreshCommunityPanels(client,community,communityBlocked)},
  {name:'staff panel',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
@@ -1175,13 +1189,21 @@ const stopAutoRecovery=startAutoRecovery(client,[
   {name:'showcase panel',run:()=>refreshShowcasePanel(client)},
   {name:'suggestions panel',run:()=>refreshSuggestionsPanel(client)},
   {name:'panels hub',run:()=>refreshPanelsHub(client)},
- {name:'automatic changelog posts',run:()=>autoChangelogs(client,changelogs)},
-]);
+];
+let panelRefreshBusy = false;
+async function refreshAllPanels(){
+ if(panelRefreshBusy) throw new RuleError('Já existe uma atualização de painéis em andamento.');
+ panelRefreshBusy=true; const failures:string[]=[];
+ try { for (const task of panelRefreshTasks) { try { await task.run(); } catch (error) { failures.push(task.name); console.error('[Painéis] '+task.name+': '+(error instanceof Error?error.name:'falha')); } } }
+ finally { panelRefreshBusy=false; }
+ return {total:panelRefreshTasks.length,failures};
+}
+;
 const timer=setInterval(()=>{void settleGiveaways();},15000);
 timer.unref();
 onClientReady(client,()=>{void settleGiveaways();});
 const communityTimer=setInterval(()=>{void tickCommunity(client,community,communityBlocked);void tickRequests(client,requests,communityBlocked);},30000);communityTimer.unref();
 onClientReady(client,()=>{void tickCommunity(client,community,communityBlocked);});
 client.on(Events.Error,()=>console.error('Erro na conexão com o Discord.'));
-for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);stopAutoRecovery();client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffInfo.close();toolPanels.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
-try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);stopAutoRecovery();client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
+for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffInfo.close();toolPanels.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
