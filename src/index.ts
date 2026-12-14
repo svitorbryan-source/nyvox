@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { containerPayload, v2Edit } from './container-view.ts';
 import {
   Client,
@@ -171,7 +173,9 @@ import { onClientReady } from './ready.ts';
 import { ToolPanelStore, type ToolPanelKind } from './panel-registry.ts';
 
 const token = required('DISCORD_TOKEN');
-const path = process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
+const path = process.env.DATABASE_PATH?.trim() || '/app/data/bot.sqlite';
+mkdirSync(dirname(path), { recursive: true });
+console.log('Banco de dados Nyvox: '+path);
 const db = new Economy(path);
 const tickets = new TicketStore(path);
 tickets.disableLegacyAI();
@@ -1130,17 +1134,18 @@ async function settleGiveaways(){
   }catch{console.error('Falha ao consultar sorteios.');}
   finally{running=false;}
 }
-const panelRefreshTasks = [
+const panelRefreshTasks: Array<{name:string;run:()=>Promise<number|{updated:number;failed:number}>}> = [
  {name:'ticket panels',run:()=>refreshTicketPanels(client,tickets)},
  {name:'community panels',run:()=>refreshCommunityPanels(client,community,communityBlocked)},
  {name:'staff panel',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
- {name:'staff ranking hierarchy',run:()=>staffRank.refreshPanels(client)},
- {name:'recruitment application panel',run:()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
- {name:'TempVoice and Call Rank panels',run:()=>voicePanels.refreshPanels(client)},
- {name:'projects panel',run:()=>refreshSitesPanels(client,sites,staffPanelBlocked)},
-  {name:'published Studio forms',run:()=>studio.refreshPanels(client)},
+ {name:'staff ranking hierarchy',run:async()=>staffRank.refreshPanels(client)},
+ {name:'recruitment application panel',run:async()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
+ {name:'TempVoice and Call Rank panels',run:async()=>voicePanels.refreshPanels(client)},
+ {name:'projects panel',run:async()=>refreshSitesPanels(client,sites,staffPanelBlocked)},
+ {name:'published Studio forms',run:async()=>studio.refreshPanels(client)},
   {name:'owner tool panels',run:async()=>{
-   if(!client.isReady())return;
+   let updated=0,failed=0;
+   if(!client.isReady())return {updated,failed};
    for(const guild of client.guilds.cache.values()){
     if(migratedToolPanelGuilds.has(guild.id))continue;
     migratedToolPanelGuilds.add(guild.id);
@@ -1164,7 +1169,7 @@ const panelRefreshTasks = [
        if(legacy)toolPanels.set(guild.id,kind,textChannel.id,legacy.id);
       }
      }
-    }catch(error){console.warn('[Auto-Recovery] Migração do painel de ferramentas indisponível: '+(error instanceof Error?error.name:'falha'));}
+    }catch(error){failed++;console.warn('[Auto-Recovery] Migração do painel de ferramentas indisponível: '+(error instanceof Error?error.name:'falha'));}
    }
    for(const cfg of toolPanels.configs()){
     const guild=client.guilds.cache.get(cfg.guild);if(!guild?.available)continue;
@@ -1182,23 +1187,32 @@ const panelRefreshTasks = [
      const posted=await channel.send(payload);
      toolPanels.set(guild.id,cfg.kind,channel.id,posted.id);
      if(old)await old.delete().catch(()=>{});
-    }catch(error){console.warn('[Auto-Recovery] Painel de ferramenta indisponível: '+cfg.kind+' / '+(error instanceof Error?error.name:'falha'));}
+     updated++;
+    }catch(error){failed++;console.warn('[Auto-Recovery] Painel de ferramenta indisponível: '+cfg.kind+' / '+(error instanceof Error?error.name:'falha'));}
    }
+   return {updated,failed};
   }},
-  {name:'staff information panel',run:()=>refreshStaffInfoPanels(client,staffInfo,staffPanelBlocked,g=>staffPanel.get(g)?.channel)},
-  {name:'community review panel',run:()=>social.refreshReviewPanels(client)},
-  {name:'events panel',run:()=>refreshEventsPanel(client)},
-  {name:'showcase panel',run:()=>refreshShowcasePanel(client)},
-  {name:'suggestions panel',run:()=>refreshSuggestionsPanel(client)},
-  {name:'panels hub',run:()=>refreshPanelsHub(client)},
+ {name:'staff information panel',run:async()=>refreshStaffInfoPanels(client,staffInfo,staffPanelBlocked,g=>staffPanel.get(g)?.channel)},
+ {name:'community review panel',run:async()=>social.refreshReviewPanels(client)},
+ {name:'events panel',run:async()=>await refreshEventsPanel(client)?1:0},
+ {name:'showcase panel',run:async()=>await refreshShowcasePanel(client)?1:0},
+ {name:'suggestions panel',run:async()=>await refreshSuggestionsPanel(client)?1:0},
+ {name:'panels hub',run:async()=>await refreshPanelsHub(client)?1:0},
 ];
 let panelRefreshBusy = false;
 async function refreshAllPanels(){
  if(panelRefreshBusy) throw new RuleError('Já existe uma atualização de painéis em andamento.');
- panelRefreshBusy=true; const failures:string[]=[];
- try { for (const task of panelRefreshTasks) { try { await task.run(); } catch (error) { failures.push(task.name); console.error('[Painéis] '+task.name+': '+(error instanceof Error?error.name:'falha')); } } }
- finally { panelRefreshBusy=false; }
- return {total:panelRefreshTasks.length,failures};
+ panelRefreshBusy=true; const failures:string[]=[];let updated=0,failed=0;
+ try {
+  for(const task of panelRefreshTasks){
+   try{
+    const result=await task.run();
+    if(typeof result==='number')updated+=result;
+    else{updated+=result.updated;failed+=result.failed;if(result.failed)failures.push(task.name);}
+   }catch(error){failed++;failures.push(task.name);console.error('[Painéis] '+task.name+': '+(error instanceof Error?error.name:'falha'));}
+  }
+ }finally{panelRefreshBusy=false;}
+ return {total:panelRefreshTasks.length,updated,failed,failures};
 }
 ;
 const timer=setInterval(()=>{void settleGiveaways();},15000);
