@@ -21,7 +21,7 @@ import {
   TextInputStyle,
 } from 'discord.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 const STATE_FILE =
   process.env.SHOWCASE_STATE_PATH?.trim() || './data/showcase-state.json';
@@ -189,6 +189,25 @@ function isImageAttachment(url: string, contentType: string | null): boolean {
   return /\.(png|jpe?g|webp|gif)(\?|$)/i.test(url);
 }
 
+async function persistBannerAttachment(att: { url: string; name: string; contentType: string | null }): Promise<string> {
+  const response = await fetch(att.url, { signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error(`Falha ao baixar banner (${response.status}).`);
+  const contentType = (response.headers.get('content-type') || att.contentType || '').split(';')[0].trim().toLowerCase();
+  const extension = contentType === 'image/jpeg' || contentType === 'image/jpg' ? 'jpg'
+    : contentType === 'image/png' ? 'png'
+    : contentType === 'image/webp' ? 'webp'
+    : contentType === 'image/gif' ? 'gif'
+    : null;
+  if (!extension) throw new Error('O banner precisa ser PNG, JPG, WEBP ou GIF.');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > 10 * 1024 * 1024) throw new Error('O banner está vazio ou ultrapassa 10 MB.');
+  const directory = join(dirname(STATE_FILE), 'banners');
+  mkdirSync(directory, { recursive: true });
+  const destination = join(directory, 'showcase-banner.' + extension);
+  writeFileSync(destination, bytes);
+  return destination;
+}
+
 export async function handleShowcasePrefix(message: Message): Promise<boolean> {
   if (!message.guild) return false;
   const match = /^\.\s*showcase(?:\s+(https?:\/\/\S+))?\s*$/i.exec(
@@ -207,21 +226,19 @@ export async function handleShowcasePrefix(message: Message): Promise<boolean> {
   let bannerSource: string | undefined;
 
   if (attachedImage) {
-    const extMatch = /\.(png|jpe?g|webp|gif)/i.exec(
-      attachedImage.name || attachedImage.url
-    );
-    const filename = `showcase-banner.${extMatch ? extMatch[1].toLowerCase() : 'png'}`;
-    files.push(new AttachmentBuilder(attachedImage.url, { name: filename }));
-    bannerSource = `attachment://${filename}`;
+    state.bannerAsset = await persistBannerAttachment(attachedImage);
+    state.bannerUrl = undefined;
   } else if (customUrl) {
-    bannerSource = customUrl;
-  } else if (existsSync('assets/showcase-banner.png')) {
-    files.push(
-      new AttachmentBuilder('assets/showcase-banner.png', {
-        name: 'showcase-banner.png',
-      })
-    );
-    bannerSource = 'attachment://showcase-banner.png';
+    state.bannerAsset = undefined;
+    state.bannerUrl = customUrl;
+  } else if ((!state.bannerAsset || !existsSync(state.bannerAsset)) && !state.bannerUrl) {
+    state.bannerAsset = existsSync('assets/showcase-banner.png') ? 'assets/showcase-banner.png' : undefined;
+  }
+
+  if (state.bannerAsset && existsSync(state.bannerAsset)) {
+    const filename = basename(state.bannerAsset);
+    files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
+    bannerSource = `attachment://${filename}`;
   } else if (state.bannerUrl) {
     bannerSource = state.bannerUrl;
   }
@@ -235,8 +252,6 @@ export async function handleShowcasePrefix(message: Message): Promise<boolean> {
 
   state.channelId = sent.channelId;
   state.messageId = sent.id;
-  state.bannerUrl = attachedImage?.url ?? (customUrl ?? (bannerSource?.startsWith('attachment://') ? undefined : bannerSource));
-  state.bannerAsset = !attachedImage && !customUrl && existsSync('assets/showcase-banner.png') ? 'assets/showcase-banner.png' : undefined;
   saveState(state);
 
   await message.reply({
@@ -383,7 +398,7 @@ export async function refreshShowcasePanel(client: import('discord.js').Client) 
     const files: AttachmentBuilder[] = [];
     let banner = state.bannerUrl;
     if (state.bannerAsset && existsSync(state.bannerAsset)) {
-      const filename = 'showcase-banner.png';
+      const filename = basename(state.bannerAsset);
       files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
       banner = 'attachment://' + filename;
     }
