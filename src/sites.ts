@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ContainerBuilder,MessageFlags,PermissionFlagsBits as P} from 'discord.js';
-import type {Message,Interaction} from 'discord.js';
+import type {Message,Interaction,Client} from 'discord.js';
 import {BIOX_URL} from './biox.ts';
 import {panelText,panelSeparator} from './panel-style.ts';
 import {authorizePanelPublication} from './owners.ts';
@@ -119,4 +119,29 @@ export async function projectsInteraction(i:Interaction,store:SitesStore,blocked
   await i.reply(sonDownloadPayload(store.son(i.guildId)));
  }catch(e){if(!i.replied&&!i.deferred)await i.reply({content:e instanceof RuleError?e.message:'Não foi possível abrir o download do Son.',flags:MessageFlags.Ephemeral,allowedMentions:{parse:[]}}).catch(()=>{});}
  return true;
+}
+
+export async function refreshSitesPanels(client:Client,store:SitesStore,blocked:(guild:string,channel:string)=>boolean){
+ if(!client.isReady())return 0;
+ let refreshed=0;
+ for(const guild of client.guilds.cache.values()){
+  const cfg=store.get(guild.id);
+  if(!cfg.channel||!cfg.message||blocked(guild.id,cfg.channel))continue;
+  try{
+   const channel=await guild.channels.fetch(cfg.channel,{force:true});
+   if(channel?.type!==ChannelType.GuildText||channel.guildId!==guild.id)continue;
+   const me=guild.members.me??await guild.members.fetchMe();
+   if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.ManageMessages]))continue;
+   const old=await channel.messages.fetch(cfg.message).catch(error=>{
+    if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;
+    throw error;
+   });
+   if(old&&old.author.id!==client.user?.id)continue;
+   const posted=await channel.send(sitesPayload(cfg.pdtools));
+   store.panel(guild.id,channel.id,posted.id);
+   if(old)await old.delete().catch(()=>{});
+   refreshed++;
+  }catch{console.warn('Nyvox: painel de projetos indisponível para atualização.');}
+ }
+ return refreshed;
 }
