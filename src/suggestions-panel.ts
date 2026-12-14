@@ -488,11 +488,11 @@ export async function refreshSuggestionsPanel(client: import('discord.js').Clien
       banner = 'attachment://' + filename;
     }
     if (files.length && !channel.permissionsFor(me)?.has(P.AttachFiles)) return false;
-    const posted = await channel.send({ components: [buildSuggestionsPanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+    const payload = { components: [buildSuggestionsPanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
+    const posted = old ? await old.edit({ ...payload, attachments: [] }) : await channel.send(payload);
     state.messageId = posted.id;
     state.channelId = posted.channelId;
     saveState(state);
-    if (old) await old.delete().catch(() => {});
     return true;
   } catch (error) {
     console.warn('[Auto-Recovery] Painel de sugestões indisponível: ' + (error instanceof Error ? error.name : 'falha'));
