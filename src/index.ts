@@ -160,7 +160,7 @@ import {
 import { Social } from './social.ts';
 import { SocialStore } from './social-store.ts';
 import { StudioStore } from './studio-store.ts';
-import { Studio } from './studio.ts';
+import { Studio, toolsPanel } from './studio.ts';
 import { QuestAlerts, QuestStore } from './quest-alerts.ts';
 import {
   mediaStudioPanel,
@@ -193,7 +193,7 @@ const staffLogStore = new StaffLogStore(path);
 const staffLogs = new StaffLogs(staffLogStore);
 const staffPanelBlocked = (g: string, c: string) =>
   communityBlocked(g, c) || staffLogStore.list(g).some((x) => x.channel === c);
-const studio = new Studio(new StudioStore(path), staffPanelBlocked);
+const studio = new Studio(new StudioStore(path), staffPanelBlocked, toolPanels);
 const sites = new SitesStore(path);
 const questAlerts = new QuestAlerts(new QuestStore(path), staffPanelBlocked);
 const moderation = new ModerationStore(path);
@@ -1121,6 +1121,7 @@ const stopAutoRecovery=startAutoRecovery(client,[
  {name:'recruitment application panel',run:()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
  {name:'TempVoice and Call Rank panels',run:()=>voicePanels.refreshPanels(client)},
  {name:'projects panel',run:()=>refreshSitesPanels(client,sites,staffPanelBlocked)},
+  {name:'published Studio forms',run:()=>studio.refreshPanels(client)},
   {name:'owner tool panels',run:async()=>{
    if(!client.isReady())return;
    for(const cfg of toolPanels.configs()){
@@ -1134,7 +1135,7 @@ const stopAutoRecovery=startAutoRecovery(client,[
      const old=await channel.messages.fetch(cfg.message).catch((error:unknown)=>{if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;throw error;});
      if(old&&old.author.id!==client.user?.id)continue;
      const attach=permissions.has(PermissionFlagsBits.AttachFiles);
-     const payload:any=cfg.kind==='microbit'?microbitPanel(true):cfg.kind==='criarservidor'?serverPanelPayload(true):cfg.kind==='automation'?automationPanel(true):cfg.kind==='cloud'?cloudPanel(true):cfg.kind==='rich'?richPanel(true):cfg.kind==='appbuilder'?appBuilderPanel(true):mediaStudioPanel();
+     const payload:any=cfg.kind==='tools'?toolsPanel(true):cfg.kind==='microbit'?microbitPanel(true):cfg.kind==='criarservidor'?serverPanelPayload(true):cfg.kind==='automation'?automationPanel(true):cfg.kind==='cloud'?cloudPanel(true):cfg.kind==='rich'?richPanel(true):cfg.kind==='appbuilder'?appBuilderPanel(true):mediaStudioPanel();
      if(Array.isArray(payload.files)&&payload.files.length&&!attach)continue;
      const posted=await channel.send(payload);
      toolPanels.set(guild.id,cfg.kind,channel.id,posted.id);
