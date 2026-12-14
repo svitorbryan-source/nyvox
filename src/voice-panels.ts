@@ -39,7 +39,7 @@ export function rankPanel(rows:{id:string;name:string;avatar:string;ms:number}[]
  c.addTextDisplayComponents(panelText('## 🎧 Call Rank\nNyvox • Top 10 por tempo em call\n\n**'+rows.length+' participantes exibidos** • Atualizado <t:'+Math.floor(now/1000)+':R>')).addSeparatorComponents(panelSeparator());
  for(const [i,r] of rows.slice(0,10).entries())c.addSectionComponents(new SectionBuilder().addTextDisplayComponents(panelText('**'+(['🥇','🥈','🥉'][i]??'#'+String(i+1).padStart(2,'0'))+' '+safe(r.name)+'**\n<@'+r.id+'>\nTempo acumulado: **'+clock(r.ms)+'**')).setThumbnailAccessory(new ThumbnailBuilder().setURL(r.avatar)));
  if(!rows.length)c.addTextDisplayComponents(panelText('Nenhum tempo contabilizado ainda.'));
- c.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Atualizado a cada 5 minutos. Conta apenas presença em calls públicas enquanto o bot está online, inclusive sessões abertas. Para sair do ranking e apagar seu tempo, use .rankvoice sair; para voltar, .rankvoice entrar.'));
+ c.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Atualizado a cada 5 minutos. Conta a presença em calls de voz acessíveis ao membro enquanto o bot está online, inclusive sessões abertas. Para sair do ranking e apagar seu tempo, use .rankvoice sair; para voltar, .rankvoice entrar.'));
  return {components:[c],files:file?[file]:[],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 const controls=[['rename','Renomear sala'],['private','Sala privada'],['public','Sala pública'],['lock','🔒 Bloquear'],['unlock','🔓 Desbloquear'],['kick','Kickar membro'],['transfer','Transferir dono'],['allow','Permitir membro'],['deny','Remover acesso'],['limit','Limite de usuários']] as const;
@@ -55,10 +55,12 @@ export function tempPanel(uploaded?:AttachmentBuilder){
  return {components:[c],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export function eligibleVoice(v:VoiceState,store:VoicePanelStore){
- const c=v.channel,cfg=store.config(v.guild.id);
- if(!cfg?.rankChannel||!v.member||v.member.user.bot||c?.type!==ChannelType.GuildVoice||c.id===v.guild.afkChannelId||c.id===cfg.lobby)return false;
+ const c=v.channel,cfg=store.config(v.guild.id),member=v.member;
+ if(!cfg?.rankChannel||!member||member.user.bot||c?.type!==ChannelType.GuildVoice||c.id===v.guild.afkChannelId||c.id===cfg.lobby)return false;
  const rankChannel=v.guild.channels.cache.get(cfg.rankChannel);
- return Boolean(rankChannel?.type===ChannelType.GuildText&&rankChannel.permissionsFor(v.guild.roles.everyone)?.has(P.ViewChannel)&&c.permissionsFor(v.guild.roles.everyone)?.has([P.ViewChannel,P.Connect])&&!store.excluded(v.guild.id,v.id));
+ // A visibility restriction on the ranking text channel must not disable voice-time tracking.
+ // Evaluate the member's effective permissions in the voice channel, not only @everyone.
+ return Boolean(rankChannel?.type===ChannelType.GuildText&&c.permissionsFor(member)?.has([P.ViewChannel,P.Connect])&&!store.excluded(v.guild.id,v.id));
 }
 const busy=new Set<string>();
 async function commandImage(m:Message<true>,prefixName:'rankvoice-custom'|'tempvoice-custom'){
@@ -109,7 +111,7 @@ export class VoicePanels{
    if(old){const existing=await g.channels.fetch(old.channel).catch((e:unknown)=>{if(e&&typeof e==='object'&&'code' in e&&e.code===10003)return null;throw e;});if(existing?.type===ChannelType.GuildVoice&&existing.parentId===c.id&&existing.permissionsFor(m)?.has([P.ViewChannel,P.Connect])){await m.voice.setChannel(existing,'Nyvox • sala existente');return;}if(existing)return;this.store.remove(g.id,old.channel);}
    if(this.store.rooms(g.id).length>=25)return;
    const room=await g.channels.create({name:('Call de '+m.displayName).slice(0,95),type:ChannelType.GuildVoice,parent:c.id,permissionOverwrites:[...c.permissionOverwrites.cache.values()].map(o=>({id:o.id,type:o.type,allow:o.allow,deny:o.deny})),reason:'Nyvox • sala temporária'});
-   try{this.store.create(g.id,room.id,m.id);await room.permissionOverwrites.edit(me,{ViewChannel:true,Connect:true,ManageChannels:true,ManageRoles:true,MoveMembers:true});if(m.voice.channelId!==cfg.lobby)throw new Error('membro saiu');await m.voice.setChannel(room,'Nyvox • sala temporária');}
+   try{this.store.create(g.id,room.id,m.id);await room.permissionOverwrites.edit(me,{ViewChannel:true,Connect:true,ManageChannels:true,ManageRoles:true,MoveMembers:true});await room.permissionOverwrites.edit(m,{ViewChannel:true,Connect:true,ManageChannels:true,ManageRoles:true,MoveMembers:true});if(m.voice.channelId!==cfg.lobby)throw new Error('membro saiu');await m.voice.setChannel(room,'Nyvox • sala temporária');}
    catch{if(!room.members.size){const deleted=await room.delete('Nyvox • criação cancelada').then(()=>true).catch(()=>false);if(deleted)this.store.remove(g.id,room.id);}}
   }catch{console.warn('Nyvox: criação de sala temporária indisponível.');}finally{busy.delete(key);}
  }
