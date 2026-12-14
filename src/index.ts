@@ -186,15 +186,38 @@ function configuredChannels(guildId:string):Array<{table:string;channel:string}>
  try{
   const tables=scan.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all() as Array<{name:string}>;
   const found=new Map<string,string>();
+  const add=(value:unknown,source:string)=>{
+   if(typeof value==='string'&&/^\d{17,20}$/.test(value))found.set(value,source);
+  };
   for(const {name} of tables){
    if(!/^[a-zA-Z0-9_]+$/.test(name))continue;
    const cols=scan.prepare("PRAGMA table_info("+name+")").all() as Array<{name:string}>;
-   const guildCol=cols.find(x=>/^(guild|guild_id|server|server_id)$/i.test(x.name));
-   const channelCols=cols.filter(x=>/^(channel|channel_id|panel_channel|log_channel|voice_channel|lobby_channel|alert_channel)$/i.test(x.name));
-   if(!guildCol||!channelCols.length)continue;
+   const normalized=(value:string)=>value.replace(/([a-z0-9])([A-Z])/g,'$1_$2').toLowerCase().replace(/[^a-z0-9]/g,'');
+   const guildCol=cols.find(x=>['guild','guildid','server','serverid'].includes(normalized(x.name)));
+   if(!guildCol)continue;
+   const channelCols=cols.filter(x=>{
+    const key=normalized(x.name);
+    return key==='channel'||key==='channelid'||key==='panel'||key==='panelchannel'||key==='panelchannelid'||key==='logchannel'||key==='voicechannel'||key==='lobby'||key==='lobbychannel'||key==='rankchannel'||key==='alertchannel'||key==='destinationchannel'||key==='reviewchannel';
+   });
    for(const col of channelCols){
-    const rows=scan.prepare("SELECT DISTINCT "+col.name+" AS channel FROM "+name+" WHERE "+guildCol.name+"=?").all(guildId) as Array<{channel:string|null}>;
-    for(const row of rows)if(row.channel&&/^\d{17,20}$/.test(row.channel))found.set(row.channel,name);
+    const rows=scan.prepare('SELECT DISTINCT "'+col.name+'" AS channel FROM "'+name+'" WHERE "'+guildCol.name+'"=?').all(guildId) as Array<{channel:unknown}>;
+    for(const row of rows)add(row.channel,name+'.'+col.name);
+   }
+   if(cols.some(x=>normalized(x.name)==='key')&&cols.some(x=>normalized(x.name)==='value')){
+    const keyCol=cols.find(x=>normalized(x.name)==='key')!.name,valueCol=cols.find(x=>normalized(x.name)==='value')!.name;
+    const rows=scan.prepare('SELECT "'+keyCol+'" AS config_key,"'+valueCol+'" AS config_value FROM "'+name+'" WHERE "'+guildCol.name+'"=?').all(guildId) as Array<{config_key:string;config_value:string}>;
+    for(const row of rows){
+     if(!/panel|channel|review|welcome|staff|event|showcase|suggest/i.test(row.config_key))continue;
+     try{
+      const parsed=JSON.parse(row.config_value);
+      const walk=(value:unknown,key=''):void=>{
+       if(Array.isArray(value)){for(const item of value)walk(item,key);return;}
+       if(value&&typeof value==='object'){for(const [childKey,child] of Object.entries(value))walk(child,childKey);return;}
+       if(/channel|lobby|destination|panel/i.test(key))add(value,name+'.'+row.config_key);
+      };
+      walk(parsed);
+     }catch{}
+    }
    }
   }
   return [...found].map(([channel,table])=>({channel,table}));
@@ -1221,13 +1244,25 @@ client.on(Events.MessageCreate, async (m) => {
       try{
        if(!m.member?.permissions.has(PermissionFlagsBits.ManageGuild))throw new RuleError('Você precisa de Gerenciar servidor para consultar os canais configurados.');
        const rows=configuredChannels(m.guildId);
-       const valid=[];
+       const unique=new Map<string,{channel:import('discord.js').GuildBasedChannel; sources:string[]}>();
        for(const row of rows){
         const channel=await m.guild.channels.fetch(row.channel).catch(()=>null);
-        if(channel)valid.push({channel,table:row.table});
+        if(!channel||channel.guildId!==m.guildId)continue;
+        const current=unique.get(channel.id);
+        if(current)current.sources.push(row.table);
+        else unique.set(channel.id,{channel,sources:[row.table]});
        }
-       const lines=valid.map((x,i)=>(i+1)+'. <#'+x.channel.id+'> — '+x.channel.name+' `'+x.table+'`');
-       await commandReply(m,{content:'## Canais configurados do Nyvox\n'+(lines.length?lines.join('\n'):'Nenhum canal configurado encontrado.')+'\n\nTotal: **'+lines.length+'** canal(is).',allowedMentions:{parse:[],repliedUser:false}});
+       const valid=[...unique.values()].sort((a,b)=>a.channel.name.localeCompare(b.channel.name,'pt-BR'));
+       const lines=valid.map((x,i)=>(i+1)+'. <#'+x.channel.id+'> — **'+x.channel.name+'** `'+[...new Set(x.sources)].join(', ')+'`');
+       const chunks:string[]=[];
+       for(let i=0;i<lines.length;i+=25)chunks.push(lines.slice(i,i+25).join('\n'));
+       const header='## Canais configurados do Nyvox\nConsulta ampliada dos registros dos módulos:';
+       const footer='\n\nTotal: **'+valid.length+'** canal(is) único(s).';
+       if(!chunks.length)await commandReply(m,{content:header+'\nNenhum canal configurado encontrado.'+footer,allowedMentions:{parse:[],repliedUser:false}});
+       else{
+        await commandReply(m,{content:header+'\n'+chunks[0]+(chunks.length===1?footer:'\n\nParte 1/'+chunks.length),allowedMentions:{parse:[],repliedUser:false}});
+        for(let i=1;i<chunks.length;i++)await m.channel.send({content:chunks[i]+(i===chunks.length-1?footer:'\n\nParte '+(i+1)+'/'+chunks.length),allowedMentions:{parse:[]}});
+       }
       }catch(e){await commandReply(m,{content:e instanceof RuleError?e.message:'Não foi possível consultar os canais configurados.',allowedMentions:{parse:[],repliedUser:false}});}
       return;
     }
