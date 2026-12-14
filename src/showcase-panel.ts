@@ -232,7 +232,7 @@ export async function handleShowcasePrefix(message: Message): Promise<boolean> {
     state.bannerAsset = undefined;
     state.bannerUrl = customUrl;
   } else if ((!state.bannerAsset || !existsSync(state.bannerAsset)) && !state.bannerUrl) {
-    state.bannerAsset = existsSync('assets/showcase-banner.png') ? 'assets/showcase-banner.png' : undefined;
+    state.bannerAsset = existsSync('assets/nyvox-showcase.png') ? 'assets/nyvox-showcase.png' : undefined;
   }
 
   if (state.bannerAsset && existsSync(state.bannerAsset)) {
