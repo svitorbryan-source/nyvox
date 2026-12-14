@@ -794,7 +794,7 @@ client.on(Events.InteractionCreate, async (i) => {
 });
 
 client.on(Events.MessageCreate, async (m) => {
-  if (m.inGuild() && !m.author.bot && /^\\.\\s*atualizarpaineis\\s*$/i.test(m.content)) {
+  if (m.inGuild() && !m.author.bot && /^\.\s*atualizarpaineis\s*$/i.test(m.content)) {
     try {
       authorizePanelPublication(m.author.id,m.member?.permissions.has(PermissionFlagsBits.ManageGuild)??false,m.guild?.ownerId===m.author.id);
       if (!m.channel.isSendable()) throw new RuleError('Canal incompatível.');
