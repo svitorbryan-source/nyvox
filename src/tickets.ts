@@ -379,6 +379,29 @@ async function publishTicketPanel(g:Guild,panel:TextChannel,prev:import('discord
  }
  return panel.send(payload);
 }
+
+/** Provisiona a central usando IDs explícitos. Publica e persiste antes de remover a mensagem anterior. */
+export async function provisionTicketPanel(client:import('discord.js').Client,store:TicketStore,guildId:string,roleId:string,categoryId:string,panelId:string){
+ const g=client.guilds.cache.get(guildId);if(!g)throw new RuleError('Servidor configurado não está disponível.');
+ const key='setup:'+g.id;if(busy.has(key))throw new RuleError('Configuração de tickets em andamento.');busy.add(key);
+ try{
+  const me=await verifyBot(g,roleId),[role,category,panel]=await Promise.all([
+   g.roles.fetch(roleId,{force:true}),getChannel(g,categoryId),getChannel(g,panelId)
+  ]);
+  if(!role||role.id===g.id||role.managed)throw new RuleError('Cargo Suporte inválido.');
+  if(category?.type!==ChannelType.GuildCategory)throw new RuleError('Categoria privada de Tickets inválida.');
+  if(panel?.type!==ChannelType.GuildText||store.byChannel(g.id,panel.id))throw new RuleError('Canal público do painel de Tickets inválido.');
+  if(!panel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('Nyvox sem acesso ao canal do painel de Tickets.');
+  if(!category.permissionsFor(me)?.has([P.ViewChannel,P.ManageChannels,P.ManageRoles]))throw new RuleError('Nyvox sem permissão na categoria privada de Tickets.');
+  const old=store.config(g.id),previous=old?.panel===panel.id?await panel.messages.fetch(old.message).catch(()=>null):null;
+  const message=await publishTicketPanel(g,panel,null,store);
+  const next={guild:g.id,role:roleId,category:categoryId,panel:panelId,message:message.id};
+  store.configure(next);
+  if(previous?.author.id===client.user?.id)await previous.delete().catch(()=>{});
+  return {messageId:message.id,oldRemoved:Boolean(previous?.author.id===client.user?.id)};
+ }finally{busy.delete(key);}
+}
+
 export async function refreshTicketPanels(client:import('discord.js').Client,store:TicketStore){
  let updated=0,failed=0;
  if(!client.isReady())return {updated,failed};
