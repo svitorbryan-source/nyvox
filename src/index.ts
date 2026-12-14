@@ -129,6 +129,7 @@ import {
   communityCommand,
   communityInteraction,
   tickCommunity,
+  refreshCommunityPanels,
 } from './community.ts';
 import { Partnerships } from './partnerships.ts';
 import { StaffRank, StaffRankStore } from './staff-rank.ts';
