@@ -1,5 +1,7 @@
 import {
   ActionRowBuilder,
+  ChannelType,
+  PermissionFlagsBits as P,
   AttachmentBuilder,
   ButtonBuilder,
   ButtonInteraction,
@@ -58,6 +60,8 @@ interface EventOrder {
 
 interface EventsState {
   channelId: string | null;
+  messageId?: string | null;
+  bannerAsset?: string;
   pendingChannelId: string | null;
   bannerUrl?: string;
   orders: EventOrder[];
@@ -74,6 +78,8 @@ function loadState(): EventsState {
       const parsed = JSON.parse(readFileSync(STATE_FILE, 'utf8')) as Partial<EventsState>;
       return {
         channelId: typeof parsed.channelId === 'string' ? parsed.channelId : null,
+        messageId: typeof parsed.messageId === 'string' ? parsed.messageId : null,
+        bannerAsset: typeof parsed.bannerAsset === 'string' ? parsed.bannerAsset : undefined,
         pendingChannelId:
           typeof parsed.pendingChannelId === 'string' ? parsed.pendingChannelId : null,
         bannerUrl: typeof parsed.bannerUrl === 'string' ? parsed.bannerUrl : undefined,
@@ -86,6 +92,8 @@ function loadState(): EventsState {
   }
   return {
     channelId: null,
+    messageId: null,
+    bannerAsset: undefined,
     pendingChannelId: null,
     bannerUrl: undefined,
     orders: [],
@@ -288,7 +296,9 @@ export async function handleEventsPrefix(message: Message): Promise<boolean> {
   });
 
   state.channelId = sentMessage.channelId;
-  state.bannerUrl = bannerSource?.startsWith('attachment://') ? undefined : bannerSource;
+  state.messageId = sentMessage.id;
+  state.bannerUrl = attachedImage?.url ?? (customUrl ?? (bannerSource?.startsWith('attachment://') ? undefined : bannerSource));
+  state.bannerAsset = !attachedImage && !customUrl && existsSync('assets/eventos-banner.png') ? 'assets/eventos-banner.png' : undefined;
   saveState(state);
 
   await message.reply({
@@ -490,4 +500,38 @@ export async function handleEventsModal(interaction: ModalSubmitInteraction): Pr
   });
 
   return true;
+}
+
+
+export async function refreshEventsPanel(client: import('discord.js').Client) {
+  if (!client.isReady() || !state.channelId || !state.messageId) return false;
+  try {
+    const guild = client.guilds.cache.find(g => g.channels.cache.has(state.channelId!));
+    if (!guild) return false;
+    const channel = await guild.channels.fetch(state.channelId, { force: true });
+    if (channel?.type !== ChannelType.GuildText) return false;
+    const me = guild.members.me ?? await guild.members.fetchMe();
+    if (!channel.permissionsFor(me)?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) return false;
+    const old = await channel.messages.fetch(state.messageId).catch(error => {
+      if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 10008) return null;
+      throw error;
+    });
+    if (old && old.author.id !== client.user?.id) return false;
+    const files: AttachmentBuilder[] = [];
+    let banner = state.bannerUrl;
+    if (state.bannerAsset && existsSync(state.bannerAsset)) {
+      const filename = 'eventos-banner.png';
+      files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
+      banner = 'attachment://' + filename;
+    }
+    const posted = await channel.send({ components: [buildEventsPanel(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } });
+    state.messageId = posted.id;
+    state.channelId = posted.channelId;
+    saveState(state);
+    if (old) await old.delete().catch(() => {});
+    return true;
+  } catch (error) {
+    console.warn('[Auto-Recovery] Painel de eventos indisponível: ' + (error instanceof Error ? error.name : 'falha'));
+    return false;
+  }
 }
