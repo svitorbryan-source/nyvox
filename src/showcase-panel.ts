@@ -97,6 +97,14 @@ function saveState(state: ShowcaseState): void {
 
 let state: ShowcaseState = loadState();
 
+export function restoreShowcasePanelLocation(channelId: string, messageId: string): boolean {
+  if (state.channelId || !/^\\d{17,20}$/.test(channelId) || !/^\\d{17,20}$/.test(messageId)) return false;
+  state.channelId = channelId;
+  state.messageId = messageId;
+  saveState(state);
+  return state.channelId === channelId && state.messageId === messageId;
+}
+
 export function buildShowcasePanel(bannerUrl?: string): ContainerBuilder {
   const container = new ContainerBuilder();
 
