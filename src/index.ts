@@ -1446,7 +1446,9 @@ async function settleGiveaways(){
 }
 const panelRefreshTasks: Array<{name:string;run:()=>Promise<number|{updated:number;failed:number}>}> = [
  {name:'ticket panels',run:()=>refreshTicketPanels(client,tickets)},
- {name:'community panels',run:()=>refreshCommunityPanels(client,community,communityBlocked)},
+ {name:'Showcase',run:()=>refreshCommunityPanels(client,community,communityBlocked,['showcase'])},
+ {name:'Sugestões',run:()=>refreshCommunityPanels(client,community,communityBlocked,['sugestoes'])},
+ {name:'Eventos',run:()=>refreshCommunityPanels(client,community,communityBlocked,['eventos'])},
  {name:'staff panel',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
  {name:'staff ranking hierarchy',run:async()=>staffRank.refreshPanels(client)},
  {name:'recruitment application panel',run:async()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
@@ -1504,9 +1506,6 @@ const panelRefreshTasks: Array<{name:string;run:()=>Promise<number|{updated:numb
   }},
  {name:'staff information panel',run:async()=>refreshStaffInfoPanels(client,staffInfo,staffPanelBlocked,g=>staffPanel.get(g)?.channel)},
  {name:'community review panel',run:async()=>social.refreshReviewPanels(client)},
- {name:'events panel',run:async()=>await refreshEventsPanel(client)?1:0},
- {name:'showcase panel',run:async()=>await refreshShowcasePanel(client)?1:0},
- {name:'suggestions panel',run:async()=>await refreshSuggestionsPanel(client)?1:0},
  {name:'panels hub',run:async()=>await refreshPanelsHub(client)?1:0},
 ];
 let panelRefreshBusy = false;
