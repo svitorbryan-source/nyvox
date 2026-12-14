@@ -301,7 +301,7 @@ const provisionConfiguredPanels=async()=>{
   console.log('Nyvox: TempVoice provisionado; mensagem '+temp.messageId+'; antiga removida='+temp.oldRemoved);
  }catch(e){console.error('Nyvox: falha ao provisionar TempVoice: '+(e instanceof Error?e.message:'erro'));}
 };
-onClientReady(client,()=>{void provisionConfiguredPanels();});
+onClientReady(client,()=>{void provisionConfiguredPanels().then(()=>refreshBannerPanels());});
 
 voicePanels.attach(client);
 staffRank.attach(client);
