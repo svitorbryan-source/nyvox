@@ -1133,6 +1133,7 @@ const panelRefreshTasks = [
  {name:'ticket panels',run:()=>refreshTicketPanels(client,tickets)},
  {name:'community panels',run:()=>refreshCommunityPanels(client,community,communityBlocked)},
  {name:'staff panel',run:()=>refreshStaffPanels(client,staffPanel,staffPanelBlocked)},
+ {name:'staff ranking hierarchy',run:()=>staffRank.refreshPanels(client)},
  {name:'recruitment application panel',run:()=>refreshRecruitmentPanels(client,recruitment,communityBlocked)},
  {name:'TempVoice and Call Rank panels',run:()=>voicePanels.refreshPanels(client)},
  {name:'projects panel',run:()=>refreshSitesPanels(client,sites,staffPanelBlocked)},
