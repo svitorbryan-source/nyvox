@@ -1,7 +1,7 @@
 import {ComponentType} from 'discord.js';
 import {containerPayload,embedContainer} from './container-view.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,TextInputBuilder,TextInputStyle,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
-import type {Message,ButtonInteraction,ModalSubmitInteraction,Guild,TextChannel,GuildMember,Role} from 'discord.js';
+import type {Client,Message,ButtonInteraction,ModalSubmitInteraction,Guild,TextChannel,GuildMember,Role} from 'discord.js';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
@@ -146,6 +146,38 @@ export class RecruitmentStore{
  application(guild:string,id:string){return this.db.prepare('SELECT * FROM nyvox_recruit_apps WHERE guild=? AND id=?').get(guild,id) as Application|undefined;}
  reviewTarget(guild:string,id:string,channel:string,message:string,reviewer:string){const a=this.application(guild,id);if(!a||a.channel!==channel||a.message!==message||a.status!=='pending')throw new RuleError('Candidatura indisponível ou já analisada.');if(a.candidate===reviewer)throw new RuleError('Você não pode analisar sua própria candidatura.');return a;}
  decide(guild:string,id:string,channel:string,message:string,reviewer:string,approved:boolean,reason=''){this.reviewTarget(guild,id,channel,message,reviewer);reason=reason.trim();if(!approved&&(!reason||reason.length>500))throw new RuleError('Informe um motivo de até 500 caracteres.');if(!this.db.prepare("UPDATE nyvox_recruit_apps SET status=?,reviewer=?,reason=? WHERE guild=? AND id=? AND status='pending'").run(approved?'approved':'rejected',reviewer,approved?'':reason,guild,id).changes)throw new RuleError('Candidatura já analisada.');return this.application(guild,id)!;}
+}
+export async function refreshRecruitmentPanels(client:Client,store:RecruitmentStore,blocked:(guild:string,channel:string)=>boolean){
+ if(!client.isReady())return 0;
+ let refreshed=0;
+ for(const guild of client.guilds.cache.values()){
+  const cfg=store.get(guild.id);
+  if(!cfg||!cfg.enabled||blocked(guild.id,cfg.channel))continue;
+  try{
+   const channel=await guild.channels.fetch(cfg.channel,{force:true});
+   if(channel?.type!==ChannelType.GuildText||channel.guildId!==guild.id)continue;
+   const me=guild.members.me??await guild.members.fetchMe();
+   const permissions=channel.permissionsFor(me);
+   if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.ManageMessages]))continue;
+   const gif=store.banner(guild.id);
+   if(gif&&!permissions.has(P.AttachFiles))continue;
+   const destination=await destinationFor(guild,cfg.destination,blocked).catch(()=>null);
+   if(!destination)continue;
+   const old=await channel.messages.fetch(cfg.message).catch(error=>{
+    if(error&&typeof error==='object'&&'code' in error&&Number(error.code)===10008)return null;
+    throw error;
+   });
+   if(old&&old.author.id!==client.user?.id)continue;
+   const posted=await channel.send({...recruitmentPanel(cfg.destination,true,gif),allowedMentions:noMentions});
+   store.configure(guild.id,channel.id,posted.id,cfg.destination,true);
+   if(old)await old.delete().catch(()=>{});
+   refreshed++;
+   console.log('[Auto-Recovery] Painel de vagas atualizado: '+guild.id);
+  }catch(error){
+   console.warn('[Auto-Recovery] Painel de vagas '+guild.id+' indisponível: '+(error instanceof Error?error.name:'falha'));
+  }
+ }
+ return refreshed;
 }
 export function recruitmentPanel(destination:string,_enabled=true,gif?:Buffer){
  const c=new ContainerBuilder();
