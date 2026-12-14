@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 
-export type ToolPanelKind='microbit'|'criarservidor'|'automation'|'cloud'|'rich'|'appbuilder'|'videoai';
+export type ToolPanelKind='microbit'|'criarservidor'|'automation'|'cloud'|'rich'|'appbuilder'|'videoai'|'tools';
 export type ToolPanelConfig={guild:string;kind:ToolPanelKind;channel:string;message:string};
 
 export class ToolPanelStore {
