@@ -6,7 +6,7 @@ import {RuleError} from './economy.ts';
 import type {Economy} from './economy.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import {eventRequestButtons} from './event-requests.ts';
-import {CommunityStore,cleanText,projectCategory,projectURL,SHOWCASE_CATEGORIES,parseSchedule,dueSlot,scheduleLabel} from './community-store.ts';
+import {CommunityStore,cleanText,projectCategory,projectURL,SHOWCASE_CATEGORIES,KINDS,parseSchedule,dueSlot,scheduleLabel} from './community-store.ts';
 import type {Kind,Post,Cadence} from './community-store.ts';
 
 const prefix='nyvox:community:';
@@ -200,4 +200,48 @@ export async function tickCommunity(client:Client,store:CommunityStore,blocked:(
   }
  }catch{console.warn('Nyvox: falha na agenda comunitária.');}
  finally{running=false;}
+}
+
+
+export async function refreshCommunityPanels(
+ client:Client,
+ store:CommunityStore,
+ blocked:(guild:string,channel:string)=>boolean
+){
+ if(!client.isReady())return;
+ for(const guild of client.guilds.cache.values()){
+  for(const kind of KINDS){
+   const config=store.panel(guild.id,kind);
+   if(!config||blocked(guild.id,config.channel))continue;
+   try{
+    const channel=await guild.channels.fetch(config.channel,{force:true});
+    if(channel?.type!==ChannelType.GuildText||channel.guildId!==guild.id)continue;
+    const me=guild.members.me??await guild.members.fetchMe();
+    const permissions=channel.permissionsFor(me);
+    if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))continue;
+    let current;
+    try{current=await channel.messages.fetch(config.message);}
+    catch(error){
+     if(!(error&&typeof error==='object'&&'code' in error&&error.code===10008))throw error;
+    }
+    if(current){
+     if(current.author.id===client.user?.id)continue;
+     continue;
+    }
+    const recent=await channel.messages.fetch({limit:50});
+    const marker=titles[kind];
+    const existing=recent.find(message=>
+     message.author.id===client.user?.id&&
+     JSON.stringify(message.components.map(component=>component.toJSON())).includes(marker)
+    );
+    if(existing){store.setPanel(guild.id,kind,channel.id,existing.id);continue;}
+    const payload=communityPanel(kind,permissions.has(P.AttachFiles));
+    const posted=await channel.send(payload);
+    store.setPanel(guild.id,kind,channel.id,posted.id);
+    console.log('[Auto-Recovery] Painel comunitário restaurado: '+kind+' / '+guild.id);
+   }catch(error){
+    console.warn('[Auto-Recovery] Painel comunitário '+kind+' indisponível: '+(error instanceof Error?error.name:'falha'));
+   }
+  }
+ }
 }
