@@ -158,9 +158,8 @@ export async function refreshStaffPanels(
    if(current&&current.author.id!==client.user?.id)continue;
    const banner=store.banner(guild.id);
    const payload=staffPanelView(banner);
-   const posted=await channel.send(payload);
+   const posted=current?await current.edit({...payload,attachments:[]}):await channel.send(payload);
    store.save(guild.id,channel.id,posted.id,banner);
-   if(current)await current.delete().catch(()=>{});
    updated++;
    console.log('[Auto-Recovery] Central da staff atualizada em '+guild.id+'.');
   }catch(error){
