@@ -103,6 +103,14 @@ function saveState(state: SuggestionsState): void {
 
 let state: SuggestionsState = loadState();
 
+export function restoreSuggestionsPanelLocation(channelId: string, messageId: string): boolean {
+  if (state.channelId || !/^\\d{17,20}$/.test(channelId) || !/^\\d{17,20}$/.test(messageId)) return false;
+  state.channelId = channelId;
+  state.messageId = messageId;
+  saveState(state);
+  return state.channelId === channelId && state.messageId === messageId;
+}
+
 export function buildSuggestionsPanel(bannerUrl?: string): ContainerBuilder {
   const container = new ContainerBuilder();
 
