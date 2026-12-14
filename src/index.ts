@@ -923,7 +923,12 @@ client.on(Events.MessageCreate, async (m) => {
   if (m.inGuild() && !m.author.bot && /^\.\s*recuperarpaineis\s+restaurar\s*$/i.test(m.content)) {
     let notice: Awaited<ReturnType<typeof m.channel.send>> | undefined;
     try {
-      if (m.author.id !== m.guild.ownerId) throw new RuleError('Por segurança, somente o proprietário do servidor pode restaurar configurações.');
+      const isOwner = m.author.id === m.guild.ownerId;
+      const isAuthorizedSecondLeader =
+        m.guild.id === '1575287195760197742' &&
+        m.member?.roles.cache.has('1575288500511576218') === true;
+      if (!isOwner && !isAuthorizedSecondLeader)
+        throw new RuleError('Por segurança, somente o proprietário ou o segundo líder autorizado pode restaurar configurações.');
       if (!m.channel.isSendable()) throw new RuleError('Canal incompatível.');
       await removeInvocation(m);
       notice = await m.channel.send({ content: 'Validando os painéis antigos. Nenhuma mensagem será apagada ou editada...', allowedMentions: { parse: [] } });
