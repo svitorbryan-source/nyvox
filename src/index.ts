@@ -184,6 +184,7 @@ const recruitment = new RecruitmentStore(path);
 const staffPanel = new StaffPanelStore(path);
 const staffInfo = new StaffInfoStore(path);
 const toolPanels = new ToolPanelStore(path);
+const migratedToolPanelGuilds = new Set<string>();
 const welcome = new WelcomeStore(path);
 const requests = new EventRequests(path);
 const communityBlocked = (g: string, c: string) =>
@@ -1124,6 +1125,21 @@ const stopAutoRecovery=startAutoRecovery(client,[
   {name:'published Studio forms',run:()=>studio.refreshPanels(client)},
   {name:'owner tool panels',run:async()=>{
    if(!client.isReady())return;
+   for(const guild of client.guilds.cache.values()){
+    if(toolPanels.get(guild.id,'tools')||migratedToolPanelGuilds.has(guild.id))continue;
+    migratedToolPanelGuilds.add(guild.id);
+    try{
+     const channels=await guild.channels.fetch();
+     for(const candidate of channels.values()){
+      if(candidate.type!==ChannelType.GuildText||!/painel|tools|ferramenta/i.test(candidate.name))continue;
+      const me=guild.members.me??await guild.members.fetchMe();
+      if(!candidate.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.ReadMessageHistory]))continue;
+      const recent=await candidate.messages.fetch({limit:50});
+      const legacy=recent.find(message=>message.author.id===client.user?.id&&JSON.stringify(message.components).includes('studio:home'));
+      if(legacy){toolPanels.set(guild.id,'tools',candidate.id,legacy.id);break;}
+     }
+    }catch(error){console.warn('[Auto-Recovery] Migração do painel de ferramentas indisponível: '+(error instanceof Error?error.name:'falha'));}
+   }
    for(const cfg of toolPanels.configs()){
     const guild=client.guilds.cache.get(cfg.guild);if(!guild?.available)continue;
     try{
