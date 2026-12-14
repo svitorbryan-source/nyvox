@@ -1,8 +1,10 @@
 import { mkdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { dirname } from 'node:path';
 import { containerPayload, v2Edit } from './container-view.ts';
 import {
   Client,
+  Guild,
   ChannelType,
   Events,
   REST,
@@ -50,18 +52,21 @@ import {
   handleEventsModal,
   handleEventsPrefix,
   refreshEventsPanel,
+  restoreEventsPanelLocation,
 } from './events-panel.ts';
 import {
   handleSuggestionsButton,
   handleSuggestionsModal,
   handleSuggestionsPrefix,
   refreshSuggestionsPanel,
+  restoreSuggestionsPanelLocation,
 } from './suggestions-panel.ts';
 import {
   handleShowcaseButton,
   handleShowcaseModal,
   handleShowcasePrefix,
   refreshShowcasePanel,
+  restoreShowcasePanelLocation,
 } from './showcase-panel.ts';
 import {
   handlePanelsHubButton,
@@ -228,7 +233,8 @@ const client = new Client({
 });
 
 const channelMod = new ChannelModStore(path);
-const voicePanels = new VoicePanels(new VoicePanelStore(path), communityBlocked);
+const voiceStore = new VoicePanelStore(path);
+const voicePanels = new VoicePanels(voiceStore, communityBlocked);
 const social = new Social(
   new SocialStore(path),
   staffPanelBlocked,
@@ -797,7 +803,132 @@ client.on(Events.InteractionCreate, async (i) => {
   }
 });
 
+type LegacyPanelRecoveryResult = { summary: string; backup?: string };
+
+async function restoreKnownLegacyPanels(guild: Guild): Promise<LegacyPanelRecoveryResult> {
+  const guildId = guild.id;
+  const me = guild.members.me ?? await guild.members.fetchMe();
+  const known = [
+    { name: 'Vagas', channel: '1579329178887659630', message: '1581935007646220338', markers: ['nyvox:recruit:open:1575312419247362048'] },
+    { name: 'Central da Staff', channel: '1579608436524580864', message: '1581934603265122327', markers: ['nyvox:staff:commands'] },
+    { name: 'Informações Staff', channel: '1577118877408694343', message: '1581809831948451921', markers: ['nyvox:staffinfo:punicoes', 'nyvox:staffinfo:cargos'] },
+    { name: 'Rank Voice', channel: '1579596110173970627', message: '1581925539633959037', markers: ['call rank'] },
+    { name: 'Eventos', channel: '1579242522008363008', message: '1581523029735776266', markers: ['events:btn:request', 'events:btn:my_orders', 'events:btn:active'] },
+    { name: 'Sugestões', channel: '1579242478236864633', message: '1581522863788269782', markers: ['suggestions:btn:send', 'suggestions:btn:mine'] },
+    { name: 'Showcase', channel: '1579242362700308540', message: '1581840766387486762', markers: ['showcase:btn:publish', 'showcase:btn:mine'] },
+  ] as const;
+  const verified = new Map<string, { channel: string; message: string }>();
+  const failures: string[] = [];
+  for (const item of known) {
+    try {
+      const channel = await guild.channels.fetch(item.channel, { force: true });
+      if (channel?.type !== ChannelType.GuildText) { failures.push(item.name + ': canal não confirmado'); continue; }
+      const permissions = channel.permissionsFor(me);
+      if (!permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.ReadMessageHistory])) {
+        failures.push(item.name + ': sem permissão de leitura'); continue;
+      }
+      const message = await channel.messages.fetch(item.message);
+      if (message.author.id !== client.user?.id) { failures.push(item.name + ': autor diferente do Nyvox'); continue; }
+      const raw = JSON.stringify(message.components).toLowerCase();
+      if (!item.markers.every(marker => raw.includes(marker.toLowerCase()))) {
+        failures.push(item.name + ': componentes não correspondem'); continue;
+      }
+      verified.set(item.name, { channel: channel.id, message: message.id });
+    } catch {
+      failures.push(item.name + ': mensagem indisponível');
+    }
+  }
+  if (!verified.size) return { summary: 'Nenhum painel passou na validação. O banco não foi alterado.' };
+
+  const backup = path + '.before-panel-recovery-' + Date.now() + '.bak';
+  const backupDb = new DatabaseSync(path);
+  try {
+    backupDb.exec('VACUUM INTO ' + "'" + backup.replace(/'/g, "''") + "'");
+  } finally {
+    backupDb.close();
+  }
+
+  const restored: string[] = [];
+  const skipped: string[] = [];
+  const add = (name: string, action: () => void) => {
+    try { action(); restored.push(name); }
+    catch { skipped.push(name + ': erro ao salvar configuração'); }
+  };
+  const vagas = verified.get('Vagas');
+  if (vagas) {
+    const destination = await guild.channels.fetch('1575312419247362048', { force: true }).catch(() => null);
+    if (destination?.type !== ChannelType.GuildText) skipped.push('Vagas: canal de candidaturas não confirmado');
+    else if (recruitment.get(guildId)) skipped.push('Vagas: configuração existente preservada');
+    else add('Vagas', () => recruitment.configure(guildId, vagas.channel, vagas.message, destination.id, true));
+  }
+  const staff = verified.get('Central da Staff');
+  if (staff) {
+    if (staffPanel.get(guildId)) skipped.push('Central da Staff: configuração existente preservada');
+    else add('Central da Staff', () => staffPanel.save(guildId, staff.channel, staff.message));
+  }
+  const info = verified.get('Informações Staff');
+  if (info) {
+    if (staffInfo.get(guildId)) skipped.push('Informações Staff: configuração existente preservada');
+    else add('Informações Staff', () => staffInfo.set(guildId, info.channel, info.message));
+  }
+  const rank = verified.get('Rank Voice');
+  if (rank) {
+    const cfg = voiceStore.config(guildId);
+    if (cfg?.rankChannel || cfg?.rankMessage) skipped.push('Rank Voice: configuração existente preservada');
+    else add('Rank Voice', () => voiceStore.rank(guildId, rank.channel, rank.message));
+  }
+  const communityPanels = [
+    ['Eventos', 'eventos'],
+    ['Sugestões', 'sugestoes'],
+    ['Showcase', 'showcase'],
+  ] as const;
+  for (const [name, kind] of communityPanels) {
+    const panel = verified.get(name);
+    if (!panel) continue;
+    if (community.panel(guildId, kind)) { skipped.push(name + ': configuração existente preservada'); continue; }
+    add(name, () => community.setPanel(guildId, kind, panel.channel, panel.message));
+  }
+  const events = verified.get('Eventos');
+  if (events && !restored.includes('Eventos') && !skipped.includes('Eventos: configuração existente preservada')) {
+    if (restoreEventsPanelLocation(events.channel, events.message)) restored.push('Eventos (estado)');
+    else skipped.push('Eventos: estado já configurado; preservado');
+  }
+  const suggestions = verified.get('Sugestões');
+  if (suggestions && !restored.includes('Sugestões') && !skipped.includes('Sugestões: configuração existente preservada')) {
+    if (restoreSuggestionsPanelLocation(suggestions.channel, suggestions.message)) restored.push('Sugestões (estado)');
+    else skipped.push('Sugestões: estado já configurado; preservado');
+  }
+  const showcase = verified.get('Showcase');
+  if (showcase && !restored.includes('Showcase') && !skipped.includes('Showcase: configuração existente preservada')) {
+    if (restoreShowcasePanelLocation(showcase.channel, showcase.message)) restored.push('Showcase (estado)');
+    else skipped.push('Showcase: estado já configurado; preservado');
+  }
+  const details = [
+    restored.length ? 'Recuperados: ' + restored.join(', ') + '.' : 'Nenhuma configuração nova foi gravada.',
+    skipped.length ? 'Preservados/ignorados: ' + skipped.join('; ') + '.' : '',
+    failures.length ? 'Não confirmados: ' + failures.join('; ') + '.' : '',
+    'Nenhuma mensagem antiga foi apagada ou editada.',
+  ].filter(Boolean).join('\n');
+  return { summary: details, backup };
+}
+
 client.on(Events.MessageCreate, async (m) => {
+  if (m.inGuild() && !m.author.bot && /^\.\s*recuperarpaineis\s+restaurar\s*$/i.test(m.content)) {
+    let notice: Awaited<ReturnType<typeof m.channel.send>> | undefined;
+    try {
+      if (m.author.id !== m.guild.ownerId) throw new RuleError('Por segurança, somente o proprietário do servidor pode restaurar configurações.');
+      if (!m.channel.isSendable()) throw new RuleError('Canal incompatível.');
+      await removeInvocation(m);
+      notice = await m.channel.send({ content: 'Validando os painéis antigos. Nenhuma mensagem será apagada ou editada...', allowedMentions: { parse: [] } });
+      const result = await restoreKnownLegacyPanels(m.guild);
+      await notice.edit({ content: result.summary + (result.backup ? '\nBackup do banco: ' + result.backup : ''), allowedMentions: { parse: [] } });
+    } catch (e) {
+      const message = e instanceof RuleError ? e.message : 'Falha na recuperação: ' + (e instanceof Error ? e.message.slice(0, 160) : 'erro desconhecido');
+      if (notice) await notice.edit({ content: '⚠️ ' + message, allowedMentions: { parse: [] } }).catch(() => {});
+      else if (m.channel.isSendable()) await m.channel.send({ content: message, allowedMentions: { parse: [] } }).catch(() => {});
+    }
+    return;
+  }
   if (m.inGuild() && !m.author.bot && /^\.\s*recuperarpaineis\s*$/i.test(m.content)) {
     let notice: Awaited<ReturnType<typeof m.channel.send>> | undefined;
     try {
