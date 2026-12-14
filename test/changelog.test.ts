@@ -39,7 +39,7 @@ test('atualização manual usa somente o canal configurado, publica uma vez e re
 test('revisão de texto edita somente a mensagem existente da versão atual, sem nova publicação',async()=>{
  const d=new ChangelogStore(':memory:');let edits=0;
  const user={id:'123456789012345678',displayAvatarURL:()=> 'https://cdn.discordapp.com/avatar.png'};
- const msg={id:'old',author:{id:user.id},createdTimestamp:1000,components:[{toJSON:()=>({content:'Nyvox • Release '+VERSION+' • notas antigas'})}],edit:async(payload:unknown)=>{edits++;assert(!/notas antigas/.test(JSON.stringify(payload)));assert(JSON.stringify(payload).includes('Novo formulário de candidatura.'));}};
+ const msg={id:'old',author:{id:user.id},createdTimestamp:1000,components:[{toJSON:()=>({content:'Nyvox • Release '+VERSION+' • notas antigas'})}],edit:async(payload:unknown)=>{edits++;assert(!/notas antigas/.test(JSON.stringify(payload)));assert(JSON.stringify(payload).includes('Painéis principais são restaurados automaticamente após falhas.'));}};
  const ch={id:'channel',type:0,guild:{id:'revision-guild'},permissionsFor:()=>({has:()=>true}),messages:{fetch:async(id:string)=>{assert.equal(id,'old');return msg;}}};
  const g={id:'revision-guild',channels:{fetch:async()=>ch},members:{me:{}},client:{user}} as unknown as import('discord.js').Guild;
  try{d.configure(g.id,'channel');d.mark(g.id,VERSION,'old');assert(await refreshCurrentChangelog(g,d));assert(!await refreshCurrentChangelog(g,d));assert.equal(edits,1);assert.equal(d.sentMessage(g.id,VERSION),'old');}finally{d.close();}
