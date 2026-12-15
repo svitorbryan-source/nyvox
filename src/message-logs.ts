@@ -4,10 +4,14 @@ import {isKnownPrefixCommand} from './command-cleanup.ts';
 import {renderMessageCard,type MessageCardData} from './message-card.ts';
 type Msg=Message|PartialMessage;
 export function canLogMessage(m:Msg){
- if(!m.guild||m.partial||!m.author||m.author.bot||m.webhookId||m.system||typeof m.content!=='string')return false;
- if(isKnownPrefixCommand(m.content))return false;
+ if(!m.guild||m.author?.bot||m.webhookId||m.system)return false;
+ if(typeof m.content==='string'&&isKnownPrefixCommand(m.content))return false;
  const c=m.guild.channels.cache.get(m.channelId);
- return Boolean(c&&(c.type===ChannelType.GuildText||c.type===ChannelType.GuildAnnouncement)&&c.permissionsFor(m.guild.roles.everyone)?.has(P.ViewChannel));
+ if(!c||!c.isTextBased())return false;
+ // Threads inherit visibility from their parent. This also covers forum/media
+ // posts and text chat attached to voice/stage channels where Discord supports it.
+ const permissionChannel=c.isThread()?c.parent:c;
+ return Boolean(permissionChannel?.permissionsFor(m.guild.roles.everyone)?.has(P.ViewChannel));
 }
 export function messageChanged(a:Msg,b:Msg){
  return typeof a.content==='string'&&typeof b.content==='string'&&(a.content!==b.content||a.attachments.size!==b.attachments.size||[...a.attachments.keys()].some(id=>!b.attachments.has(id)));
