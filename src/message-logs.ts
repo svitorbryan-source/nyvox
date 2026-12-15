@@ -4,7 +4,7 @@ import {isKnownPrefixCommand} from './command-cleanup.ts';
 import {renderMessageCard,type MessageCardData} from './message-card.ts';
 type Msg=Message|PartialMessage;
 export function canLogMessage(m:Msg){
- if(!m.guild||m.author?.bot||m.webhookId||m.system)return false;
+ if(m.partial||!m.guild||m.author?.bot||m.webhookId||m.system)return false;
  if(typeof m.content==='string'&&isKnownPrefixCommand(m.content))return false;
  const c=m.guild.channels.cache.get(m.channelId);
  if(!c||!c.isTextBased())return false;

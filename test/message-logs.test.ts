@@ -5,7 +5,7 @@ import type {Message} from 'discord.js';
 import {canLogMessage,messageChanged,messageLogView,safeMessageText,messageCardData} from '../src/message-logs.ts';
 function msg(content:string,options:{public?:boolean;bot?:boolean;partial?:boolean}={}){
  const id='123456789012345678',channelId='223456789012345678';
- const c={type:ChannelType.GuildText,permissionsFor:()=>new PermissionsBitField(options.public===false?0n:P.ViewChannel)};
+ const c={type:ChannelType.GuildText,isTextBased:()=>true,isThread:()=>false,permissionsFor:()=>new PermissionsBitField(options.public===false?0n:P.ViewChannel)};
  return {id,channelId,guild:{id,roles:{everyone:{}},channels:{cache:new Map([[channelId,c]])}},author:{id,username:'membro',bot:options.bot??false,displayAvatarURL:()=> 'https://cdn.discordapp.com/embed/avatars/0.png'},partial:options.partial??false,content,attachments:new Map(),createdTimestamp:1000,url:'https://discord.com/channels/'+id+'/'+channelId+'/'+id} as unknown as Message;
 }
 test('registros só de mensagens públicas conhecidas e sem comandos',()=>{

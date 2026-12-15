@@ -18,18 +18,22 @@ test('health is independent of Activity and reflects Discord readiness',async()=
  const address=host.server.address();assert(address&&typeof address!=='string');
  const url='http://127.0.0.1:'+address.port;
  try{
-  assert.equal((await fetch(url+'/health')).status,503);
-  ready=true;
-  const response=await fetch(url+'/health');assert.equal(response.status,200);assert.deepEqual(await response.json(),{ok:true});
+  const health=await fetch(url+'/health');assert.equal(health.status,200);assert.deepEqual(await health.json(),{ok:true,process:'alive',gatewayReady:false});
+  assert.equal((await fetch(url+'/ready')).status,503);
   assert.equal((await fetch(url+'/health',{method:'HEAD'})).status,200);
+  assert.equal((await fetch(url+'/ready',{method:'HEAD'})).status,503);
+  ready=true;
+  const response=await fetch(url+'/health');assert.equal(response.status,200);assert.deepEqual(await response.json(),{ok:true,process:'alive',gatewayReady:true});
+  assert.equal((await fetch(url+'/ready')).status,200);
+  assert.deepEqual(await (await fetch(url+'/ready')).json(),{ok:true,gatewayReady:true});
   assert.equal((await fetch(url+'/')).status,404);
   host.setActivity((_req,res)=>{res.end('activity');});
   assert.equal(await (await fetch(url+'/')).text(),'activity');
-  assert.deepEqual(await (await fetch(url+'/health')).json(),{ok:true});
+  assert.deepEqual(await (await fetch(url+'/health')).json(),{ok:true,process:'alive',gatewayReady:true});
   host.setActivity();
   assert.equal((await fetch(url+'/')).status,404);
   assert.equal((await fetch(url+'/health')).status,200);
-  ready=false;assert.equal((await fetch(url+'/health')).status,503);
+  ready=false;assert.equal((await fetch(url+'/health')).status,200);assert.equal((await fetch(url+'/ready')).status,503);
  }finally{await new Promise<void>((resolve,reject)=>host.server.close(e=>e?reject(e):resolve()));}
 });
 test('disabled or misconfigured Activity does not remove health handling',async()=>{
