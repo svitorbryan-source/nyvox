@@ -16,9 +16,16 @@ export function createHostHttp(connected:()=>boolean){
  const server=createServer((req,res)=>{
   const path=(req.url??'').split('?')[0];
   if((req.method==='GET'||req.method==='HEAD')&&path==='/health'){
+   // Railway healthcheck verifies that the Node HTTP process is alive.
+   // Discord Gateway readiness is reported separately and must not block deployment.
+   const gatewayReady=connected();
+   if(req.method==='HEAD'){res.writeHead(200,{'Cache-Control':'no-store'});res.end();return;}
+   respond(res,200,{ok:true,process:'alive',gatewayReady});return;
+  }
+  if((req.method==='GET'||req.method==='HEAD')&&path==='/ready'){
    const ok=connected();
    if(req.method==='HEAD'){res.writeHead(ok?200:503,{'Cache-Control':'no-store'});res.end();return;}
-   respond(res,ok?200:503,{ok});return;
+   respond(res,ok?200:503,{ok,gatewayReady:ok});return;
   }
   const handler=path==='/guard'||path.startsWith('/guard/')?guard:activity;
   if(!handler){respond(res,404,{error:'Não encontrado.'});return;}
