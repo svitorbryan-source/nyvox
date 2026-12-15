@@ -8,7 +8,7 @@ test('login diagnostics include error name and code without exposing the token',
  assert.match(result,/name=Error/);
  assert.match(result,/code=50035/);
  assert.ok(!result.includes(token));
- assert.match(result,/\\[REDACTED\\]/);
+ assert.match(result,/\[REDACTED\]/);
 });
 
 test('login diagnostics redact token-shaped values and bound message length',()=>{
