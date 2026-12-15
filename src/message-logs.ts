@@ -1,4 +1,4 @@
-import {ChannelType,EmbedBuilder,PermissionFlagsBits as P} from 'discord.js';
+import {EmbedBuilder,PermissionFlagsBits as P} from 'discord.js';
 import type {Message,PartialMessage} from 'discord.js';
 import {isKnownPrefixCommand} from './command-cleanup.ts';
 import {renderMessageCard,type MessageCardData} from './message-card.ts';
