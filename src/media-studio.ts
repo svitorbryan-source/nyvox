@@ -21,6 +21,7 @@ const PURPLE = 0x8b5cf6;
 const MAX_FILE = 40 * 1024 * 1024;
 const MAX_RESULT = 24 * 1024 * 1024;
 const TTL = 5 * 60_000;
+const MAX_CONCURRENT_JOBS = 1;
 const txt = (s: string) => new TextDisplayBuilder().setContent(s);
 const sep = () => new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small);
 const row = (...b: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(...b);
@@ -127,7 +128,7 @@ function filters(direction: string) {
   return f.join(',');
 }
 async function editVideo(input: string, music: string | undefined, output: string, direction: string, audioMode: string) {
-  const d = direction.toLowerCase(), a = ['-hide_banner', '-loglevel', 'error', '-y', '-i', input];
+  const d = direction.toLowerCase(), a = ['-hide_banner', '-loglevel', 'error', '-filter_threads', '1', '-filter_complex_threads', '1', '-y', '-i', input];
   if (music) a.push('-stream_loop', '-1', '-i', music);
   a.push('-map', '0:v:0');
   const af: string[] = [];
@@ -141,7 +142,7 @@ async function editVideo(input: string, music: string | undefined, output: strin
   if (/r[aá]pido|fast motion|acelerad/.test(d)) af.push('atempo=1.25');
   if (af.length) a.push('-af', af.join(','));
   a.push('-vf', filters(direction), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-t', '300', output);
+    '-c:a', 'aac', '-b:a', '192k', '-threads:v', '2', '-movflags', '+faststart', '-t', '300', output);
   await runFfmpeg(a);
 }
 async function editImage(input: string, output: string, direction: string, name: string) {
@@ -174,6 +175,11 @@ export async function mediaStudioMessage(m: Message) {
   if (!s) return false;
   if (s.expires < Date.now()) { sessions.delete(k); await deliver(s, '⌛ Seu formulário expirou. Abra o painel novamente.'); return true; }
   if (jobs.has(k)) { await deliver(s, 'Seu arquivo já está em processamento. Aguarde.'); return true; }
+  if (jobs.size >= MAX_CONCURRENT_JOBS) {
+    console.warn('[Media Studio] processamento recusado: limite global de ' + MAX_CONCURRENT_JOBS + ' tarefa(s) atingido.');
+    await deliver(s, 'O editor está ocupado processando outro arquivo. Aguarde a conclusão e tente novamente.');
+    return true;
+  }
   jobs.add(k);
   const dir = await mkdtemp(join(tmpdir(), 'nyvox-media-'));
   try {
