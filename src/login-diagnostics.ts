@@ -6,8 +6,8 @@ export function formatLoginFailure(error: unknown, token: string): string {
       : 'n/a';
   const safeMessage = value.message
     .split(token).join('[REDACTED]')
-    .replace(/[\\w-]{20,}\\.[\\w-]{6,}\\.[\\w-]{20,}/g, '[REDACTED]')
-    .replace(/[\\r\\n\\t]+/g, ' ')
+    .replace(/[\w-]{20,}\.[\w-]{6,}\.[\w-]{20,}/g, '[REDACTED]')
+    .replace(/[\r\n\t]+/g, ' ')
     .slice(0, 240);
   return 'name=' + value.name.slice(0, 48) + ' code=' + code + ' message=' + safeMessage;
 }
