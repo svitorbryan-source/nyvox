@@ -1065,12 +1065,27 @@ client.on(Events.MessageCreate, async (m) => {
         }
       }
       const rows=[...found.values()].sort((a,b)=>a.kind.localeCompare(b.kind)||a.channel.localeCompare(b.channel));
-      await notice.edit({content:'🔎 **Inventário detalhado concluído**\\nCanais examinados: **'+channelsScanned+'** | Mensagens analisadas: **'+scanned+'**\\nCanais sem permissão: **'+inaccessible+'** | Falhas ao ler canais: **'+channelErrors+'**\\nCandidatos encontrados: **'+rows.length+'**\\n\\nVou enviar os detalhes em mensagens separadas. Nenhum painel foi alterado.',allowedMentions:{parse:[]}});
-      const details=rows.map((x,index)=>'**'+(index+1)+'. '+x.kind+'** — #'+x.channel+'\\nMensagem: '+x.message+'\\n'+(x.title?'Título: '+x.title.slice(0,100)+'\\n':'')+(x.content?'Texto: '+x.content+'\\n':'')+(x.labels.length?'Botões: '+x.labels.join(' | ').slice(0,250)+'\\n':'')+(x.customIds.length?'IDs: `'+x.customIds.join('`, `').slice(0,450)+'`\\n':'')+'Link: '+x.url);
+      await notice.edit({content:'🔎 **Inventário detalhado concluído**
+Canais examinados: **'+channelsScanned+'** | Mensagens analisadas: **'+scanned+'**
+Canais sem permissão: **'+inaccessible+'** | Falhas ao ler canais: **'+channelErrors+'**
+Candidatos encontrados: **'+rows.length+'**
+
+Vou enviar os detalhes em mensagens separadas. Nenhum painel foi alterado.',allowedMentions:{parse:[]}});
+      const details=rows.map((x,index)=>'**'+(index+1)+'. '+x.kind+'** — #'+x.channel+'
+Mensagem: '+x.message+'
+'+(x.title?'Título: '+x.title.slice(0,100)+'
+':'')+(x.content?'Texto: '+x.content+'
+':'')+(x.labels.length?'Botões: '+x.labels.join(' | ').slice(0,250)+'
+':'')+(x.customIds.length?'IDs: `'+x.customIds.join('`, `').slice(0,450)+'`
+':'')+'Link: '+x.url);
       let chunk='';
       for(const line of details){
-        if((chunk+'\\n\\n'+line).length>1750&&chunk){await m.channel.send({content:chunk,allowedMentions:{parse:[]}});chunk='';}
-        chunk+=(chunk?'\\n\\n':'')+line;
+        if((chunk+'
+
+'+line).length>1750&&chunk){await m.channel.send({content:chunk,allowedMentions:{parse:[]}});chunk='';}
+        chunk+=(chunk?'
+
+':'')+line;
       }
       if(chunk)await m.channel.send({content:chunk,allowedMentions:{parse:[]}});
       await m.channel.send({content:'⚠️ Inventário somente leitura. Os registros do banco ainda não foram modificados.',allowedMentions:{parse:[]}});
