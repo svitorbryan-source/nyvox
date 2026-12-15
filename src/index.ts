@@ -1623,3 +1623,5 @@ try {await client.login(token);} catch (error) {
   const detail=error instanceof Error?error.message:'erro desconhecido';
   const code=error&&typeof error==='object'&&'code' in error?String((error as {code:unknown}).code):'sem código';
   console.error('[Discord Login] Falha ao autenticar: '+detail+'; código='+code+'. Token omitido dos logs.');clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);clearInterval(bannerPanelTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
+
+// Keep the login failure handler formatted as valid TypeScript.
