@@ -693,7 +693,7 @@ export async function refreshPanelsHub(client: import('discord.js').Client) {
       banner = 'attachment://' + filename;
     }
     if (files.length && !channel.permissionsFor(me)?.has(P.AttachFiles)) return false;
-    const payload = { components: [buildPanelsHub(banner)], files, flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
+    const payload = { components: [buildPanelsHub(banner)], files, flags: MessageFlags.IsComponentsV2 as const, allowedMentions: { parse: [] } };
     const posted = old ? await old.edit({ ...payload, attachments: [] }) : await channel.send(payload);
     state.messageId = posted.id;
     state.channelId = posted.channelId;
