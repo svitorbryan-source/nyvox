@@ -645,11 +645,9 @@ client.on(Events.InteractionCreate, async (i) => {
                 '🏆 Novo vencedor',
                 'Sorteio ' +
                   id +
-                  '
-<@' +
+                  '\n<@' +
                   winner +
-                  '>
-Vencedores atuais: ' +
+                  '>\nVencedores atuais: ' +
                   giveaways
                     .winners(i.guildId, id)
                     .map((x) => '<@' + x + '>')
@@ -974,8 +972,7 @@ async function restoreKnownLegacyPanels(guild: Guild): Promise<LegacyPanelRecove
     skipped.length ? 'Preservados/ignorados: ' + skipped.join('; ') + '.' : '',
     failures.length ? 'Não confirmados: ' + failures.join('; ') + '.' : '',
     'Nenhuma mensagem antiga foi apagada ou editada.',
-  ].filter(Boolean).join('
-');
+  ].filter(Boolean).join('\n');
   return { summary: details, backup };
 }
 
@@ -993,8 +990,7 @@ client.on(Events.MessageCreate, async (m) => {
       await removeInvocation(m);
       notice = await m.channel.send({ content: 'Validando os painéis antigos. Nenhuma mensagem será apagada ou editada...', allowedMentions: { parse: [] } });
       const result = await restoreKnownLegacyPanels(m.guild);
-      await notice.edit({ content: result.summary + (result.backup ? '
-Backup do banco: ' + result.backup : ''), allowedMentions: { parse: [] } });
+      await notice.edit({ content: result.summary + (result.backup ? '\nBackup do banco: ' + result.backup : ''), allowedMentions: { parse: [] } });
     } catch (e) {
       const message = e instanceof RuleError ? e.message : 'Falha na recuperação: ' + (e instanceof Error ? e.message.slice(0, 160) : 'erro desconhecido');
       if (notice) await notice.edit({ content: '⚠️ ' + message, allowedMentions: { parse: [] } }).catch(() => {});
@@ -1069,27 +1065,12 @@ Backup do banco: ' + result.backup : ''), allowedMentions: { parse: [] } });
         }
       }
       const rows=[...found.values()].sort((a,b)=>a.kind.localeCompare(b.kind)||a.channel.localeCompare(b.channel));
-      await notice.edit({content:'🔎 **Inventário detalhado concluído**
-Canais examinados: **'+channelsScanned+'** | Mensagens analisadas: **'+scanned+'**
-Canais sem permissão: **'+inaccessible+'** | Falhas ao ler canais: **'+channelErrors+'**
-Candidatos encontrados: **'+rows.length+'**
-
-Vou enviar os detalhes em mensagens separadas. Nenhum painel foi alterado.',allowedMentions:{parse:[]}});
-      const details=rows.map((x,index)=>'**'+(index+1)+'. '+x.kind+'** — #'+x.channel+'
-Mensagem: '+x.message+'
-'+(x.title?'Título: '+x.title.slice(0,100)+'
-':'')+(x.content?'Texto: '+x.content+'
-':'')+(x.labels.length?'Botões: '+x.labels.join(' | ').slice(0,250)+'
-':'')+(x.customIds.length?'IDs: `'+x.customIds.join('`, `').slice(0,450)+'`
-':'')+'Link: '+x.url);
+      await notice.edit({content:'🔎 **Inventário detalhado concluído**\\nCanais examinados: **'+channelsScanned+'** | Mensagens analisadas: **'+scanned+'**\\nCanais sem permissão: **'+inaccessible+'** | Falhas ao ler canais: **'+channelErrors+'**\\nCandidatos encontrados: **'+rows.length+'**\\n\\nVou enviar os detalhes em mensagens separadas. Nenhum painel foi alterado.',allowedMentions:{parse:[]}});
+      const details=rows.map((x,index)=>'**'+(index+1)+'. '+x.kind+'** — #'+x.channel+'\\nMensagem: '+x.message+'\\n'+(x.title?'Título: '+x.title.slice(0,100)+'\\n':'')+(x.content?'Texto: '+x.content+'\\n':'')+(x.labels.length?'Botões: '+x.labels.join(' | ').slice(0,250)+'\\n':'')+(x.customIds.length?'IDs: `'+x.customIds.join('`, `').slice(0,450)+'`\\n':'')+'Link: '+x.url);
       let chunk='';
       for(const line of details){
-        if((chunk+'
-
-'+line).length>1750&&chunk){await m.channel.send({content:chunk,allowedMentions:{parse:[]}});chunk='';}
-        chunk+=(chunk?'
-
-':'')+line;
+        if((chunk+'\\n\\n'+line).length>1750&&chunk){await m.channel.send({content:chunk,allowedMentions:{parse:[]}});chunk='';}
+        chunk+=(chunk?'\\n\\n':'')+line;
       }
       if(chunk)await m.channel.send({content:chunk,allowedMentions:{parse:[]}});
       await m.channel.send({content:'⚠️ Inventário somente leitura. Os registros do banco ainda não foram modificados.',allowedMentions:{parse:[]}});
@@ -1275,23 +1256,13 @@ Mensagem: '+x.message+'
        const valid=[...unique.values()].sort((a,b)=>a.channel.name.localeCompare(b.channel.name,'pt-BR'));
        const lines=valid.map((x,i)=>(i+1)+'. <#'+x.channel.id+'> — **'+x.channel.name+'** `'+[...new Set(x.sources)].join(', ')+'`');
        const chunks:string[]=[];
-       for(let i=0;i<lines.length;i+=25)chunks.push(lines.slice(i,i+25).join('
-'));
-       const header='## Canais configurados do Nyvox
-Consulta ampliada dos registros dos módulos:';
-       const footer='
-
-Total: **'+valid.length+'** canal(is) único(s).';
-       if(!chunks.length)await commandReply(m,{content:header+'
-Nenhum canal configurado encontrado.'+footer,allowedMentions:{parse:[],repliedUser:false}});
+       for(let i=0;i<lines.length;i+=25)chunks.push(lines.slice(i,i+25).join('\n'));
+       const header='## Canais configurados do Nyvox\nConsulta ampliada dos registros dos módulos:';
+       const footer='\n\nTotal: **'+valid.length+'** canal(is) único(s).';
+       if(!chunks.length)await commandReply(m,{content:header+'\nNenhum canal configurado encontrado.'+footer,allowedMentions:{parse:[],repliedUser:false}});
        else{
-        await commandReply(m,{content:header+'
-'+chunks[0]+(chunks.length===1?footer:'
-
-Parte 1/'+chunks.length),allowedMentions:{parse:[],repliedUser:false}});
-        for(let i=1;i<chunks.length;i++)await m.channel.send({content:chunks[i]+(i===chunks.length-1?footer:'
-
-Parte '+(i+1)+'/'+chunks.length),allowedMentions:{parse:[]}});
+        await commandReply(m,{content:header+'\n'+chunks[0]+(chunks.length===1?footer:'\n\nParte 1/'+chunks.length),allowedMentions:{parse:[],repliedUser:false}});
+        for(let i=1;i<chunks.length;i++)await m.channel.send({content:chunks[i]+(i===chunks.length-1?footer:'\n\nParte '+(i+1)+'/'+chunks.length),allowedMentions:{parse:[]}});
        }
       }catch(e){await commandReply(m,{content:e instanceof RuleError?e.message:'Não foi possível consultar os canais configurados.',allowedMentions:{parse:[],repliedUser:false}});}
       return;
@@ -1437,17 +1408,11 @@ async function checkOffers(){
     }
     try{await pollXbox(db,async (guild,channel,notice)=>{
       const target=await destination(guild,channel);
-      await target.send(containerPayload([embed('🎮 Xbox Wire',escapeMarkdown(notice.title)+'
-'+notice.url+'
-Consulte as datas, requisitos e elegibilidade na publicação oficial.')]));
+      await target.send(containerPayload([embed('🎮 Xbox Wire',escapeMarkdown(notice.title)+'\n'+notice.url+'\nConsulte as datas, requisitos e elegibilidade na publicação oficial.')]));
     });}catch{console.warn('Fonte Xbox indisponível.');}
     await pollOffers(db,async (guild,channel,offer)=>{
       const target=await destination(guild,channel);
-      const e=embed('🎁 '+offer.provider,escapeMarkdown(offer.title)+'
-
-'+offer.note+'
-
-[Ver oferta oficial]('+offer.url+')');
+      const e=embed('🎁 '+offer.provider,escapeMarkdown(offer.title)+'\n\n'+offer.note+'\n\n[Ver oferta oficial]('+offer.url+')');
       if(offer.expires!==undefined)e.addFields({name:'Disponível até',value:'<t:'+Math.floor(offer.expires/1000)+':f> · <t:'+Math.floor(offer.expires/1000)+':R>'});
       await target.send({...containerPayload([e]),allowedMentions:{parse:[]}});
     });
@@ -1619,9 +1584,4 @@ client.once(Events.ClientReady,()=>{
  },15000);
 });
 for(const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);clearInterval(changelogTimer);clearInterval(bannerPanelTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffInfo.close();toolPanels.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exit(0);});
-try {await client.login(token);} catch (error) {
-  const detail=error instanceof Error?error.message:'erro desconhecido';
-  const code=error&&typeof error==='object'&&'code' in error?String((error as {code:unknown}).code):'sem código';
-  console.error('[Discord Login] Falha ao autenticar: '+detail+'; código='+code+'. Token omitido dos logs.');clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);clearInterval(bannerPanelTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
-
-// Keep the login failure handler formatted as valid TypeScript.
+try {await client.login(token);} catch {console.error('Não foi possível conectar ao Discord. Confira o token e a rede.');clearInterval(timer);clearInterval(offerTimer);clearInterval(communityTimer);clearInterval(bannerPanelTimer);client.destroy();questAlerts.close();studio.close();social.close();giveaways.close();biox.close();tickets.close();changelogs.close();closeActivityServer();hostHttp?.server.close();apps.close();antiScam.close();community.close();recruitment.close();staffPanel.close();staffRank.close();guard.close();welcome.close();voicePanels.close();channelMod.close();requests.close();staffLogStore.close();moderation.close();db.close();process.exitCode=1;}
