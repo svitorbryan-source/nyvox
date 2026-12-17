@@ -96,11 +96,21 @@ export class VoicePanels{
  private sync(v:VoiceState,now=Date.now()){const k=this.key(v.guild.id,v.id);if(eligibleVoice(v,this.store)&&!this.blocked(v.guild.id,v.channelId!)){if(!this.sessions.has(k))this.sessions.set(k,{guild:v.guild.id,user:v.id,start:now});}else this.flush(k,now);}
  private sample(client:Client){const now=Date.now();for(const [k,s] of this.sessions){const g=client.guilds.cache.get(s.guild),v=g?.voiceStates.cache.get(s.user);if(g?.available&&v&&eligibleVoice(v,this.store)&&!this.blocked(g.id,v.channelId!)){this.flush(k,now);this.sessions.set(k,{...s,start:now});}else this.flush(k,now);}for(const g of client.guilds.cache.values())if(g.available)for(const v of g.voiceStates.cache.values())this.sync(v,now);}
  private async rankRows(g:Guild){const rows:{id:string;name:string;avatar:string;ms:number}[]=[];for(const r of this.store.top(g.id)){const m=g.members.cache.get(r.user)??await g.members.fetch(r.user).catch(()=>null);if(m&&!m.user.bot&&!this.store.excluded(g.id,m.id))rows.push({id:m.id,name:m.displayName,avatar:m.displayAvatarURL({size:64}),ms:r.ms});if(rows.length===10)break;}return rows;}
- private async rankUpdate(g:Guild){const cfg=this.store.config(g.id);if(!cfg?.rankChannel||!cfg.rankMessage)return;const c=await g.channels.fetch(cfg.rankChannel,{force:true}).catch(()=>null);if(c?.type!==ChannelType.GuildText||this.blocked(g.id,c.id)||!c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))return;const m=await c.messages.fetch(cfg.rankMessage).catch(()=>null);if(m?.author.id===g.client.user.id&&this.store.config(g.id)?.rankMessage===m.id){
+ private async rankUpdate(g:Guild){
+  const cfg=this.store.config(g.id);if(!cfg?.rankChannel||!cfg.rankMessage)return;
+  const c=await g.channels.fetch(cfg.rankChannel,{force:true}).catch(()=>null);
+  if(c?.type!==ChannelType.GuildText||this.blocked(g.id,c.id)||!c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))return;
+  const m=await c.messages.fetch(cfg.rankMessage).catch(()=>null);
+  if(m?.author.id!==g.client.user.id||this.store.config(g.id)?.rankMessage!==m.id)return;
   const banner=m.attachments.find(a=>/^rankvoice-custom\.(png|jpe?g|gif|webp)$/i.test(a.name));
-  const rows=await this.rankRows(g);if(this.store.config(g.id)?.rankMessage!==m.id)return;
-  await m.edit({...rankPanel(rows,Date.now(),false,banner?.name),attachments:banner?[{id:banner.id}]:[]});
- }}
+  const saved=this.store.image(g.id,'rank');
+  const rows=await this.rankRows(g);
+  if(this.store.config(g.id)?.rankMessage!==m.id)return;
+  // Keep the current Discord attachment when available. If it disappeared, restore it from SQLite.
+  const file=!banner&&saved?new AttachmentBuilder(saved.data,{name:saved.name}):undefined;
+  const payload=rankPanel(rows,Date.now(),false,banner?.name??saved?.name,file);
+  await m.edit({...payload,attachments:banner?[{id:banner.id}]:[]});
+ }
  private async roomCategory(g:Guild,cfg:Config){const c=await g.channels.fetch(cfg.category,{force:true}),l=await g.channels.fetch(cfg.lobby,{force:true}),me=g.members.me??await g.members.fetchMe();
   if(c?.type!==ChannelType.GuildCategory||l?.type!==ChannelType.GuildVoice||l.parentId!==c.id||!c.permissionsFor(g.roles.everyone)?.has([P.ViewChannel,P.Connect])||!l.permissionsFor(g.roles.everyone)?.has([P.ViewChannel,P.Connect])||!c.permissionsFor(me)?.has([P.ManageChannels,P.ManageRoles,P.MoveMembers,P.ViewChannel,P.Connect])||!l.permissionsFor(me)?.has(P.MoveMembers)||this.blocked(g.id,l.id))throw new RuleError('Use uma categoria e call de entrada públicas, com Gerenciar canais, cargos e Mover membros para o Nyvox.');
   // A dedicated category avoids overriding staff/role-specific access policies.
