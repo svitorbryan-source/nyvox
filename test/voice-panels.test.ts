@@ -11,7 +11,7 @@ test('RankVoice não usa banner padrão e preserva apenas imagem enviada',()=>{
  const initial=rankPanel([],1000,true);assert.equal(initial.files.length,0);
  const updated=rankPanel([],2000,false);assert.equal(updated.files.length,0);
  const customRank=new AttachmentBuilder(Buffer.from('x'),{name:'rankvoice-custom.png'});
- const withRankImage=rankPanel([],3000,false,customRank.name,customRank);assert.equal(withRankImage.files.length,1);assert(JSON.stringify(withRankImage.components[0].toJSON()).includes('attachment://rankvoice-custom.png'));
+ const withRankImage=rankPanel([],3000,false,customRank.name??undefined,customRank);assert.equal(withRankImage.files.length,1);assert(JSON.stringify(withRankImage.components[0].toJSON()).includes('attachment://rankvoice-custom.png'));
  // TempVoice não usa mais arte padrão: a imagem só aparece quando o painel é publicado com imagem enviada.
  assert.equal(tempPanel().files.length,0);
  const custom=new AttachmentBuilder(Buffer.from('x'),{name:'tempvoice-custom.png'});
