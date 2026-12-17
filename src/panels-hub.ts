@@ -90,9 +90,9 @@ function loadState(): PanelsHubState {
       return {
         channelId: typeof parsed.channelId === 'string' ? parsed.channelId : null,
         messageId: typeof parsed.messageId === 'string' ? parsed.messageId : null,
-        bannerAsset: typeof parsed.bannerAsset === 'string' ? parsed.bannerAsset : undefined,
+        bannerAsset: undefined,
         bannerUrl:
-          typeof parsed.bannerUrl === 'string' ? parsed.bannerUrl : undefined,
+          typeof parsed.bannerUrl === 'string' && /^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\//i.test(parsed.bannerUrl) ? parsed.bannerUrl : undefined,
       };
     }
   } catch (err) {
