@@ -2,7 +2,6 @@ import {ComponentType} from 'discord.js';
 import {containerPayload,embedContainer} from './container-view.ts';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,ModalBuilder,TextInputBuilder,TextInputStyle,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
 import type {Client,Message,ButtonInteraction,ModalSubmitInteraction,Guild,TextChannel,GuildMember,Role} from 'discord.js';
-import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
 import {EmbedBuilder} from 'discord.js';
@@ -119,7 +118,7 @@ export function staffRulesPanel(files:StaffMedia[]=[]){
 }
 async function attachedGif(m:Message<true>,kind:'rules'|'recruitment'='rules'){
  const attachments=[...m.attachments.values()];
- if(!attachments.length){if(kind==='recruitment')return undefined;try{const data=readFileSync(new URL('../assets/regras.gif',import.meta.url));if(isRulesGif(data))return data;}catch{}return undefined;}
+ if(!attachments.length)return undefined;
  if(attachments.length!==1)throw new RuleError('Anexe somente um GIF de até 4 MB.');
  const a=attachments[0],url=new URL(a.url);
  if(a.size>maxGif||!a.name.toLowerCase().endsWith('.gif')||url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)||url.username||url.password||url.port)throw new RuleError('Anexe somente um GIF de até 4 MB pelo Discord.');

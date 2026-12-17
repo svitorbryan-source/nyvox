@@ -108,14 +108,16 @@ export async function communityCommand(m:Message<true>,store:CommunityStore,db:E
   if(!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens para publicar sem exibir o comando.');
   const me=m.guild.members.me??await m.guild.members.fetchMe();
   const permissions=c.permissionsFor(me);
-  if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.AttachFiles]))throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens, Ler histórico e Anexar arquivos.');
+  if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens e Ler histórico.');
   const key=g+':'+kind;if(configuring.has(key))throw new RuleError('Já existe uma publicação em andamento.');configuring.add(key);
   try{
    const image=m.attachments.find(a=>(a.contentType||'').startsWith('image/')||/\.(png|jpe?g|webp|gif)(\?|$)/i.test(a.url));
-   if(image)await persistCommunityBanner(kind,image);
+   if(image){
+    if(!permissions.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos para usar um banner.');
+    await persistCommunityBanner(kind,image);
+   }
    const previous=store.panel(g,kind);
    const payload=communityPanel(kind);
-   if(!payload.files.length)throw new RuleError('Banner indisponível.');
    if(previous?.channel===c.id){
     const old=await c.messages.fetch(previous.message).catch(()=>null);
     if(old?.author.id===me.id){await old.edit({...payload,attachments:[]});await removeInvocation(m);db.audit(m.id,g,m.author.id,'Painel '+kind+' atualizado');return true;}

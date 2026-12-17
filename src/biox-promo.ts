@@ -5,7 +5,6 @@ import {RuleError} from './economy.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import {BIOX_URL} from './biox.ts';
 import {panelText,panelSeparator} from './panel-style.ts';
-import {readFileSync} from 'node:fs';
 const MAX_BYTES=8*1024*1024;
 export function safeBannerURL(value:string){
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&['cdn.discordapp.com','media.discordapp.net'].includes(u.hostname)&&/^\/attachments\/\d{17,20}\/\d{17,20}\/[^/]+$/.test(u.pathname)?u.href:null;}catch{return null;}
@@ -45,14 +44,14 @@ export function bioxUpdateText(content:string){
  if(!body||body.length>1800)throw new RuleError('Use .biox seguido do texto da atualização (1 a 1800 caracteres).');
  return body;
 }
-export function bioxPromoPayload(file:{attachment:Buffer;name:string},body:string){
+export function bioxPromoPayload(file:{attachment:Buffer;name:string}|undefined,body:string){
  if(!body.trim()||body.length>1800)throw new RuleError('Informe o texto da atualização (1 a 1800 caracteres).');
- const container=new ContainerBuilder()
- .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription('BioX')))
- .addTextDisplayComponents(panelText(body))
+ const container=new ContainerBuilder();
+ if(file)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription('BioX')));
+ container.addTextDisplayComponents(panelText(body))
  .addSeparatorComponents(panelSeparator())
  .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setLabel('Acessar BioX').setStyle(ButtonStyle.Link).setURL(BIOX_URL)));
- return {components:[container],files:[file],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
+ return {components:[container],files:file?[file]:[],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
 export function isBioxChannel(channel:string){return channel.normalize('NFD').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase()==='biox';}
 export function bioxPromoCommand(content:string,channel:string,owner:boolean){
@@ -62,7 +61,6 @@ export function bioxPromoCommand(content:string,channel:string,owner:boolean){
  if(/^\.biox\s+\S/i.test(value))return true;
  return owner&&isBioxChannel(channel)&&/^\.biox$/i.test(value);
 }
-export function bundledBioxBanner(){const attachment=readFileSync(new URL('../assets/biox-banner.webp',import.meta.url));if(imageExt(attachment)!=='webp'||attachment.length>MAX_BYTES)throw new RuleError('Banner BioX inválido.');return {attachment,name:'biox-banner.webp'};}
 export function promoAuthorized(user:string,manageGuild:boolean,_channel:string,guildId:string){
  if(!ownerFor(user)||!manageGuild)throw new RuleError('Somente donos do Nyvox com Gerenciar servidor podem publicar atualizações da BioX.');
  const fixed=process.env.VEXORA_GUILD_ID?.trim();if(fixed&&fixed!==guildId)throw new RuleError('Publique apenas no servidor configurado.');
@@ -74,22 +72,16 @@ export async function publishBioxPromo(m:Message){
  const body=bioxUpdateText(m.content);
  promoAuthorized(m.author.id,m.member?.permissions.has(P.ManageGuild)??false,m.channel.name,m.guildId);
  const me=m.guild.members.me??await m.guild.members.fetchMe();
- if(!m.channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory,P.AttachFiles]))throw new RuleError('Conceda ao Nyvox acesso, envio, leitura do histórico e anexar arquivos.');
+ if(!m.channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('Conceda ao Nyvox acesso, envio e leitura do histórico.');
  if(!m.channel.permissionsFor(me)?.has(P.ManageMessages)||!m.deletable)throw new RuleError('Conceda ao Nyvox Gerenciar mensagens neste canal para publicar sem mostrar o comando.');
  if(busy.has(m.channelId))throw new RuleError('Já existe uma publicação em andamento.');
  busy.add(m.channelId);
  try{
-  let file=bundledBioxBanner();
-  if(/^\.parceriabiox(?:\s|$)/i.test(m.content)&&(m.reference||m.attachments.size)){
-  let source=m;
-  if(m.reference){
-   if(m.reference.channelId!==m.channelId||m.reference.guildId&&m.reference.guildId!==m.guildId)throw new RuleError('Responda à mensagem original neste mesmo canal.');
-   source=await m.fetchReference();
-   if(source.channelId!==m.channelId||source.guildId!==m.guildId)throw new RuleError('Mensagem original inválida.');
-  }
-  const url=bannerURL({attachments:source.attachments.filter(a=>a.contentType?.startsWith('image/')??/\.(png|jpe?g|webp|gif)$/i.test(a.name)).map(a=>a.url),images:source.embeds.flatMap(e=>e.image?.url?[e.image.url]:[]),components:source.components.map(c=>c.toJSON())});
-  file=await originalBanner(url);
-  }
+  const images=[...m.attachments.values()].filter(a=>a.contentType?.startsWith('image/')??/\.(png|jpe?g|webp|gif)$/i.test(a.name));
+  if(images.length>1)throw new RuleError('Anexe somente um banner ao comando.');
+  const image=images[0];
+  if(image&&!m.channel.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos para publicar o banner.');
+  const file=image?await originalBanner(image.url):undefined;
   await m.channel.send({...bioxPromoPayload(file,body),nonce:m.id,enforceNonce:true});
   // Never edit or delete the original message, which may belong to another application.
   if(!await removeInvocation(m)){console.error('Não foi possível apagar o comando BioX.');

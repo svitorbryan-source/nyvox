@@ -1,6 +1,5 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
 import {MessageFlags} from 'discord.js';
 import {CommunityStore,parseSchedule,dueSlot,projectURL,projectCategory,cleanText,quizFor,KINDS} from '../src/community-store.ts';
 import {communityPanel,communityModal,communityPost,communityCommandKind} from '../src/community.ts';
@@ -8,11 +7,9 @@ import {Economy} from '../src/economy.ts';
 import {isKnownPrefixCommand} from '../src/command-cleanup.ts';
 const g='111111111111111111',other='222222222222222222',channel='333333333333333333',message='444444444444444444',u='555555555555555555',v='666666666666666666';
 const now=Date.parse('2026-12-05T22:00:00Z');
-test('community panels use the three exact uploaded assets and Components V2',()=>{
- const expected=['df12fd0090b7f66a1490def193eccb2a18a5949f','9686793633b0e6b7826435467f68097a8b552862','57cae8ffa1d51d8c01d6b6b50e797084892c6ae0'];
+test('community panels publish without a banner unless one was explicitly uploaded',()=>{
  for(const [i,kind] of KINDS.entries()){
-  const p=communityPanel(kind);assert.equal(p.flags,MessageFlags.IsComponentsV2);assert.equal(p.files.length,1);
-  const file=p.files[0].attachment;assert.equal(createHash('sha1').update('blob '+file.length+'\0').update(file).digest('hex'),expected[i]);
+  const p=communityPanel(kind);assert.equal(p.flags,MessageFlags.IsComponentsV2);assert.equal(p.files.length,0);
   assert(JSON.stringify(p.components.map(x=>x.toJSON())).includes('nyvox:community:'));
   assert(isKnownPrefixCommand('.'+kind));assert.equal(communityCommandKind('.'+kind),kind);
  }

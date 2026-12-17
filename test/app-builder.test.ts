@@ -2,7 +2,6 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Script} from 'node:vm';
 import {startSimulator,simulatorInteraction} from '../src/app-simulator.ts';
-import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {appPreviewUrl} from '../src/app-preview.ts';
 import {readFileSync} from 'node:fs';
@@ -25,8 +24,8 @@ test('preview and export share identical HTML, generated text cannot escape JSON
 test('drafts are private to guild and actor, persistent revisions reject stale controls',()=>{
  const s=new AppStore(':memory:');try{const p=s.create('g','u','App','',parseAppSpec(raw));assert(!s.get('g','other',p.id));assert(!s.get('other','u',p.id));assert.equal(s.list('g','u').length,1);assert.equal(s.revise('g','u',p.id,1,'App 2','',p.spec).revision,2);assert.throws(()=>s.revise('g','u',p.id,1,'Stale','',p.spec));assert(!s.remove('g','other',p.id,2));assert(!s.remove('g','u',p.id,1));assert(s.remove('g','u',p.id,2));for(let j=0;j<3;j++)s.create('g','u','App '+j,'',p.spec);assert.throws(()=>s.create('g','u','four','',p.spec));}finally{s.close();}
 });
-test('panel has artwork and interaction rejects another member',async()=>{
- const p=appBuilderPanel();assert.equal(p.files.length,1);assert(JSON.stringify(p.components.map(c=>c.toJSON())).includes('nyvox:app:create'));
+test('panel has no default artwork and interaction rejects another member',async()=>{
+ const p=appBuilderPanel();assert.equal(p.files.length,0);assert(JSON.stringify(p.components.map(c=>c.toJSON())).includes('nyvox:app:create'));
  const s=new AppStore(':memory:');const replies:any[]=[];try{const d=s.create('g','u','App','',parseAppSpec(raw));const mock={customId:'nyvox:app:export:u:'+d.id+':1',guildId:'g',inGuild:()=>true,user:{id:'other'},isButton:()=>true,isModalSubmit:()=>false,isStringSelectMenu:()=>false,reply:async(x:unknown)=>{replies.push(x);}};assert(await appBuilderInteraction(mock as unknown as ButtonInteraction,s));assert.equal(replies[0].flags,64);assert(!replies[0].files);mock.user.id='u';await appBuilderInteraction(mock as unknown as ButtonInteraction,s);assert.equal(replies[1].files[0].name,'nyvox-app.zip');}finally{s.close();}
 });
 
@@ -53,7 +52,7 @@ test('simulator opens an actual interactive Discord panel, respects member owner
   assert.equal(store.get('g','u',d.id)?.revision,1);
  }finally{store.close();}
 });
-test('app builder uses corrected banner',()=>{const p=appBuilderPanel();assert.equal(createHash('sha1').update('blob '+p.files[0].attachment.length+'\0').update(p.files[0].attachment).digest('hex'),'a28be48d73427ab21e8bc59e2649c766b55b58c4');});
+test('app builder does not load a default banner',()=>{assert.equal(appBuilderPanel().files.length,0);});
 
 test('primary preview launches the real phone runtime, not a text simulator',async()=>{
  const store=new AppStore(':memory:');

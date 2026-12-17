@@ -16,9 +16,9 @@ test('logs são distintos sem depender de cor e alertas críticos mantêm vermel
  assert(create.title.startsWith('🟢'));assert.equal(create.accent,undefined);assert(del.title.startsWith('🔴'));assert.equal(del.accent,0xed4245);assert(edit.title.startsWith('📝'));
  const c=embedContainer(new EmbedBuilder().setTitle('Canal criado').setDescription('Registro de atividade'),{...create,stripDescription:true}).toJSON();assert(!('accent_color' in c));assert(!JSON.stringify(c).includes('Registro de atividade'));
 });
-test('banners continuam como attachment://; rodapés úteis não são descartados',()=>{
+test('painéis sem banner padrão preservam rodapés úteis',()=>{
  const p=brandedContainerPayload(embed('Comunicado','Texto','recado').setFooter({text:'Publicado por Hz'}));
- assert.equal(p.files.length,1);assert(JSON.stringify(p).includes('attachment://'+p.files[0].name));assert(JSON.stringify(p).includes('Publicado por Hz'));
+ assert.equal(p.files.length,0);assert(!JSON.stringify(p).includes('attachment://'));assert(JSON.stringify(p).includes('Publicado por Hz'));
  const c=embedContainer(new EmbedBuilder().setDescription('x'.repeat(4096))).toJSON();assert(c.components.length>=2);
 });
 
