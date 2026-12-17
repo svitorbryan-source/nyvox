@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {bannerURL,safeBannerURL,imageExt,bioxPromoPayload,promoAuthorized,bioxPromoCommand,bundledBioxBanner,bioxUpdateText} from '../src/biox-promo.ts';
+import {bannerURL,safeBannerURL,imageExt,bioxPromoPayload,promoAuthorized,bioxPromoCommand,bioxUpdateText} from '../src/biox-promo.ts';
 import {BIOX_URL} from '../src/biox.ts';
 const url='https://cdn.discordapp.com/attachments/123456789012345678/123456789012345679/banner.png?ex=abc';
 test('banner original extraído de galeria ou anexo, apenas CDN autorizado',()=>{
@@ -25,9 +25,9 @@ test('comando de divulgação BioX preserva consultas públicas e menções',()=
  assert.equal(bioxPromoCommand('.biox <@123456789012345678>','biox',true),false);
  assert.equal(bioxPromoCommand('.parceriabiox','biox',true),true);
 });
-test('banner local válido, dentro do container V2 sem faixa lateral',()=>{
- const f=bundledBioxBanner();assert.equal(imageExt(f.attachment),'webp');assert.equal(f.attachment.length,4400);
- const p=bioxPromoPayload(f,'Atualização disponível.');assert.equal(p.components.length,1);const c=p.components[0].toJSON();assert.equal(c.type,17);assert.equal(c.accent_color,undefined);assert.equal(c.components[0].type,12);assert.ok(JSON.stringify(c).includes('attachment://biox-banner.webp'));
+test('divulgação BioX não carrega banner padrão; banner opcional exige anexo explícito',()=>{
+ const p=bioxPromoPayload(undefined,'Atualização disponível.');assert.equal(p.components.length,1);assert.equal(p.files.length,0);const c=p.components[0].toJSON();assert.equal(c.type,17);assert.equal(c.accent_color,undefined);assert.notEqual(c.components[0].type,12);assert(!JSON.stringify(c).includes('attachment://'));
+ const attachment=Buffer.from([137,80,78,71,13,10,26,10]);const withBanner=bioxPromoPayload({attachment,name:'biox-banner.png'},'Atualização disponível.');assert.equal(withBanner.files.length,1);assert(JSON.stringify(withBanner.components[0].toJSON()).includes('attachment://biox-banner.png'));
 });
 
 test('texto livre multilinha, sem título ou mensagem fixos',()=>{
