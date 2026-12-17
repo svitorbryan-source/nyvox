@@ -81,11 +81,11 @@ function loadState(): EventsState {
       return {
         channelId: typeof parsed.channelId === 'string' ? parsed.channelId : null,
         messageId: typeof parsed.messageId === 'string' ? parsed.messageId : null,
-        bannerAsset: typeof parsed.bannerAsset === 'string' ? parsed.bannerAsset : undefined,
+        bannerAsset: typeof parsed.bannerAsset === 'string' && !parsed.bannerAsset.startsWith('assets/') ? parsed.bannerAsset : undefined,
         pendingChannelId:
           typeof parsed.pendingChannelId === 'string' ? parsed.pendingChannelId : null,
         pendingMessageId: typeof parsed.pendingMessageId === 'string' ? parsed.pendingMessageId : null,
-        bannerUrl: typeof parsed.bannerUrl === 'string' ? parsed.bannerUrl : undefined,
+        bannerUrl: undefined,
         orders: Array.isArray(parsed.orders) ? parsed.orders : [],
         activeEvents: Array.isArray(parsed.activeEvents) ? parsed.activeEvents : [],
       };
