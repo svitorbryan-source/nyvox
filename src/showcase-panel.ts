@@ -211,7 +211,7 @@ async function persistBannerAttachment(att: { url: string; name: string; content
 
 export async function handleShowcasePrefix(message: Message): Promise<boolean> {
   if (!message.guild) return false;
-  const match = /^\.\s*showcase(?:\s+(https?:\/\/\S+))?\s*$/i.exec(
+  const match = /^\.\s*showcase\s*$/i.exec(
     message.content.trim()
   );
   if (!match) return false;
@@ -222,18 +222,15 @@ export async function handleShowcasePrefix(message: Message): Promise<boolean> {
   const attachedImage = message.attachments.find((att) =>
     isImageAttachment(att.url, att.contentType)
   );
-  const customUrl = match[1];
+  state.bannerUrl = undefined;
   const files: AttachmentBuilder[] = [];
   let bannerSource: string | undefined;
 
   if (attachedImage) {
     state.bannerAsset = await persistBannerAttachment(attachedImage);
     state.bannerUrl = undefined;
-  } else if (customUrl) {
+  } else if (state.bannerAsset?.startsWith('assets/')) {
     state.bannerAsset = undefined;
-    state.bannerUrl = customUrl;
-  } else if ((!state.bannerAsset || !existsSync(state.bannerAsset)) && !state.bannerUrl) {
-    state.bannerAsset = existsSync('assets/nyvox-showcase.png') ? 'assets/nyvox-showcase.png' : undefined;
   }
 
   if (state.bannerAsset && existsSync(state.bannerAsset)) {
@@ -395,7 +392,7 @@ export async function refreshShowcasePanel(client: import('discord.js').Client) 
     const permissions = channel.permissionsFor(me);
     if (!permissions?.has([P.ViewChannel, P.SendMessages, P.ReadMessageHistory])) return false;
     const files: AttachmentBuilder[] = [];
-    let banner = state.bannerUrl;
+    let banner: string | undefined;
     if (state.bannerAsset && existsSync(state.bannerAsset)) {
       const filename = basename(state.bannerAsset);
       files.push(new AttachmentBuilder(state.bannerAsset, { name: filename }));
