@@ -1,7 +1,7 @@
 import {ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,TextDisplayBuilder,SectionBuilder,ThumbnailBuilder,SeparatorBuilder,SeparatorSpacingSize,MessageFlags,escapeMarkdown} from 'discord.js';
 export const PANEL_COLOR=0xc4c4c4;
 export type Artwork='geral'|'recado'|'sorteio'|'ticket'|'changelog'|'microbit'|'server'|'automation'|'cloud'|'rich'|'appbuilder'|'showcase'|'sugestoes'|'eventos';
-export function panelArtwork(_kind:Artwork):undefined{return undefined;}
+export function panelArtwork(_kind:Artwork):{name:string;attachment:Buffer}|undefined{return undefined;}
 export function panelHeader(kind:Artwork,title:string,thumbnail?:string,allowBanner=true){
  const container=new ContainerBuilder();
  const file=allowBanner?panelArtwork(kind):undefined;
