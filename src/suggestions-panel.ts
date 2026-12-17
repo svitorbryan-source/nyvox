@@ -76,8 +76,8 @@ function loadState(): SuggestionsState {
       return {
         channelId: typeof parsed.channelId === 'string' ? parsed.channelId : null,
         messageId: typeof parsed.messageId === 'string' ? parsed.messageId : null,
-        bannerAsset: typeof parsed.bannerAsset === 'string' ? parsed.bannerAsset : undefined,
-        bannerUrl: typeof parsed.bannerUrl === 'string' ? parsed.bannerUrl : undefined,
+        bannerAsset: typeof parsed.bannerAsset === 'string' && !parsed.bannerAsset.startsWith('assets/') ? parsed.bannerAsset : undefined,
+        bannerUrl: undefined,
         items: Array.isArray(parsed.items) ? parsed.items : [],
       };
     }
