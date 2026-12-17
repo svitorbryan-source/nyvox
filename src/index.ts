@@ -335,23 +335,40 @@ onClientReady(client, (c) => {
 });
 
 onClientReady(client, async (c) => {
-  if (process.env.NYVOX_REGISTER_SLASH === 'false') return;
+  const rest = new REST({ version: '10' }).setToken(token);
+  const body = definitions.map((d) => d.toJSON());
+
   try {
-    const rest = new REST({ version: '10' }).setToken(token);
-    const body = definitions.map((d) => d.toJSON());
     await syncGlobalCommands(rest, c.user.id, body);
-    const guild = process.env.DISCORD_GUILD_ID?.trim();
-    if (guild && /^\d{17,20}$/.test(guild) && c.guilds.cache.has(guild)) {
-      await rest.put(Routes.applicationGuildCommands(c.user.id, guild), {
-        body,
-      });
-    }
-    console.log('Slash commands sincronizados: ' + body.length);
+    console.log('Slash commands globais sincronizados: ' + body.length);
   } catch (e) {
     console.error(
-      'Falha ao sincronizar slash commands: ' +
-        commandErrorCode(e) +
-        '. Use npm run register.'
+      'Falha ao sincronizar slash commands globais: ' + commandErrorCode(e)
+    );
+  }
+
+  const guild = process.env.DISCORD_GUILD_ID?.trim();
+  if (!guild) {
+    console.warn(
+      'DISCORD_GUILD_ID não configurado; os comandos serão publicados apenas globalmente.'
+    );
+    return;
+  }
+  if (!/^\d{17,20}$/.test(guild)) {
+    console.error('DISCORD_GUILD_ID inválido; sincronização imediata do servidor ignorada.');
+    return;
+  }
+
+  try {
+    await rest.put(Routes.applicationGuildCommands(c.user.id, guild), {
+      body,
+    });
+    console.log(
+      'Slash commands do servidor sincronizados: ' + body.length + ' (guild ' + guild + ').'
+    );
+  } catch (e) {
+    console.error(
+      'Falha ao sincronizar slash commands do servidor: ' + commandErrorCode(e)
     );
   }
 });
