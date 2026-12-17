@@ -9,8 +9,7 @@ const g='111111111111111111',other='222222222222222222',channel='333333333333333
 const now=Date.parse('2026-12-05T22:00:00Z');
 test('community panels publish without a banner unless one was explicitly uploaded',()=>{
  for(const [i,kind] of KINDS.entries()){
-  const p=communityPanel(kind);assert.equal(p.flags,MessageFlags.IsComponentsV2);assert.equal(p.files.length,1);
-  assert.equal(p.files.length,0);
+  const p=communityPanel(kind);assert.equal(p.flags,MessageFlags.IsComponentsV2);assert.equal(p.files.length,0);
   assert(JSON.stringify(p.components.map(x=>x.toJSON())).includes('nyvox:community:'));
   assert(isKnownPrefixCommand('.'+kind));assert.equal(communityCommandKind('.'+kind),kind);
  }
