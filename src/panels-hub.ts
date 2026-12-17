@@ -312,7 +312,7 @@ function isImageAttachment(url: string, contentType: string | null): boolean {
 
 export async function handlePanelsHubPrefix(message: Message): Promise<boolean> {
   if (!message.guild) return false;
-  const match = /^\.\s*pain(?:el|eis|éis)(?:\s+(https?:\/\/\S+))?\s*$/i.exec(
+  const match = /^\.\s*pain(?:el|eis|éis)\s*$/i.exec(
     message.content.trim()
   );
   if (!match) return false;
@@ -323,7 +323,7 @@ export async function handlePanelsHubPrefix(message: Message): Promise<boolean> 
   const attachedImage = message.attachments.find((att) =>
     isImageAttachment(att.url, att.contentType)
   );
-  const customUrl = match[1];
+  state.bannerUrl = undefined;
   const files: AttachmentBuilder[] = [];
   let bannerSource: string | undefined;
 
@@ -334,17 +334,6 @@ export async function handlePanelsHubPrefix(message: Message): Promise<boolean> 
     const filename = `paineis-banner.${extMatch ? extMatch[1].toLowerCase() : 'png'}`;
     files.push(new AttachmentBuilder(attachedImage.url, { name: filename }));
     bannerSource = `attachment://${filename}`;
-  } else if (customUrl) {
-    bannerSource = customUrl;
-  } else if (existsSync('assets/paineis-banner.png')) {
-    files.push(
-      new AttachmentBuilder('assets/paineis-banner.png', {
-        name: 'paineis-banner.png',
-      })
-    );
-    bannerSource = 'attachment://paineis-banner.png';
-  } else if (state.bannerUrl) {
-    bannerSource = state.bannerUrl;
   }
 
   const container = buildPanelsHub(bannerSource);
@@ -356,8 +345,8 @@ export async function handlePanelsHubPrefix(message: Message): Promise<boolean> 
 
   state.channelId = sent.channelId;
   state.messageId = sent.id;
-  state.bannerUrl = attachedImage?.url ?? (customUrl ?? (bannerSource?.startsWith('attachment://') ? undefined : bannerSource));
-  state.bannerAsset = !attachedImage && !customUrl && existsSync('assets/paineis-banner.png') ? 'assets/paineis-banner.png' : undefined;
+  state.bannerUrl = attachedImage?.url;
+  state.bannerAsset = undefined;
   saveState(state);
 
   await message.reply({
