@@ -58,7 +58,7 @@ function listPayload(guild:string,actor:string){
 function hasManager(i:ButtonInteraction|StringSelectMenuInteraction|ModalSubmitInteraction){
  return i.inGuild() && (i.memberPermissions?.has(PermissionFlagsBits.ManageGuild)===true || i.guild?.ownerId===i.user.id);
 }
-function safeText(s:string,max=900){return s.replace(/[\\u0000-\\u001f\\u007f]/g,'').trim().slice(0,max);}
+function safeText(s:string,max=900){return s.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,max);}
 export async function automationInteraction(i:ButtonInteraction|StringSelectMenuInteraction|ModalSubmitInteraction){
  if(!i.customId.startsWith('nyvox:automation:'))return false;
  try{
@@ -72,7 +72,7 @@ export async function automationInteraction(i:ButtonInteraction|StringSelectMenu
   }
   if(i.isStringSelectMenu()&&action==='trigger'&&actor===i.user.id&&i.values.length===1){
    const trigger=i.values[0];if(trigger!=='member_join'&&trigger!=='message_contains')throw new RuleError('Gatilho inválido.');
-   await i.update(privateTextPanel({content:'## Escolha a ação\n'+(trigger==='member_join'?'O que deve acontecer quando alguém entrar?':'Qual resposta deve ser enviada?'),components:[actionMenu(i.user.id,trigger)]}));return true;
+   const panel=privateTextPanel({content:'## Escolha a ação\n'+(trigger==='member_join'?'O que deve acontecer quando alguém entrar?':'Qual resposta deve ser enviada?'),components:[actionMenu(i.user.id,trigger)]});await i.update({components:panel.components,flags:MessageFlags.IsComponentsV2,allowedMentions:{parse:[]}});return true;
   }
   if(i.isStringSelectMenu()&&action==='action'&&actor===i.user.id&&i.values.length===1){
    const trigger=p[4];const selected=i.values[0];
@@ -83,9 +83,9 @@ export async function automationInteraction(i:ButtonInteraction|StringSelectMenu
    const trigger=p[5] as Trigger, selected=p[6] as Action;
    let config:Record<string,string>={};
    if(selected==='add_role'){
-    const role=safeText(i.fields.getTextInputValue('role'),30);if(!/^\\d{17,20}$/.test(role))throw new RuleError('Informe um ID de cargo válido.');const target=await i.guild.roles.fetch(role).catch(()=>null);if(!target||target.id===i.guildId||target.managed)throw new RuleError('Cargo não encontrado ou não pode ser atribuído.');const me=await i.guild.members.fetchMe();if(!me.permissions.has(PermissionFlagsBits.ManageRoles)||target.position>=me.roles.highest.position)throw new RuleError('O Nyvox precisa de Gerenciar cargos e ter hierarquia acima do cargo escolhido.');config={role};
+    const role=safeText(i.fields.getTextInputValue('role'),30);if(!/^\d{17,20}$/.test(role))throw new RuleError('Informe um ID de cargo válido.');const target=await i.guild.roles.fetch(role).catch(()=>null);if(!target||target.id===i.guildId||target.managed)throw new RuleError('Cargo não encontrado ou não pode ser atribuído.');const me=await i.guild.members.fetchMe();if(!me.permissions.has(PermissionFlagsBits.ManageRoles)||target.position>=me.roles.highest.position)throw new RuleError('O Nyvox precisa de Gerenciar cargos e ter hierarquia acima do cargo escolhido.');config={role};
    }else if(selected==='welcome_message'){
-    const channel=safeText(i.fields.getTextInputValue('channel'),30),message=safeText(i.fields.getTextInputValue('message'));if(!/^\\d{17,20}$/.test(channel)||!message)throw new RuleError('Informe um canal e uma mensagem válidos.');const target=await i.guild.channels.fetch(channel).catch(()=>null);if(!target||!target.isTextBased()||!('send' in target))throw new RuleError('Canal de texto não encontrado.');const me=await i.guild.members.fetchMe();if(!target.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages]))throw new RuleError('O Nyvox não pode enviar mensagens nesse canal.');config={channel,message};
+    const channel=safeText(i.fields.getTextInputValue('channel'),30),message=safeText(i.fields.getTextInputValue('message'));if(!/^\d{17,20}$/.test(channel)||!message)throw new RuleError('Informe um canal e uma mensagem válidos.');const target=await i.guild.channels.fetch(channel).catch(()=>null);if(!target||!target.isTextBased()||!('send' in target))throw new RuleError('Canal de texto não encontrado.');const me=await i.guild.members.fetchMe();if(!target.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.SendMessages]))throw new RuleError('O Nyvox não pode enviar mensagens nesse canal.');config={channel,message};
    }else if(selected==='keyword_reply'){
     const keyword=safeText(i.fields.getTextInputValue('keyword'),60).toLocaleLowerCase('pt-BR'),response=safeText(i.fields.getTextInputValue('response'));if(keyword.length<2||!response)throw new RuleError('Informe uma palavra com pelo menos 2 caracteres e uma resposta.');config={keyword,response};
    }else throw new RuleError('Ação inválida.');
@@ -96,12 +96,12 @@ export async function automationInteraction(i:ButtonInteraction|StringSelectMenu
   if(i.isStringSelectMenu()&&action==='manage'&&actor===i.user.id&&i.values.length===1){
    const id=i.values[0],rule=getRule(id,i.guildId);if(!rule)throw new RuleError('Automação não encontrada.');const cfg=JSON.parse(rule.config_json) as Record<string,string>;
    const controls=new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:automation:toggle:'+i.user.id+':'+id).setLabel(rule.enabled?'Pausar':'Ativar').setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId('nyvox:automation:delete:'+i.user.id+':'+id).setLabel('Excluir').setStyle(ButtonStyle.Danger));
-   await i.update(privateTextPanel({content:'## Gerenciar automação\n**Gatilho:** '+rule.trigger+'\n**Ação:** '+rule.action+'\n**Configuração:** '+Object.entries(cfg).map(([k,v])=>k+': '+v.slice(0,100)).join(' · ')+'\n**Status:** '+(rule.enabled?'Ativa':'Pausada'),components:[controls]}));return true;
+   const panel=privateTextPanel({content:'## Gerenciar automação\n**Gatilho:** '+rule.trigger+'\n**Ação:** '+rule.action+'\n**Configuração:** '+Object.entries(cfg).map(([k,v])=>k+': '+v.slice(0,100)).join(' · ')+'\n**Status:** '+(rule.enabled?'Ativa':'Pausada'),components:[controls]});await i.update({components:panel.components,flags:MessageFlags.IsComponentsV2,allowedMentions:{parse:[]}});return true;
   }
   if(i.isButton()&&(action==='toggle'||action==='delete')&&actor===i.user.id&&p[4]){
    const rule=getRule(p[4],i.guildId);if(!rule)throw new RuleError('Automação não encontrada.');
-   if(action==='delete'){db.prepare('DELETE FROM automation_rules WHERE id=? AND guild_id=?').run(rule.id,i.guildId);await i.update(privateTextPanel({content:'Automação excluída.'}));}
-   else{db.prepare('UPDATE automation_rules SET enabled=? WHERE id=? AND guild_id=?').run(rule.enabled?0:1,rule.id,i.guildId);await i.update(privateTextPanel({content:rule.enabled?'Automação pausada.':'Automação ativada.'}));}
+   if(action==='delete'){db.prepare('DELETE FROM automation_rules WHERE id=? AND guild_id=?').run(rule.id,i.guildId);await i.update({content:'Automação excluída.',components:[],allowedMentions:{parse:[]}});}
+   else{db.prepare('UPDATE automation_rules SET enabled=? WHERE id=? AND guild_id=?').run(rule.enabled?0:1,rule.id,i.guildId);await i.update({content:rule.enabled?'Automação pausada.':'Automação ativada.',components:[],allowedMentions:{parse:[]}});}
    return true;
   }
   throw new RuleError('Ação inválida ou sessão diferente do usuário.');
@@ -116,8 +116,8 @@ export async function automationMemberJoin(member:GuildMember){
  const rows=rulesFor(member.guild.id).filter(r=>r.enabled&&r.trigger==='member_join');
  for(const row of rows){let c:Record<string,string>;try{c=JSON.parse(row.config_json)}catch{continue;}
   try{
-   if(row.action==='add_role'&&/^\\d{17,20}$/.test(c.role??'')){const role=await member.guild.roles.fetch(c.role);const me=await member.guild.members.fetchMe();if(role&&!role.managed&&me.permissions.has(PermissionFlagsBits.ManageRoles)&&role.position<me.roles.highest.position)await member.roles.add(role,'Automation Builder: regra de entrada');}
-   if(row.action==='welcome_message'&&/^\\d{17,20}$/.test(c.channel??'')){const channel=await member.guild.channels.fetch(c.channel);if(channel?.isTextBased()&&'send' in channel)await channel.send({content:(c.message??'').replaceAll('{user}', '<@'+member.id+'>').slice(0,1800),allowedMentions:{users:[member.id]}});}
+   if(row.action==='add_role'&&/^\d{17,20}$/.test(c.role??'')){const role=await member.guild.roles.fetch(c.role);const me=await member.guild.members.fetchMe();if(role&&!role.managed&&me.permissions.has(PermissionFlagsBits.ManageRoles)&&role.position<me.roles.highest.position)await member.roles.add(role,'Automation Builder: regra de entrada');}
+   if(row.action==='welcome_message'&&/^\d{17,20}$/.test(c.channel??'')){const channel=await member.guild.channels.fetch(c.channel);if(channel?.isTextBased()&&'send' in channel)await channel.send({content:(c.message??'').replaceAll('{user}', '<@'+member.id+'>').slice(0,1800),allowedMentions:{users:[member.id]}});}
   }catch(error){console.warn('[Automation Builder] Falha ao executar regra de entrada:',error instanceof Error?error.name:'erro');}
  }
 }
