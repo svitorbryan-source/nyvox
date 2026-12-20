@@ -45,12 +45,12 @@ export const RULES=[
 const ruleIcons=['💬','🎙️','🛡️','👤','⚖️'] as const;
 export function isRulesGif(data:Buffer){return data.length>=13&&data.length<=maxGif&&['GIF87a','GIF89a'].includes(data.subarray(0,6).toString('ascii'));}
 export function rulesPanel(media?:Buffer|StaffMedia[]){
- const container=new ContainerBuilder();
+ const container=new ContainerBuilder().setAccentColor(0xb91c1c);
  const files:StaffMedia[]=Array.isArray(media)?media:media&&isRulesGif(media)?[{name:'regras-veroxa.gif',attachment:media}]:[];
  if(files.length)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(...files.map((file,i)=>new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription('Imagem '+(i+1)+' das regras'))));
- container.addTextDisplayComponents(panelText('## 📋・Regras do servidor\n> **Bem-vindo à Vexora!** Para manter nossa comunidade segura, organizada e acolhedora, siga as regras abaixo.')).addSeparatorComponents(panelSeparator());
+ container.addTextDisplayComponents(panelText('## 🎄 📋・Regras do servidor\n> **Bem-vindo à Vexora!** Para manter nossa comunidade segura, organizada e acolhedora, siga as regras abaixo.')).addSeparatorComponents(panelSeparator());
  for(const [i,[title,items]] of RULES.entries())container.addTextDisplayComponents(panelText('**'+ruleIcons[i]+'・'+title+'**\n'+items.map(item=>'> • '+item).join('\n')));
- container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**💜・Observações finais**\n> Ao permanecer na comunidade, respeite as regras e as orientações da equipe.\n\n-# O desconhecimento das regras não isenta ninguém de punições.'));
+ container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**🎁・Observações finais**\n> Ao permanecer na comunidade, respeite as regras e as orientações da equipe.\n\n-# O desconhecimento das regras não isenta ninguém de punições.'));
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export const STAFF_RULES=[
@@ -111,7 +111,7 @@ async function attachedStaffMedia(m:Message<true>){
 export function staffRulesPanel(files:StaffMedia[]=[]){
  const container=new ContainerBuilder();
  if(files.length)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(...files.map((file,i)=>new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription('Imagem '+(i+1)+' das regras da staff'))));
- container.addTextDisplayComponents(panelText('# CÓDIGO DE CONDUTA | VEXORA™\nRegras internas da equipe.\n\n-# 🔴 Alta • 🟡 Média • 🟢 Baixa')).addSeparatorComponents(panelSeparator());
+ container.addTextDisplayComponents(panelText('# 🎄 CÓDIGO DE CONDUTA | VEXORA™\n❄️ Regras internas da equipe.\n\n-# 🔴 Alta • 🟡 Média • 🟢 Baixa')).addSeparatorComponents(panelSeparator());
  for(const [title,items] of STAFF_RULES)container.addTextDisplayComponents(panelText('**'+title+'**\n'+items.map(([level,rule])=>level+' '+rule).join('\n')));
  container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# O descumprimento das regras poderá resultar em advertência, rebaixamento ou remoção da equipe, conforme a gravidade.'));
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
