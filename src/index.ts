@@ -1177,6 +1177,7 @@ client.on(Events.MessageCreate, async (m) => {
       const kind = panelCommand[1].toLowerCase();
       const panelKind = (kind === 'videoia' ? 'videoai' : kind) as ToolPanelKind;
       const previous = m.guildId ? toolPanels.get(m.guildId, panelKind) : undefined;
+      if (m.attachments.size && !attach) throw new RuleError('Conceda ao Nyvox a permissão Anexar arquivos para publicar a imagem.');
       const imageAttachments = [...m.attachments.values()].filter(a =>
         a.contentType?.startsWith('image/') || /\\.(png|jpe?g|webp|gif)$/i.test(a.name ?? '')
       );
@@ -1188,7 +1189,7 @@ client.on(Events.MessageCreate, async (m) => {
         if (image.size > 8 * 1024 * 1024) throw new RuleError('A imagem do painel deve ter no máximo 8 MB.');
         const url = new URL(image.url);
         if (!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)) throw new RuleError('Anexo de imagem inválido.');
-        const response = await fetch(url);
+        const response = await fetch(url, {redirect:'error'});
         if (!response.ok) throw new RuleError('Não foi possível baixar a imagem anexada.');
         const bytes = Buffer.from(await response.arrayBuffer());
         if (!bytes.length || bytes.length > 8 * 1024 * 1024) throw new RuleError('A imagem do painel deve ter no máximo 8 MB.');
