@@ -24,7 +24,7 @@ test('anti-scam enforces exact channel, handles attachments, excludes bots and d
 });
 test('configuration requires permission and publishes warning before enabling',async()=>{
  const s=new AntiScamStore(':memory:');try{let sent=0;const replies:string[]=[];const channel={type:ChannelType.GuildText,id:c,guildId:g,permissionsFor:()=>new PermissionsBitField([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]),send:async()=>{assert.equal(s.get(g),undefined);sent++;}};
- const m={author:{id:u,bot:false},content:'.antiscam ativar <#'+c+'>',guild:{id:g,channels:{fetch:async()=>channel},members:{fetchMe:async()=>({permissions:new PermissionsBitField(P.KickMembers)})}},member:{permissions:new PermissionsBitField(P.ManageGuild)},reply:async(x:{content:string})=>{replies.push(x.content);}};
+ const m={author:{id:process.env.NYVOX_OWNER_JK_ID??'1470421990744784978',bot:false},attachments:{size:0,first:()=>undefined},content:'.antiscam ativar <#'+c+'>',guild:{id:g,channels:{fetch:async()=>channel},members:{fetchMe:async()=>({permissions:new PermissionsBitField(P.KickMembers)})}},member:{permissions:new PermissionsBitField(P.ManageGuild)},reply:async(x:{content:string})=>{replies.push(x.content);}};
  await antiScamCommand(m as unknown as Message<true>,s);assert.equal(sent,0);assert.equal(s.get(g),undefined);
  m.member.permissions=new PermissionsBitField([P.ManageGuild,P.KickMembers]);await antiScamCommand(m as unknown as Message<true>,s);assert.equal(sent,1);assert.equal(s.get(g),c);
  }finally{s.close();}
@@ -36,7 +36,7 @@ test('warning uses prominent heading, and refreshing active channel edits only t
  let edits=0,sends=0,standalone=0;const own={author:{id:'bot'},content:ANTI_SCAM_WARNING,edit:async(x:{content:string})=>{assert.equal(x.content,ANTI_SCAM_WARNING);edits++;}};
  const otherMsg={author:{id:'other'},content:ANTI_SCAM_WARNING,edit:async()=>{throw Error('must not edit another user');}};
  const channel={type:ChannelType.GuildText,id:c,guildId:g,permissionsFor:()=>new PermissionsBitField([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]),messages:{fetch:async()=>[otherMsg,own]},send:async()=>{sends++;}};
- const m={author:{id:process.env.NYVOX_OWNER_HZ_ID??'1339727259300397178',bot:false},channel:{isSendable:()=>true,send:async()=>{standalone++;}},content:'.antiscam ativar <#'+c+'>',guild:{id:g,channels:{fetch:async()=>channel},members:{fetchMe:async()=>({id:'bot',permissions:new PermissionsBitField(P.KickMembers)})}},member:{permissions:new PermissionsBitField([P.ManageGuild,P.KickMembers])},reply:async()=>{throw Error('founder must receive standalone response');}};
+ const m={author:{id:process.env.NYVOX_OWNER_HZ_ID??'1339727259300397178',bot:false},attachments:{size:0,first:()=>undefined},channel:{isSendable:()=>true,send:async()=>{standalone++;}},content:'.antiscam ativar <#'+c+'>',guild:{id:g,channels:{fetch:async()=>channel},members:{fetchMe:async()=>({id:'bot',permissions:new PermissionsBitField(P.KickMembers)})}},member:{permissions:new PermissionsBitField([P.ManageGuild,P.KickMembers])},reply:async()=>{throw Error('founder must receive standalone response');}};
  await antiScamCommand(m as unknown as Message<true>,s);assert.equal(edits,1);assert.equal(sends,0);assert.equal(standalone,1);assert.equal(s.get(g),c);
  }finally{s.close();}
 });
