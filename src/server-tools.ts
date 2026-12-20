@@ -30,7 +30,7 @@ export function serverPanel(_mode:Mode){
 }
 export function serverPanelPayload(allowBanner=true){
  const {container,files}=panelHeader('server','Server Builder',undefined,allowBanner);
- container.addTextDisplayComponents(panelText('Crie e personalize seu servidor.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Modelos prontos** — Estruturas por tema.\n**Personalizar** — Categorias, canais e cargos.\n**Criar com IA** — Descreva sua estrutura.')).addActionRowComponents(serverPanel('build').row);
+ container.addTextDisplayComponents(panelText('Crie e personalize seu servidor.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Modelos prontos** — Estruturas por tema.\n**Personalizar** — Categorias, canais e cargos manualmente.\n**Sem IA:** revise a prévia e confirme antes da criação.')).addActionRowComponents(serverPanel('build').row);
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
 const LIMIT_GROUPS=5,LIMIT_CHANNELS=20,LIMIT_ROLES=5,TTL=600000;
