@@ -80,19 +80,19 @@ async function uploadBanner(m:Message<true>):Promise<Banner|undefined>{
  const data=Buffer.concat(parts),ext=bannerExtension(data);if(!ext)throw new RuleError('Envie uma imagem PNG, JPG, WEBP ou GIF válida.');return {ext,data};
 }
 export function staffPanelView(banner?:Banner){
- const c=new ContainerBuilder(),files=banner?[{name:'noryx-staff.'+banner.ext,attachment:banner.data}]:[];
+ const c=new ContainerBuilder().setAccentColor(0xb91c1c),files=banner?[{name:'noryx-staff.'+banner.ext,attachment:banner.data}]:[];
  if(files.length)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+files[0].name).setDescription('Banner da Noryx')));
- c.addTextDisplayComponents(panelText('# CENTRAL DA STAFF | VEXORA\nBem-vindo à central de comandos da equipe. Selecione uma categoria para consultar os comandos disponíveis.'))
+ c.addTextDisplayComponents(panelText('# 🎄 CENTRAL DA STAFF | VEXORA\n❄️ Bem-vindo à central de comandos da equipe. Selecione uma categoria para consultar os comandos disponíveis. 🎁'))
  .addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('🔨 **Punições**\n💬 **Canais**\n👥 **Membros**\n⚙️ **Administração**'))
  .addSeparatorComponents(panelSeparator())
- .addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(prefix).setPlaceholder('Selecione uma categoria').addOptions(STAFF_CATEGORIES.map(c=>({label:c.title,value:c.id,emoji:c.emoji,description:'Consultar comandos de '+c.title.toLowerCase()})))))
+ .addActionRowComponents(new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(prefix).setPlaceholder('🎄 Selecione uma categoria').addOptions(STAFF_CATEGORIES.map(c=>({label:c.title,value:c.id,emoji:c.emoji,description:'Consultar comandos de '+c.title.toLowerCase()})))))
 ;
  return {components:[c],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export function staffCategoryView(id:string){
  const c=STAFF_CATEGORIES.find(c=>c.id===id);if(!c)throw new RuleError('Categoria inválida.');
- return new EmbedBuilder().setTitle(c.emoji+' '+c.title).setColor(0x8b5cf6).setDescription('Comandos de consulta. Cada ação exige as permissões e a hierarquia correspondentes.').addFields(c.entries.map(x=>({name:x.command,value:x.description+'\nPermissão: '+x.permission}))).setFooter({text:'Vexora • Central da staff'});
+ return new EmbedBuilder().setTitle(c.emoji+' '+c.title).setColor(0xb91c1c).setDescription('Comandos de consulta. Cada ação exige as permissões e a hierarquia correspondentes.').addFields(c.entries.map(x=>({name:x.command,value:x.description+'\nPermissão: '+x.permission}))).setFooter({text:'Vexora • Central da staff'});
 }
 export function privateStaffChannel(c:TextChannel,me:import('discord.js').GuildMember){
  const everyone=c.permissionsFor(c.guild.roles.everyone);
