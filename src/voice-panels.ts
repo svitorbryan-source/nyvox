@@ -79,9 +79,9 @@ async function commandImage(m:Message<true>,prefixName:'rankvoice-custom'|'tempv
  const ext=extensions[type];
  if(!ext)throw new RuleError('Use uma imagem PNG, JPG, GIF ou WEBP.');
  const declared=Number(response.headers.get('content-length')??0);
- if(declared>8*1024*1024)throw new RuleError('A imagem deve ter no máximo 8 MB.');
+ if(declared>25*1024*1024)throw new RuleError('A imagem deve ter no máximo 25 MB.');
  const data=Buffer.from(await response.arrayBuffer());
- if(!data.length||data.length>8*1024*1024)throw new RuleError('A imagem deve ter no máximo 8 MB.');
+ if(!data.length||data.length>25*1024*1024)throw new RuleError('A imagem deve ter no máximo 25 MB.');
  return {name:prefixName+'.'+ext,data};
 }
 export class VoicePanels{
