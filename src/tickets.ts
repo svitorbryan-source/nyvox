@@ -98,7 +98,8 @@ async function getChannel(g:Guild,id:string){
  try{return await g.channels.fetch(id,{force:true});}catch(e){if(unknownChannel(e))return null;throw e;}
 }
 async function setup(i:ChatInputCommandInteraction,store:TicketStore){
- if(!i.guild||!i.channelId||!i.memberPermissions?.has(P.ManageGuild))throw new RuleError('Somente quem tem Gerenciar servidor pode configurar o atendimento.');
+ if(!i.guild||!i.channelId)throw new RuleError('Use este comando em um servidor.');
+ requireNyvoxOwner(i.user.id);
  const g=i.guild,key='setup:'+g.id;
  if(busy.has(key))throw new RuleError('Configuração em andamento.');
  busy.add(key);
