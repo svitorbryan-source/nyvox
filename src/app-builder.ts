@@ -12,8 +12,8 @@ import {appPreviewUrl} from './app-preview.ts';
 import {activityReady,launchDraftActivity,activityStatus} from './app-activity.ts';
 const prefix='nyvox:app:';
 const button=(id:string,label:string,style=ButtonStyle.Secondary)=>new ButtonBuilder().setCustomId(prefix+id).setLabel(label).setStyle(style);
-export function appBuilderPanel(allowBanner=true){
- const {container,files}=panelHeader('appbuilder','Nyvox App Builder',undefined,allowBanner);
+export function appBuilderPanel(allowBanner=true,customBanner?:{name:string;attachment:Buffer}){
+ const {container,files}=panelHeader('appbuilder','Nyvox App Builder',undefined,allowBanner,customBanner);
  container.addTextDisplayComponents(panelText('Transforme sua ideia em um aplicativo personalizado.')).addSeparatorComponents(panelSeparator())
  .addTextDisplayComponents(panelText('**Crie** — Informe nome, imagem e descrição.\n**Teste** — Explore telas e componentes interativos no celular virtual.\n**Finalize** — Ajuste o projeto e receba o ZIP com código-fonte.'))
  .addTextDisplayComponents(panelText('-# Projetos privados • Prévia interativa • Exportação ZIP'))
