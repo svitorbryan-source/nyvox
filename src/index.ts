@@ -1177,20 +1177,42 @@ client.on(Events.MessageCreate, async (m) => {
       const kind = panelCommand[1].toLowerCase();
       const panelKind = (kind === 'videoia' ? 'videoai' : kind) as ToolPanelKind;
       const previous = m.guildId ? toolPanels.get(m.guildId, panelKind) : undefined;
+      const imageAttachments = [...m.attachments.values()].filter(a =>
+        a.contentType?.startsWith('image/') || /\\.(png|jpe?g|webp|gif)$/i.test(a.name ?? '')
+      );
+      if (imageAttachments.length > 1) throw new RuleError('Anexe somente uma imagem ao comando do painel.');
+      if (m.attachments.size && imageAttachments.length !== m.attachments.size) throw new RuleError('Este comando aceita somente anexos de imagem.');
+      let customBanner: {name:string;attachment:Buffer} | undefined;
+      if (imageAttachments[0]) {
+        const image = imageAttachments[0];
+        if (image.size > 8 * 1024 * 1024) throw new RuleError('A imagem do painel deve ter no máximo 8 MB.');
+        const url = new URL(image.url);
+        if (!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)) throw new RuleError('Anexo de imagem inválido.');
+        const response = await fetch(url);
+        if (!response.ok) throw new RuleError('Não foi possível baixar a imagem anexada.');
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (!bytes.length || bytes.length > 8 * 1024 * 1024) throw new RuleError('A imagem do painel deve ter no máximo 8 MB.');
+        const mime = response.headers.get('content-type')?.split(';')[0] ?? image.contentType ?? '';
+        if (!mime.startsWith('image/')) throw new RuleError('O anexo precisa ser uma imagem válida.');
+        const ext = /\\.(png|jpe?g|webp|gif)$/i.exec(image.name ?? '')?.[1]?.toLowerCase()
+          ?? ({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'} as Record<string,string>)[mime]
+          ?? 'png';
+        customBanner = {name:'nyvox-panel-banner.'+ext,attachment:bytes};
+      }
       const payload =
         kind === 'videoai' || kind === 'videoia'
-          ? mediaStudioPanel()
+          ? mediaStudioPanel(customBanner)
           : kind === 'appbuilder'
-            ? appBuilderPanel(attach)
+            ? appBuilderPanel(attach,customBanner)
             : kind === 'rich'
-              ? richPanel(attach)
+              ? richPanel(attach,customBanner)
               : kind === 'cloud'
-                ? cloudPanel(attach)
+                ? cloudPanel(attach,customBanner)
                 : kind === 'automation'
-                  ? automationPanel(attach)
+                  ? automationPanel(attach,customBanner)
                   : kind === 'microbit'
-                    ? microbitPanel(attach)
-                    : serverPanelPayload(attach);
+                    ? microbitPanel(attach,customBanner)
+                    : serverPanelPayload(attach,customBanner);
       const posted = await m.channel.send(payload);
       if (m.guildId) toolPanels.set(m.guildId, panelKind, m.channelId, posted.id);
       if (previous && (previous.channel !== m.channelId || previous.message !== posted.id)) {
