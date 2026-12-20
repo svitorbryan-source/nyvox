@@ -39,6 +39,8 @@ const HUB_DATA_FILE = resolve(process.cwd(), 'data', 'vexora-hub.json');
 
 
 export const HUB_BTN_IDS = {
+  mediaStudio: 'panels_hub:btn:media_studio',
+  cloud: 'panels_hub:btn:cloud',
   microbit: 'panels_hub:btn:microbit',
   automation: 'panels_hub:btn:automation',
   createServer: 'panels_hub:btn:create_server',
