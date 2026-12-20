@@ -116,6 +116,24 @@ export function staffRulesPanel(files:StaffMedia[]=[]){
  container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# O descumprimento das regras poderá resultar em advertência, rebaixamento ou remoção da equipe, conforme a gravidade.'));
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
+async function attachedVideos(m:Message<true>){
+ const videos=[...m.attachments.values()].filter(a=>/\\.(mp4|webm)$/i.test(a.name??''));
+ if(videos.length>2||videos.some(a=>a.size>25*1024*1024))throw new RuleError('Anexe até 2 vídeos MP4 ou WEBM, com no máximo 25 MB cada.');
+ const files:{name:string;attachment:Buffer}[]=[];
+ for(const a of videos){
+  const url=new URL(a.url);
+  if(url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)||url.username||url.password||url.port)throw new RuleError('Os vídeos precisam ser anexados diretamente ao Discord.');
+  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000)});
+  if(!response.ok||!response.body)throw new RuleError('Não consegui baixar um vídeo. Envie novamente.');
+  const reader=response.body.getReader(),parts:Buffer[]=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>25*1024*1024){await reader.cancel();throw new RuleError('Cada vídeo deve ter no máximo 25 MB.');}parts.push(Buffer.from(value));}}finally{reader.releaseLock();}
+  const data=Buffer.concat(parts),mp4=data.length>=12&&data.subarray(4,8).toString('ascii')==='ftyp',webm=data.length>=4&&data.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]));
+  const ext=/\\.([^.]+)$/.exec(a.name??'')?.[1].toLowerCase();
+  if((ext==='mp4'&&!mp4)||(ext==='webm'&&!webm))throw new RuleError('O conteúdo do vídeo não corresponde à extensão MP4 ou WEBM.');
+  files.push({name:'nyvox-video-'+(files.length+1)+'.'+ext,attachment:data});
+ }
+ return files;
+}
 async function attachedGif(m:Message<true>,kind:'rules'|'recruitment'='rules'){
  const attachments=[...m.attachments.values()];
  if(!attachments.length)return undefined;
@@ -256,14 +274,16 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
    const everyone=c.permissionsFor(m.guild.roles.everyone);
    if(!everyone||everyone.has(P.ViewChannel))throw new RuleError('Publique o painel em um canal privado da staff.');
    if(m.attachments.size&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
-   const files=await attachedStaffMedia(m);
+   const files=await attachedStaffMedia(m),videos=await attachedVideos(m);
    await c.send({...staffRulesPanel(files),nonce:m.id,enforceNonce:true});
+   if(videos.length)await c.send({content:'Vídeos complementares das regras da staff:',files:videos,allowedMentions:noMentions});
   }else if(command==='regras'){
    if(args)throw new RuleError('Use .regras sem argumentos e anexe a imagem na mesma mensagem.');
-   const files=await attachedStaffMedia(m);
+   const files=await attachedStaffMedia(m),videos=await attachedVideos(m);
    if(files.length>1)throw new RuleError('Anexe somente uma imagem ao painel de regras.');
    if(files.length&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
    await c.send({...rulesPanel(files),nonce:m.id,enforceNonce:true});
+   if(videos.length)await c.send({content:'Vídeos complementares das regras:',files:videos,allowedMentions:noMentions});
   }else{
    if(publishing.has(m.guildId))throw new RuleError('Já existe uma alteração de vagas em andamento.');
    publishing.add(m.guildId);locked=true;
@@ -290,16 +310,17 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
    const dest=await destinationFor(m.guild,id,blocked);
    if(dest.id===c.id)throw new RuleError('O canal de candidaturas deve ser diferente do canal do painel.');
    const enabled=cfg?Boolean(cfg.enabled):true;
-   const uploadedFiles=await attachedStaffMedia(m);
+   const uploadedFiles=await attachedStaffMedia(m),videos=await attachedVideos(m);
    if(uploadedFiles.length>1)throw new RuleError('Anexe somente uma imagem para o painel de vagas.');
    const uploaded=uploadedFiles[0]?.attachment;
    const gif=uploaded??store.banner(m.guildId);
    if(gif&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
    if(cfg?.channel===c.id){
     const old=await c.messages.fetch(cfg.message).catch(()=>null);
-    if(old?.author.id===me.id){await old.edit({...recruitmentPanel(dest.id,enabled,gif),attachments:[]});store.configure(m.guildId,c.id,old.id,dest.id,enabled);if(uploaded)store.saveBanner(m.guildId,uploaded);await removeInvocation(m);return true;}
+    if(old?.author.id===me.id){await old.edit({...recruitmentPanel(dest.id,enabled,gif),attachments:[]});if(videos.length)await c.send({content:'Vídeos complementares do recrutamento:',files:videos,allowedMentions:noMentions});store.configure(m.guildId,c.id,old.id,dest.id,enabled);if(uploaded)store.saveBanner(m.guildId,uploaded);await removeInvocation(m);return true;}
    }
    const posted=await c.send({...recruitmentPanel(dest.id,enabled,gif),nonce:m.id,enforceNonce:true});
+   if(videos.length)await c.send({content:'Vídeos complementares do recrutamento:',files:videos,allowedMentions:noMentions});
    store.configure(m.guildId,c.id,posted.id,dest.id,enabled);if(uploaded)store.saveBanner(m.guildId,uploaded);
    if(cfg){const previous=await m.guild.channels.fetch(cfg.channel).catch(()=>null);if(previous?.type===ChannelType.GuildText){const old=await previous.messages.fetch(cfg.message).catch(()=>null);if(old?.author.id===me.id)await old.edit({...containerPayload([embed('Recrutamento | Vexora','Este painel foi substituído. Utilize o painel atual de vagas.')]),attachments:[]}).catch(()=>{});}}
   }
