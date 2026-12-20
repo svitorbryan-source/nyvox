@@ -5,7 +5,6 @@ import {randomBytes} from 'node:crypto';
 import {RuleError} from './economy.ts';
 import {embed} from './views.ts';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
-import {projectJSON} from './project-ai.ts';
 type Mode='build';
 type Kind='text'|'voice';
 export type Structure={groups:{name:string;channels:{name:string;kind:Kind}[]}[];roles:{name:string;color:number}[]};
@@ -26,8 +25,8 @@ export const MODELS={
 
 } satisfies Record<string,{name:string;emoji:string;description:string;structure:Structure}>;
 export function serverPanel(_mode:Mode){
- const e=embed('Server Builder','**Modelos prontos** — Estruturas por tema.\n**Personalizar** — Canais, categorias e cargos.\n**Criar com IA** — Descreva sua estrutura.');
- return {embed:e,row:new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:server:open:build').setLabel('Modelos prontos').setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId('nyvox:server:open:custom').setLabel('Personalizar').setStyle(ButtonStyle.Secondary),new ButtonBuilder().setCustomId('nyvox:server:open:ai').setLabel('Criar com IA').setStyle(ButtonStyle.Secondary))};
+ const e=embed('Server Builder','**Modelos prontos** — Estruturas por tema.\n**Personalizar** — Categorias, canais e cargos manualmente.\n**Sem IA:** o Nyvox cria somente os itens que você revisar e confirmar.');
+ return {embed:e,row:new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:server:open:build').setLabel('Modelos prontos').setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId('nyvox:server:open:custom').setLabel('Personalizar').setStyle(ButtonStyle.Secondary))};
 }
 export function serverPanelPayload(allowBanner=true){
  const {container,files}=panelHeader('server','Server Builder',undefined,allowBanner);
@@ -60,7 +59,7 @@ export function describe(s:Structure){
  if(s.roles.length)lines.push('**Cargos decorativos**\n'+s.roles.map(r=>escapeMarkdown(r.name)).join(' · '));
  return lines.join('\n\n')||'Nenhum canal público compatível.';
 }
-type Session={id:string;actor:string;origin:string;channel:string;mode:Mode;step:'model'|'custom'|'customize'|'source'|'destination'|'confirm'|'ai';source?:string;dest?:string;structure?:Structure;expires:number};
+type Session={id:string;actor:string;origin:string;channel:string;mode:Mode;step:'model'|'custom'|'customize'|'source'|'destination'|'confirm';source?:string;dest?:string;structure?:Structure;expires:number};
 const sessions=new Map<string,Session>(),busy=new Set<string>(),recent=new Map<string,number>();
 export function assertSession(s:Session|undefined,actor:string,origin:string,channel:string,now=Date.now()):asserts s is Session{
  if(!s||s.expires<=now||s.actor!==actor||s.origin!==origin||s.channel!==channel)throw new RuleError('Sessão expirada ou não pertence a você. Abra o painel novamente.');
@@ -183,11 +182,6 @@ export async function serverInteraction(i:ButtonInteraction|StringSelectMenuInte
   if(!i.guildId||!i.channelId)throw new RuleError('Use o painel dentro de um servidor.');
   const [ns,area,action,value,...rest]=i.customId.split(':');
   if(ns!=='nyvox'||area!=='server'||rest.length)throw new RuleError('Painel inválido.');
-  if(i.isButton()&&action==='open'&&value==='ai'){
-   if(!i.client.guilds.cache.some(g=>g.available&&g.ownerId===i.user.id))throw new RuleError('Você precisa ter um servidor com o Nyvox instalado.');
-   const s=startSession(i.user.id,i.guildId,i.channelId,'build');s.step='ai';
-   await i.showModal(new ModalBuilder().setCustomId('nyvox:server:generate:'+s.id).setTitle('Criar com IA').addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(new TextInputBuilder().setCustomId('idea').setLabel('Estrutura (Groq; sem dados pessoais)').setPlaceholder('Ex.: comunidade de jogos, estilo minimalista').setStyle(TextInputStyle.Paragraph).setMaxLength(1000).setRequired(true))));return true;
-  }
   if(i.isButton()&&action==='open'&&(value==='build'||value==='custom')){
    await i.deferReply({flags:MessageFlags.Ephemeral});
    const s=startSession(i.user.id,i.guildId,i.channelId,'build');
@@ -198,14 +192,6 @@ export async function serverInteraction(i:ButtonInteraction|StringSelectMenuInte
   }
   if(action==='open'&&value==='inspire')throw new RuleError('O Inspira Server foi descontinuado. Use /criarservidor.');
   const s=sessions.get(value);assertSession(s,i.user.id,i.guildId,i.channelId);
-  if(i.isModalSubmit()&&action==='generate'&&s.step==='ai'){
-   s.step='model';await i.deferReply({flags:MessageFlags.Ephemeral});
-   try{
-    const result=await projectJSON(i.user.id,'Gere somente JSON de estrutura Discord com groups:[{name,channels:[{name,kind:"text" ou "voice"}]}],roles:[{name,color:número inteiro RGB}]. Até 5 categorias, 20 canais totais, 8 cargos decorativos, nomes até 50 caracteres. Respeite o tema e estilo pedido. Não inclua permissões, IDs, links, comandos ou dados pessoais. Não execute ações.',i.fields.getTextInputValue('idea'));
-    if(sessions.get(s.id)!==s||s.expires<=Date.now())throw new RuleError('Sessão expirada.');
-    s.structure=parseGeneratedStructure(result);s.step='customize';await i.editReply(v2Edit(customization(s)));return true;
-   }catch(e){sessions.delete(s.id);throw e;}
-  }
   if(i.isButton()&&action==='cancel'){sessions.delete(s.id);await i.update(v2Edit(serverView({embeds:[embed('Operação cancelada','Nenhuma alteração realizada.')],components:[]})));return true;}
   if(i.isModalSubmit()&&action.startsWith('custom-')&&s.step==='custom'){
    const kind=action.slice(7) as CustomKind;
