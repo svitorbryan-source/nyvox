@@ -30,6 +30,7 @@ import { automationPanel } from './automation.ts';
 import { cloudPanel } from './cloud.ts';
 import { serverPanelPayload } from './server-tools.ts';
 import { ownerFor } from './owners.ts';
+import { extensionFinderInteraction, EXTENSION_FINDER_BUTTON_ID, extensionFinderPanel } from './extension-finder.ts';
 
 const STATE_FILE =
   process.env.PANELS_HUB_STATE_PATH?.trim() || './data/panels-hub-state.json';
@@ -44,6 +45,7 @@ export const HUB_BTN_IDS = {
   microbit: 'panels_hub:btn:microbit',
   automation: 'panels_hub:btn:automation',
   createServer: 'panels_hub:btn:create_server',
+  extensions: EXTENSION_FINDER_BUTTON_ID,
 } as const;
 
 const MEDIA_BTN_IDS = {
@@ -222,7 +224,8 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
           '### Painéis disponíveis',
           '**1. Microbit ·** Ferramentas e projetos para micro:bit.',
           '**2. Criar Servidor ·** Monte servidores Discord com modelos prontos ou personalização manual, sem IA.',
-          '**3. Automation Builder ·** Criação e gerenciamento de automações.'
+          '**3. Automation Builder ·** Criação e gerenciamento de automações.',
+          '**4. Extension Finder ·** Pesquise extensões públicas no GitHub com triagem básica de segurança.'
         ].join('\n')
       )
     )
@@ -244,6 +247,10 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
         new ButtonBuilder()
           .setCustomId(HUB_BTN_IDS.automation)
           .setLabel('Automation Builder')
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId(HUB_BTN_IDS.extensions)
+          .setLabel('Extension Finder')
           .setStyle(ButtonStyle.Secondary)
       )
     )
@@ -351,6 +358,7 @@ export async function handlePanelsHubButton(
   interaction: ButtonInteraction
 ): Promise<boolean> {
   const { customId } = interaction;
+  if (customId === HUB_BTN_IDS.extensions || customId === 'panels_hub:extensions:search') return extensionFinderInteraction(interaction);
   if (!isOwner(interaction.user.id)) {
     await interaction.reply({ content: 'Este painel é exclusivo do proprietário do Nyvox.', flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     return true;
@@ -527,6 +535,7 @@ export async function handlePanelsHubModal(
   interaction: ModalSubmitInteraction
 ): Promise<boolean> {
   const { customId } = interaction;
+  if (customId === 'panels_hub:extensions:modal') return extensionFinderInteraction(interaction);
 
   if (customId === MODAL_IDS.videoEditor) {
     const titulo = interaction.fields.getTextInputValue('video_title').trim();
