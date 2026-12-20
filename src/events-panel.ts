@@ -136,7 +136,7 @@ export function buildEventsPanel(bannerUrl?: string): ContainerBuilder {
       new MediaGalleryBuilder().addItems(
         new MediaGalleryItemBuilder()
           .setURL(bannerUrl)
-          .setDescription('Eventos da Comunidade')
+          .setDescription('🎄 Eventos da Comunidade ❄️')
       )
     );
   }
