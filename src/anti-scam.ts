@@ -1,5 +1,5 @@
 import {DatabaseSync} from 'node:sqlite';
-import {ChannelType,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
+import {AttachmentBuilder,ChannelType,ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,MessageFlags,PermissionFlagsBits as P,SeparatorBuilder,SeparatorSpacingSize,TextDisplayBuilder,escapeMarkdown} from 'discord.js';
 import type {Message,GuildMember} from 'discord.js';
 import {RuleError} from './economy.ts';
 import {ownerFor,requireNyvoxOwner} from './owners.ts';
@@ -9,6 +9,28 @@ const snowflake=/^\d{17,20}$/;
 const noMentions={parse:[] as [],repliedUser:false};
 const LEGACY_WARNING='**Canal anti-scam — não envie mensagens.**\nQualquer mensagem de um membro comum neste canal resulta em expulsão automática do servidor (kick). Este canal não é destinado a conversas ou denúncias.';
 export const ANTI_SCAM_WARNING='# 🛡️ SISTEMA ANTI-SCAM\n**⚠️ ATENÇÃO — NÃO ENVIE MENSAGENS NESTE CANAL.**\n\nEste canal é reservado ao sistema de proteção da comunidade contra mensagens automatizadas e tentativas de golpe.\n\n## Como funciona?\n• Qualquer mensagem, link, imagem ou arquivo enviado por um membro comum resulta em **expulsão automática (kick)**.\n• A regra vale mesmo para mensagens de teste ou enviadas por engano.\n• Bots, donos e moderadores autorizados são isentos.\n\n## Precisa de ajuda?\nUse os canais apropriados de suporte ou entre em contato com a equipe. Não utilize este canal para denúncias ou conversas.\n\n-# Nyvox • Proteção automática do servidor';
+async function antiScamPanel(m:Message<true>){
+ const attachment=m.attachments.first();
+ const files:AttachmentBuilder[]=[];
+ let imageName:string|undefined;
+ if(attachment){
+  if(m.attachments.size!==1||attachment.size>4*1024*1024||!/\\.(png|jpe?g|gif|webp)$/i.test(attachment.name??''))throw new RuleError('Anexe somente uma imagem PNG, JPG, GIF ou WEBP de até 4 MB.');
+  const url=new URL(attachment.url);
+  if(url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname))throw new RuleError('A imagem precisa ser anexada diretamente ao Discord.');
+  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw new RuleError('Não foi possível baixar a imagem anexada.');
+  const data=Buffer.from(await response.arrayBuffer());
+  if(!data.length||data.length>4*1024*1024)throw new RuleError('A imagem deve ter no máximo 4 MB.');
+  imageName='anti-scam.'+(/\\.(png|jpe?g|gif|webp)$/i.exec(attachment.name??'')?.[1].toLowerCase()??'png');
+  files.push(new AttachmentBuilder(data,{name:imageName}));
+ }
+ const panel=new ContainerBuilder();
+ if(imageName)panel.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+imageName).setDescription('Painel Anti Scam')));
+ panel.addTextDisplayComponents(new TextDisplayBuilder().setContent(ANTI_SCAM_WARNING))
+  .addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small))
+  .addTextDisplayComponents(new TextDisplayBuilder().setContent('-# Nyvox • Proteção automática do servidor'));
+ return {components:[panel],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
+}
 export function kickNotice(id:string,username:string){
  return '## 🛡️ Expulsão automática\n<@'+id+'> ('+escapeMarkdown(username).slice(0,100)+') foi expulso do servidor.\n**Motivo:** envio de mensagem no canal anti-scam.\n**Ação:** Kick realizado com sucesso.\n-# Nyvox • Sistema anti-scam';
 }
@@ -65,10 +87,10 @@ export async function antiScamCommand(m:Message<true>,store:AntiScamStore){
     const recent=await channel.messages.fetch({limit:50}).catch(()=>null);
     const warning=recent?.find(msg=>msg.author.id===me.id&&(msg.content===LEGACY_WARNING||msg.content===ANTI_SCAM_WARNING));
     if(warning)await warning.edit({content:ANTI_SCAM_WARNING,allowedMentions:noMentions});
-    else await channel.send({content:ANTI_SCAM_WARNING,allowedMentions:noMentions});
+    else await channel.send(await antiScamPanel(m));
     await commandReply(m,{content:'Aviso anti-scam atualizado em <#'+channel.id+'>. A proteção continua ativa.',allowedMentions:noMentions});return true;
    }
-   await channel.send({content:ANTI_SCAM_WARNING,allowedMentions:noMentions});
+   await channel.send(await antiScamPanel(m));
    store.set(guild.id,channel.id);
    if(previous){const old=await guild.channels.fetch(previous).catch(()=>null);if(old?.type===ChannelType.GuildText)await old.send({content:'**Anti-scam desativado neste canal.** A proteção foi movida.',allowedMentions:noMentions}).catch(()=>{});}
    await commandReply(m,{content:'Anti-scam ativado em <#'+channel.id+'>. Membros comuns que enviarem mensagens serão expulsos. Bots e equipe com permissões administrativas ficam isentos.',allowedMentions:noMentions});
