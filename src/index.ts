@@ -83,7 +83,7 @@ import {
 } from './views.ts';
 import { serverInteraction, serverPanelPayload } from './server-tools.ts';
 import { microbitPanel, microbitInteraction } from './microbit.ts';
-import { automationPanel, automationInteraction } from './automation.ts';
+import { automationPanel, automationInteraction, automationMemberJoin, automationMessage } from './automation.ts';
 import { cloudPanel, cloudInteraction } from './cloud.ts';
 import { richPanel, richInteraction } from './rich.ts';
 import { appBuilderPanel, appBuilderInteraction } from './app-builder.ts';
@@ -372,6 +372,8 @@ onClientReady(client, async (c) => {
     );
   }
 });
+
+client.on(Events.GuildMemberAdd, async (member) => { await automationMemberJoin(member); });
 
 const managementBusy = new Set<string>();
 
@@ -1297,6 +1299,11 @@ client.on(Events.MessageCreate, async (m) => {
     if (await guard.filter(m)) return;
   } catch {
     console.warn('Nyvox Guard: falha ao verificar mensagem.');
+  }
+  try {
+    await automationMessage(m);
+  } catch {
+    console.warn('Automation Builder: falha ao processar mensagem.');
   }
   try {
     staffRank.observe(m);
