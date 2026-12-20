@@ -193,9 +193,9 @@ export async function extensionFinderInteraction(
     if (!repos.length) {
       const empty = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent('## Nenhuma extensão encontrada\nNão encontramos repositórios correspondentes. Tente outros termos, como “discord.js moderation”.'));
       empty.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(SEARCH_AGAIN_ID).setLabel('Nova pesquisa').setStyle(ButtonStyle.Secondary)));
-      await interaction.editReply({ components: [empty] });
+      await interaction.editReply({ components: [empty], allowedMentions: { parse: [] } });
     } else {
-      await interaction.editReply(resultsPanel(query, repos));
+      await interaction.editReply({ ...resultsPanel(query, repos), allowedMentions: { parse: [] } });
     }
     return true;
   } catch (error) {
@@ -203,7 +203,7 @@ export async function extensionFinderInteraction(
     if (interaction.deferred || interaction.replied) {
       const panel = new ContainerBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent('## Extension Finder\n' + message));
       panel.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(SEARCH_AGAIN_ID).setLabel('Tentar novamente').setStyle(ButtonStyle.Secondary)));
-      await interaction.editReply({ components: [panel] }).catch(() => {});
+      await interaction.editReply({ components: [panel], allowedMentions: { parse: [] } }).catch(() => {});
     } else {
       await interaction.reply({ content: message, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } }).catch(() => {});
     }
