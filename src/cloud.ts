@@ -14,8 +14,8 @@ const isKind=(v:string):v is Kind=>Object.hasOwn(CLOUD_TYPES,v);
 const ROOT='https://laplace.fadehost.com';
 const link=(label:string,url:string)=>new ButtonBuilder().setLabel(label).setStyle(ButtonStyle.Link).setURL(url);
 const button=(action:string,label:string,primary=false)=>new ButtonBuilder().setCustomId('nyvox:cloud:'+action).setLabel(label).setStyle(primary?ButtonStyle.Primary:ButtonStyle.Secondary);
-export function cloudPanel(allowBanner=true){
- const {container,files}=panelHeader('cloud','Nyvox Cloud',undefined,allowBanner);
+export function cloudPanel(allowBanner=true,customBanner?:{name:string;attachment:Buffer}){
+ const {container,files}=panelHeader('cloud','Nyvox Cloud',undefined,allowBanner,customBanner);
  container.addTextDisplayComponents(panelText('Hospede e gerencie projetos.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Serviços**\n'+Object.values(CLOUD_TYPES).map(x=>'**'+x.label+'** — '+x.description).join('\n'))).addTextDisplayComponents(panelText('-# Hospedagem por provedores externos, na sua própria conta.')).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(button('create','Criar projeto',true),button('projects','Meus projetos'),button('status','Status')));
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
