@@ -199,7 +199,7 @@ export function buildEventsPanel(bannerUrl?: string): ContainerBuilder {
 }
 
 function buildPendingOrderCard(order: EventOrder): ContainerBuilder {
-  const container = new ContainerBuilder().addTextDisplayComponents(
+  const container = new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
     new TextDisplayBuilder().setContent(
       [
         `### Pedido #${order.id} · ${order.title}`,
@@ -262,7 +262,7 @@ export async function handleEventsPrefix(message: Message): Promise<boolean> {
     state.pendingChannelId = message.channel.id;
     saveState(state);
 
-    const painel = new ContainerBuilder().addTextDisplayComponents(
+    const painel = new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
           '### Canal de Pedidos Pendentes',
@@ -408,7 +408,7 @@ export async function handleEventsButton(interaction: ButtonInteraction): Promis
             .join('\n')
         : 'Você ainda não enviou nenhum pedido de evento.';
 
-    const replyContainer = new ContainerBuilder().addTextDisplayComponents(
+    const replyContainer = new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         ['### Meus Pedidos de Evento', body].join('\n')
       )
