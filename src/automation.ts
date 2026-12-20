@@ -100,8 +100,8 @@ export async function automationInteraction(i:ButtonInteraction|StringSelectMenu
   }
   if(i.isButton()&&(action==='toggle'||action==='delete')&&actor===i.user.id&&p[4]){
    const rule=getRule(p[4],i.guildId);if(!rule)throw new RuleError('Automação não encontrada.');
-   if(action==='delete'){db.prepare('DELETE FROM automation_rules WHERE id=? AND guild_id=?').run(rule.id,i.guildId);await i.update({content:'Automação excluída.',components:[],allowedMentions:{parse:[]}});}
-   else{db.prepare('UPDATE automation_rules SET enabled=? WHERE id=? AND guild_id=?').run(rule.enabled?0:1,rule.id,i.guildId);await i.update({content:rule.enabled?'Automação pausada.':'Automação ativada.',components:[],allowedMentions:{parse:[]}});}
+   if(action==='delete'){db.prepare('DELETE FROM automation_rules WHERE id=? AND guild_id=?').run(rule.id,i.guildId);const panel=privateTextPanel({content:'Automação excluída.'});await i.update({components:panel.components,flags:MessageFlags.IsComponentsV2,allowedMentions:{parse:[]}});}
+   else{db.prepare('UPDATE automation_rules SET enabled=? WHERE id=? AND guild_id=?').run(rule.enabled?0:1,rule.id,i.guildId);const panel=privateTextPanel({content:rule.enabled?'Automação pausada.':'Automação ativada.'});await i.update({components:panel.components,flags:MessageFlags.IsComponentsV2,allowedMentions:{parse:[]}});}
    return true;
   }
   throw new RuleError('Ação inválida ou sessão diferente do usuário.');
