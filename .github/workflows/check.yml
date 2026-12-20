@@ -16,11 +16,11 @@ jobs:
           node-version: '24'
       - run: npm ci --no-audit --no-fund
       - run: npm run check
-      - run: zip -qr nyvox-completo.zip . -x '.git/*' 'node_modules/*' '.env' '.env.local' '.env.production' 'nyvox-completo.zip' 'data/*.sqlite' 'data/*.db'
+      - run: zip -qr /tmp/nyvox-completo.zip . -x '.git/*' 'node_modules/*' '.env' '.env.local' '.env.production' 'data/*.sqlite' 'data/*.db'
       - uses: actions/upload-artifact@v4
         with:
           name: nyvox-completo
-          path: nyvox-completo.zip
+          path: /tmp/nyvox-completo.zip
           if-no-files-found: error
           retention-days: 7
 
