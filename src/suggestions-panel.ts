@@ -120,7 +120,7 @@ export function buildSuggestionsPanel(bannerUrl?: string): ContainerBuilder {
       new MediaGalleryBuilder().addItems(
         new MediaGalleryItemBuilder()
           .setURL(bannerUrl)
-          .setDescription('Sugestões da Comunidade')
+          .setDescription('🎄 Sugestões da Comunidade ❄️')
       )
     );
   }
