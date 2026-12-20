@@ -12,6 +12,7 @@ import {
   TextDisplayBuilder,
 } from 'discord.js';
 import {ownerFor} from './owners.ts';
+import {protectedMember} from './anti-scam.ts';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
@@ -154,7 +155,7 @@ export async function handleHoneypotMessage(message: Message): Promise<boolean> 
   if (!state.channelId || message.channelId !== state.channelId) return false;
 
   const member = await message.guild.members.fetch({ user: message.author.id, force: true }).catch(() => null);
-  if (!member || member.permissions.has(PermissionFlagsBits.Administrator) || ownerFor(member.id)) return false;
+  if (!member || protectedMember(member)) return false;
 
   try {
     if (!member.kickable) {
