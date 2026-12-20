@@ -358,7 +358,7 @@ export async function handlePanelsHubButton(
   interaction: ButtonInteraction
 ): Promise<boolean> {
   const { customId } = interaction;
-  if (customId === HUB_BTN_IDS.extensions) return extensionFinderInteraction(interaction);
+  if (customId === HUB_BTN_IDS.extensions || customId === 'panels_hub:extensions:search') return extensionFinderInteraction(interaction);
   if (!isOwner(interaction.user.id)) {
     await interaction.reply({ content: 'Este painel é exclusivo do proprietário do Nyvox.', flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
     return true;
