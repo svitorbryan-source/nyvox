@@ -9,9 +9,10 @@ export function panelArtwork(kind:Artwork):{name:string;attachment:Buffer}|undef
  }
  return undefined;
 }
-export function panelHeader(kind:Artwork,title:string,thumbnail?:string,allowBanner=true){
+export type PanelBanner={name:string;attachment:Buffer};
+export function panelHeader(kind:Artwork,title:string,thumbnail?:string,allowBanner=true,customBanner?:PanelBanner){
  const container=new ContainerBuilder();
- const file=allowBanner?panelArtwork(kind):undefined;
+ const file=customBanner??(allowBanner?panelArtwork(kind):undefined);
  if(file)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription(title)));
  const heading=new TextDisplayBuilder().setContent('## '+escapeMarkdown(title));
  if(thumbnail)container.addSectionComponents(new SectionBuilder().addTextDisplayComponents(heading).setThumbnailAccessory(new ThumbnailBuilder().setURL(thumbnail)));
