@@ -36,11 +36,11 @@ export class VoicePanelStore{
  remove(g:string,c:string){this.db.prepare('DELETE FROM nyvox_temp_rooms WHERE guild=? AND channel=?').run(g,c);}
 }
 export function rankPanel(rows:{id:string;name:string;avatar:string;ms:number}[],now=Date.now(),art=false,retainedName?:string,uploaded?:AttachmentBuilder){
- const c=new ContainerBuilder();
+ const c=new ContainerBuilder().setAccentColor(0xb91c1c);
  const file=uploaded??(art&&!retainedName?panelArtwork('geral'):undefined),name=retainedName??file?.name;
  if(name)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+name).setDescription('Nyvox')));
 
- c.addTextDisplayComponents(panelText('## 🎧 Call Rank\nNyvox • Top 10 por tempo em call\n\n**'+rows.length+' participantes exibidos** • Atualizado <t:'+Math.floor(now/1000)+':R>')).addSeparatorComponents(panelSeparator());
+ c.addTextDisplayComponents(panelText('## 🎄 🎧 Call Rank\nNyvox • Top 10 por tempo em call\n\n**'+rows.length+' participantes exibidos** • Atualizado <t:'+Math.floor(now/1000)+':R>')).addSeparatorComponents(panelSeparator());
  for(const [i,r] of rows.slice(0,10).entries())c.addSectionComponents(new SectionBuilder().addTextDisplayComponents(panelText('**'+(['🥇','🥈','🥉'][i]??'#'+String(i+1).padStart(2,'0'))+' '+safe(r.name)+'**\n<@'+r.id+'>\nTempo acumulado: **'+clock(r.ms)+'**')).setThumbnailAccessory(new ThumbnailBuilder().setURL(r.avatar)));
  if(!rows.length)c.addTextDisplayComponents(panelText('Nenhum tempo contabilizado ainda.'));
  c.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Atualizado a cada 5 minutos. Conta a presença em calls de voz acessíveis ao membro enquanto o bot está online, inclusive sessões abertas. Para sair do ranking e apagar seu tempo, use .rankvoice sair; para voltar, .rankvoice entrar.'));
