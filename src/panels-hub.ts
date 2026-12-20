@@ -39,10 +39,8 @@ const HUB_DATA_FILE = resolve(process.cwd(), 'data', 'vexora-hub.json');
 
 
 export const HUB_BTN_IDS = {
-  mediaStudio: 'panels_hub:btn:media_studio',
   microbit: 'panels_hub:btn:microbit',
   automation: 'panels_hub:btn:automation',
-  cloud: 'panels_hub:btn:cloud',
   createServer: 'panels_hub:btn:create_server',
 } as const;
 
@@ -220,11 +218,9 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
       new TextDisplayBuilder().setContent(
         [
           '### Painéis disponíveis',
-          '**1. Media Studio ·** Editor de Vídeo, Editor de Imagem, Gerar Prompt e QR Code.',
-          '**2. Microbit ·** Painel de ferramentas Microbit.',
-          '**3. Automation Builder ·** Criação e gerenciamento de automações.',
-          '**4. Cloud ·** Ferramentas de gerenciamento Cloud.',
-          '**5. Criar Servidor ·** Configuração e criação de estruturas para servidores Discord.',
+          '**1. Microbit ·** Ferramentas e projetos para micro:bit.',
+          '**2. Criar Servidor ·** Monte servidores Discord com modelos prontos ou personalização manual, sem IA.',
+          '**3. Automation Builder ·** Criação e gerenciamento de automações.'
         ].join('\n')
       )
     )
@@ -236,25 +232,17 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
     .addActionRowComponents(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
-          .setCustomId(HUB_BTN_IDS.mediaStudio)
-          .setLabel('Media Studio')
-          .setStyle(ButtonStyle.Primary),
-        new ButtonBuilder()
           .setCustomId(HUB_BTN_IDS.microbit)
           .setLabel('Microbit')
-          .setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder()
-          .setCustomId(HUB_BTN_IDS.automation)
-          .setLabel('Automation Builder')
-          .setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder()
-          .setCustomId(HUB_BTN_IDS.cloud)
-          .setLabel('Cloud')
-          .setStyle(ButtonStyle.Secondary),
+          .setStyle(ButtonStyle.Primary),
         new ButtonBuilder()
           .setCustomId(HUB_BTN_IDS.createServer)
           .setLabel('Criar Servidor')
-          .setStyle(ButtonStyle.Success)
+          .setStyle(ButtonStyle.Success),
+        new ButtonBuilder()
+          .setCustomId(HUB_BTN_IDS.automation)
+          .setLabel('Automation Builder')
+          .setStyle(ButtonStyle.Secondary)
       )
     )
     .addSeparatorComponents(
