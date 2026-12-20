@@ -42,8 +42,8 @@ export class StaffRankStore{
  }
 }
 export function staffRankView(rows:StaffRankRow[]){
- const c=new ContainerBuilder();
- c.addTextDisplayComponents(panelText('## 🏆 Ranking da Staff — Geral\nAtualizado automaticamente a cada 10 minutos.')).addSeparatorComponents(panelSeparator());
+ const c=new ContainerBuilder().setAccentColor(0xb91c1c);
+ c.addTextDisplayComponents(panelText('## 🎄 🏆 Ranking da Staff — Geral\n❄️ Atualizado automaticamente a cada 10 minutos.')).addSeparatorComponents(panelSeparator());
  const medals=['🥇','🥈','🥉'];
  if(!rows.length)c.addTextDisplayComponents(panelText('Ainda não há atividades registradas para a equipe.'));
  else c.addTextDisplayComponents(panelText(rows.slice(0,10).map((r,i)=>(medals[i]??'#'+(i+1))+' | <@'+r.member+'>\n**'+r.points+' Pontos**\n'+'\x60'+r.messages+' msgs | '+r.tickets+' tickets | '+r.punishments+' punições\x60').join('\n\n')));
