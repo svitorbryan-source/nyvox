@@ -113,7 +113,7 @@ export function restoreSuggestionsPanelLocation(channelId: string, messageId: st
 }
 
 export function buildSuggestionsPanel(bannerUrl?: string): ContainerBuilder {
-  const container = new ContainerBuilder();
+  const container = new ContainerBuilder().setAccentColor(0xb91c1c);
 
   if (bannerUrl) {
     container.addMediaGalleryComponents(
@@ -129,8 +129,8 @@ export function buildSuggestionsPanel(bannerUrl?: string): ContainerBuilder {
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
-          '## Sugestões da Comunidade',
-          'Envie ideias objetivas para melhorar o servidor e o bot.',
+          '## 🎄 Sugestões da Comunidade',
+          '❄️ Envie ideias objetivas para melhorar o servidor e o bot. 🎁',
         ].join('\n')
       )
     )
