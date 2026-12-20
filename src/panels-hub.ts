@@ -192,7 +192,7 @@ async function generateQrPngBuffer(opts: {
 let state: PanelsHubState = loadState();
 
 export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
-  const container = new ContainerBuilder();
+  const container = new ContainerBuilder().setAccentColor(0xb91c1c);
 
   if (bannerUrl) {
     container.addMediaGalleryComponents(
@@ -208,8 +208,8 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
-          '## Painéis',
-          'Central de acesso aos painéis e ferramentas do Nyvox.',
+          '## 🎄 Painéis de Natal',
+          '❄️ Central de acesso aos painéis e ferramentas do Nyvox. 🎁',
         ].join('\n')
       )
     )
@@ -221,7 +221,7 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
-          '### Painéis disponíveis',
+          '### 🎅 Painéis disponíveis',
           '**1. Microbit ·** Ferramentas e projetos para micro:bit.',
           '**2. Criar Servidor ·** Monte servidores Discord com modelos prontos ou personalização manual, sem IA.',
           '**3. Automation Builder ·** Criação e gerenciamento de automações.',
@@ -238,19 +238,19 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
           .setCustomId(HUB_BTN_IDS.microbit)
-          .setLabel('Microbit')
+          .setLabel('🎄 Microbit')
           .setStyle(ButtonStyle.Primary),
         new ButtonBuilder()
           .setCustomId(HUB_BTN_IDS.createServer)
-          .setLabel('Criar Servidor')
+          .setLabel('🎁 Criar Servidor')
           .setStyle(ButtonStyle.Success),
         new ButtonBuilder()
           .setCustomId(HUB_BTN_IDS.automation)
-          .setLabel('Automation Builder')
+          .setLabel('❄️ Automation Builder')
           .setStyle(ButtonStyle.Secondary),
         new ButtonBuilder()
           .setCustomId(HUB_BTN_IDS.extensions)
-          .setLabel('Extension Finder')
+          .setLabel('🔎 Extension Finder')
           .setStyle(ButtonStyle.Secondary)
       )
     )
@@ -261,13 +261,13 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        '-# Painéis oficiais do Nyvox. Selecione uma opção abaixo para abrir a ferramenta.'
+        '-# 🎄 Painéis oficiais do Nyvox • Edição de Natal ❄️ Selecione uma opção abaixo para abrir a ferramenta.'
       )
     );
 }
 
 function buildMediaStudioMenu(): ContainerBuilder {
-  return new ContainerBuilder()
+  return new ContainerBuilder().setAccentColor(0xb91c1c)
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
@@ -546,7 +546,7 @@ export async function handlePanelsHubModal(
       `**Especificações e roteiro:**\n${specs}`,
     ].join('\n\n');
 
-    const container = new ContainerBuilder().addTextDisplayComponents(
+    const container = new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
       new TextDisplayBuilder().setContent(briefing)
     );
 
@@ -566,7 +566,7 @@ export async function handlePanelsHubModal(
       `**Composição e ajustes:**\n${specs}`,
     ].join('\n\n');
 
-    const container = new ContainerBuilder().addTextDisplayComponents(
+    const container = new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
       new TextDisplayBuilder().setContent(briefing)
     );
 
@@ -587,7 +587,7 @@ export async function handlePanelsHubModal(
       'Responda de forma clara, estruturada, com exemplos práticos, boas práticas e tratamento de erros.',
     ].join('\n\n');
 
-    const container = new ContainerBuilder().addTextDisplayComponents(
+    const container = new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         `### Prompt Gerado\n**Tema:** ${tema}\n\n\`\`\`text\n${promptText}\n\`\`\``
       )
@@ -637,7 +637,7 @@ export async function handlePanelsHubModal(
         : '**Tipo:** padrão',
     ].join('\n');
 
-    const container = new ContainerBuilder()
+    const container = new ContainerBuilder().setAccentColor(0xb91c1c)
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(details))
       .addMediaGalleryComponents(
         new MediaGalleryBuilder().addItems(

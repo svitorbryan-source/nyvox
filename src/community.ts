@@ -27,7 +27,7 @@ export function communityPanel(kind:Kind,allowBanner=true){
  if(kind==='showcase')container.addTextDisplayComponents(panelText('### ✦ Explore e compartilhe\n**01 ·** Divulgue seu projeto original ou autorizado.\n**02 ·** Escolha uma categoria e adicione descrição, link e imagem.\n**03 ·** Descubra criações e apoie outros membros.')).addActionRowComponents(row(button('open:showcase','Divulgar projeto',ButtonStyle.Primary),button('browse:showcase','Ver publicações'))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Sem spam, golpes ou conteúdo impróprio. Links são enviados pelos membros; verifique antes de acessar.'));
  if(kind==='sugestoes')container.addTextDisplayComponents(panelText('### ✦ Da ideia à decisão\n**01 ·** Envie uma sugestão objetiva.\n**02 ·** A comunidade vota a favor ou contra.\n**03 ·** Os donos analisam a proposta e registram a decisão.')).addActionRowComponents(row(button('open:sugestoes','Enviar sugestão',ButtonStyle.Primary),button('browse:sugestoes','Ver sugestões'))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Um voto por membro. Sem ofensas, flood, dados pessoais ou propostas repetidas.'));
  if(kind==='eventos')container.addTextDisplayComponents(panelText('### ✦ Eventos da comunidade\n**Solicite** um evento ou sorteio, descreva sua ideia e o prêmio.\n**Acompanhe** a análise dos donos e receba a decisão por DM.\n**Participe** dos eventos aprovados e dos quizzes automáticos.')).addActionRowComponents(eventRequestButtons()).addActionRowComponents(row(button('active','Eventos ativos',ButtonStyle.Secondary),button('agenda','Consultar agenda'))).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('-# Participação gratuita. Sem spam, automação ou abuso de recompensas.'));
- container.addTextDisplayComponents(panelText('-# VEXORA / NYVOX'));
+ container.addTextDisplayComponents(panelText('-# 🎄 VEXORA / NYVOX • Edição de Natal ❄️'));
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 function field(id:string,label:string,max:number,required=true,long=false,placeholder?:string){
@@ -41,10 +41,10 @@ export function communityModal(kind:'showcase'|'sugestoes',actor:string,panel:st
  return modal;
 }
 export function communityPost(p:Post,count:{up:number;down:number;total:number},now=Date.now()){
- const c=new ContainerBuilder();
+ const c=new ContainerBuilder().setAccentColor(0xb91c1c);
  const text=escapeMarkdown(p.title),body=escapeMarkdown(p.body);
  const open=p.status==='open'&&(p.kind!=='eventos'||p.expires>now);
- c.addTextDisplayComponents(panelText('-# VEXORA / '+(p.kind==='showcase'?'SHOWCASE':p.kind==='sugestoes'?'SUGESTÕES':'EVENTOS')+'\n## '+text));
+ c.addTextDisplayComponents(panelText('-# 🎄 VEXORA / '+(p.kind==='showcase'?'SHOWCASE':p.kind==='sugestoes'?'SUGESTÕES':'EVENTOS')+'\n## '+text));
  if(p.kind==='eventos'){
   const answers=JSON.parse(p.options) as string[];
   c.addTextDisplayComponents(panelText(body+'\n\n'+answers.map((v,n)=>String.fromCharCode(65+n)+'. '+escapeMarkdown(v)).join('\n')+'\n\n**Recompensa:** '+p.reward+' moedas virtuais\n**Participantes:** '+count.total+'\n**Encerra:** <t:'+Math.floor(p.expires/1000)+':R>'));

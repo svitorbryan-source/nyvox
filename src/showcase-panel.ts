@@ -107,14 +107,14 @@ export function restoreShowcasePanelLocation(channelId: string, messageId: strin
 }
 
 export function buildShowcasePanel(bannerUrl?: string): ContainerBuilder {
-  const container = new ContainerBuilder();
+  const container = new ContainerBuilder().setAccentColor(0xb91c1c);
 
   if (bannerUrl) {
     container.addMediaGalleryComponents(
       new MediaGalleryBuilder().addItems(
         new MediaGalleryItemBuilder()
           .setURL(bannerUrl)
-          .setDescription('Showcase da Comunidade')
+          .setDescription('🎄 Showcase da Comunidade ❄️')
       )
     );
   }
@@ -123,8 +123,8 @@ export function buildShowcasePanel(bannerUrl?: string): ContainerBuilder {
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
-          '## Showcase',
-          'Divulgue projetos reais criados pela comunidade com descrição objetiva e link válido.',
+          '## 🎄 Showcase',
+          '❄️ Divulgue projetos reais criados pela comunidade com descrição objetiva e link válido. 🎁',
         ].join('\n')
       )
     )
@@ -173,7 +173,7 @@ export function buildShowcasePanel(bannerUrl?: string): ContainerBuilder {
 }
 
 function buildShowcaseCard(item: ShowcaseItem): ContainerBuilder {
-  return new ContainerBuilder().addTextDisplayComponents(
+  return new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
     new TextDisplayBuilder().setContent(
       [
         `### #${item.id} · ${item.name}`,

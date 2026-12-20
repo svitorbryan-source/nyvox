@@ -1,6 +1,6 @@
 import {ContainerBuilder,MediaGalleryBuilder,MediaGalleryItemBuilder,TextDisplayBuilder,SectionBuilder,ThumbnailBuilder,SeparatorBuilder,SeparatorSpacingSize,MessageFlags,escapeMarkdown} from 'discord.js';
 import {readFileSync} from 'node:fs';
-export const PANEL_COLOR=0xc4c4c4;
+export const PANEL_COLOR=0xb91c1c;
 export type Artwork='geral'|'recado'|'sorteio'|'ticket'|'changelog'|'microbit'|'server'|'automation'|'cloud'|'rich'|'appbuilder'|'showcase'|'sugestoes'|'eventos';
 export function panelArtwork(kind:Artwork):{name:string;attachment:Buffer}|undefined{
  const customDir=new URL('../data/community-banners/',import.meta.url);
@@ -11,12 +11,13 @@ export function panelArtwork(kind:Artwork):{name:string;attachment:Buffer}|undef
 }
 export type PanelBanner={name:string;attachment:Buffer};
 export function panelHeader(kind:Artwork,title:string,thumbnail?:string,allowBanner=true,customBanner?:PanelBanner){
- const container=new ContainerBuilder();
+ const container=new ContainerBuilder().setAccentColor(0xb91c1c);
  const file=customBanner??(allowBanner?panelArtwork(kind):undefined);
  if(file)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription(title)));
- const heading=new TextDisplayBuilder().setContent('## '+escapeMarkdown(title));
+ const heading=new TextDisplayBuilder().setContent('## 🎄 '+escapeMarkdown(title));
  if(thumbnail)container.addSectionComponents(new SectionBuilder().addTextDisplayComponents(heading).setThumbnailAccessory(new ThumbnailBuilder().setURL(thumbnail)));
  else container.addTextDisplayComponents(heading);
+ container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(new TextDisplayBuilder().setContent('-# ❄️ Edição de Natal • Nyvox 🎁'));
  return {container,files:file?[file]:[]};
 }
 export function panelSeparator(){return new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);}
