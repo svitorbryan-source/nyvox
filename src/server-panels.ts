@@ -117,7 +117,7 @@ export function staffRulesPanel(files:StaffMedia[]=[]){
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 async function attachedVideos(m:Message<true>){
- const videos=[...m.attachments.values()].filter(a=>/\\.(mp4|webm)$/i.test(a.name??''));
+ const videos=[...m.attachments.values()].filter(a=>/\.(mp4|webm)$/i.test(a.name??''));
  if(videos.length>2||videos.some(a=>a.size>25*1024*1024))throw new RuleError('Anexe até 2 vídeos MP4 ou WEBM, com no máximo 25 MB cada.');
  const files:{name:string;attachment:Buffer}[]=[];
  for(const a of videos){
@@ -128,7 +128,7 @@ async function attachedVideos(m:Message<true>){
   const reader=response.body.getReader(),parts:Buffer[]=[];let size=0;
   try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>25*1024*1024){await reader.cancel();throw new RuleError('Cada vídeo deve ter no máximo 25 MB.');}parts.push(Buffer.from(value));}}finally{reader.releaseLock();}
   const data=Buffer.concat(parts),mp4=data.length>=12&&data.subarray(4,8).toString('ascii')==='ftyp',webm=data.length>=4&&data.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3]));
-  const ext=/\\.([^.]+)$/.exec(a.name??'')?.[1].toLowerCase();
+  const ext=/\.([^.]+)$/.exec(a.name??'')?.[1].toLowerCase();
   if((ext==='mp4'&&!mp4)||(ext==='webm'&&!webm))throw new RuleError('O conteúdo do vídeo não corresponde à extensão MP4 ou WEBM.');
   files.push({name:'nyvox-video-'+(files.length+1)+'.'+ext,attachment:data});
  }
