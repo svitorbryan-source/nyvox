@@ -267,7 +267,7 @@ export function buildPanelsHub(bannerUrl?: string): ContainerBuilder {
 }
 
 function buildMediaStudioMenu(): ContainerBuilder {
-  return new ContainerBuilder()
+  return new ContainerBuilder().setAccentColor(0xb91c1c)
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
@@ -546,7 +546,7 @@ export async function handlePanelsHubModal(
       `**Especificações e roteiro:**\n${specs}`,
     ].join('\n\n');
 
-    const container = new ContainerBuilder().addTextDisplayComponents(
+    const container = new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
       new TextDisplayBuilder().setContent(briefing)
     );
 
@@ -566,7 +566,7 @@ export async function handlePanelsHubModal(
       `**Composição e ajustes:**\n${specs}`,
     ].join('\n\n');
 
-    const container = new ContainerBuilder().addTextDisplayComponents(
+    const container = new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
       new TextDisplayBuilder().setContent(briefing)
     );
 
@@ -587,7 +587,7 @@ export async function handlePanelsHubModal(
       'Responda de forma clara, estruturada, com exemplos práticos, boas práticas e tratamento de erros.',
     ].join('\n\n');
 
-    const container = new ContainerBuilder().addTextDisplayComponents(
+    const container = new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         `### Prompt Gerado\n**Tema:** ${tema}\n\n\`\`\`text\n${promptText}\n\`\`\``
       )
@@ -637,7 +637,7 @@ export async function handlePanelsHubModal(
         : '**Tipo:** padrão',
     ].join('\n');
 
-    const container = new ContainerBuilder()
+    const container = new ContainerBuilder().setAccentColor(0xb91c1c)
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(details))
       .addMediaGalleryComponents(
         new MediaGalleryBuilder().addItems(
