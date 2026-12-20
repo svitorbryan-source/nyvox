@@ -199,16 +199,16 @@ export async function refreshRecruitmentPanels(client:Client,store:RecruitmentSt
  return refreshed;
 }
 export function recruitmentPanel(destination:string,_enabled=true,gif?:Buffer){
- const c=new ContainerBuilder();
+ const c=new ContainerBuilder().setAccentColor(0xb91c1c);
  const format=gif?staffImageFormat(gif):undefined;
  const file=format?{name:'recrutamento-vexora.'+format,attachment:gif!}:undefined;
  const files=file?[file]:[];
  if(file)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription('Imagem do recrutamento')));
- c.addTextDisplayComponents(panelText('# RECRUTAMENTO | VEXORA™\n**Deseja fazer parte da nossa equipe como Helper?**')).addSeparatorComponents(panelSeparator())
- .addTextDisplayComponents(panelText('### Requisitos Básicos:\n• Ter no mínimo 15 anos.\n• Ter maturidade e ser ativo no servidor.\n• Conhecer as regras e ter vontade de aprender.\n• Ter disponibilidade de horário para ajudar a equipe.\n• Não possuir punições graves ativas no servidor.'))
+ c.addTextDisplayComponents(panelText('# 🎄 RECRUTAMENTO | VEXORA™\n**🎁 Deseja fazer parte da nossa equipe como Helper?**')).addSeparatorComponents(panelSeparator())
+ .addTextDisplayComponents(panelText('### ❄️ Requisitos Básicos:\n• Ter no mínimo 15 anos.\n• Ter maturidade e ser ativo no servidor.\n• Conhecer as regras e ter vontade de aprender.\n• Ter disponibilidade de horário para ajudar a equipe.\n• Não possuir punições graves ativas no servidor.'))
  .addSeparatorComponents(panelSeparator())
- .addTextDisplayComponents(panelText('**Clique no botão abaixo para fazer sua candidatura.**'))
- .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(prefix+'open:'+destination).setLabel('Fazer candidatura').setEmoji('📋').setStyle(ButtonStyle.Primary)));
+ .addTextDisplayComponents(panelText('**🎅 Clique no botão abaixo para fazer sua candidatura.**\n-# 🎄 Edição de Natal • Nyvox'))
+ .addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(prefix+'open:'+destination).setLabel('🎁 Fazer candidatura').setEmoji('📋').setStyle(ButtonStyle.Primary)));
  return {components:[c],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};
 }
 export const HELPER_QUESTIONS=[
