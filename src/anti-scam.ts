@@ -14,14 +14,14 @@ async function antiScamPanel(m:Message<true>){
  const files:AttachmentBuilder[]=[];
  let imageName:string|undefined;
  if(attachment){
-  if(m.attachments.size!==1||attachment.size>4*1024*1024||!/\\.(png|jpe?g|gif|webp)$/i.test(attachment.name??''))throw new RuleError('Anexe somente uma imagem PNG, JPG, GIF ou WEBP de até 4 MB.');
+  if(m.attachments.size!==1||attachment.size>4*1024*1024||!/\.(png|jpe?g|gif|webp)$/i.test(attachment.name??''))throw new RuleError('Anexe somente uma imagem PNG, JPG, GIF ou WEBP de até 4 MB.');
   const url=new URL(attachment.url);
   if(url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname))throw new RuleError('A imagem precisa ser anexada diretamente ao Discord.');
   const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw new RuleError('Não foi possível baixar a imagem anexada.');
   const data=Buffer.from(await response.arrayBuffer());
   if(!data.length||data.length>4*1024*1024)throw new RuleError('A imagem deve ter no máximo 4 MB.');
-  imageName='anti-scam.'+(/\\.(png|jpe?g|gif|webp)$/i.exec(attachment.name??'')?.[1].toLowerCase()??'png');
+  imageName='anti-scam.'+(/\.(png|jpe?g|gif|webp)$/i.exec(attachment.name??'')?.[1].toLowerCase()??'png');
   files.push(new AttachmentBuilder(data,{name:imageName}));
  }
  const panel=new ContainerBuilder();
@@ -81,12 +81,12 @@ export async function antiScamCommand(m:Message<true>,store:AntiScamStore){
    if(!channel||channel.type!==ChannelType.GuildText||channel.guildId!==guild.id)throw new RuleError('Escolha um canal de texto deste servidor.');
    const me=await guild.members.fetchMe();
    if(!me.permissions.has(P.KickMembers))throw new RuleError('Conceda ao Nyvox a permissão Expulsar membros.');
-   if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw new RuleError('O Nyvox precisa ver o canal, ler histórico e enviar mensagens.');
+   if(!channel.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory])||(m.attachments.size>0&&!channel.permissionsFor(me)?.has(P.AttachFiles)))throw new RuleError('O Nyvox precisa ver o canal, ler histórico e enviar mensagens; para imagens, também precisa de Anexar arquivos.');
    const previous=store.get(guild.id);
    if(previous===channel.id){
     const recent=await channel.messages.fetch({limit:50}).catch(()=>null);
     const warning=recent?.find(msg=>msg.author.id===me.id&&(msg.content===LEGACY_WARNING||msg.content===ANTI_SCAM_WARNING));
-    if(warning)await warning.edit({content:ANTI_SCAM_WARNING,allowedMentions:noMentions});
+    if(warning)await warning.edit({...await antiScamPanel(m),attachments:[]});
     else await channel.send(await antiScamPanel(m));
     await commandReply(m,{content:'Aviso anti-scam atualizado em <#'+channel.id+'>. A proteção continua ativa.',allowedMentions:noMentions});return true;
    }
