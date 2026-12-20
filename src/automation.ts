@@ -11,8 +11,8 @@ import { RuleError } from './economy.ts';
 type Trigger = 'member_join' | 'message_contains';
 type Action = 'add_role' | 'welcome_message' | 'keyword_reply';
 type Rule = { id:string; guild_id:string; owner_id:string; trigger:Trigger; action:Action; config:Record<string,string>; enabled:number; created_at:number };
-const DB_PATH=process.env.DATABASE_PATH?.trim() || './data/bot.sqlite';
-mkdirSync(dirname(DB_PATH),{recursive:true});
+let DB_PATH=process.env.DATABASE_PATH?.trim() || '/app/data/bot.sqlite';
+try{mkdirSync(dirname(DB_PATH),{recursive:true});}catch(error){const code=error&&typeof error==='object'&&'code' in error?String(error.code):'';if(process.env.DATABASE_PATH||code!=='EACCES')throw error;DB_PATH='./data/bot.sqlite';mkdirSync(dirname(DB_PATH),{recursive:true});}
 const db=new DatabaseSync(DB_PATH);
 db.exec(`CREATE TABLE IF NOT EXISTS automation_rules (
  id TEXT PRIMARY KEY, guild_id TEXT NOT NULL, owner_id TEXT NOT NULL,
