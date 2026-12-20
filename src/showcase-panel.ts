@@ -173,7 +173,7 @@ export function buildShowcasePanel(bannerUrl?: string): ContainerBuilder {
 }
 
 function buildShowcaseCard(item: ShowcaseItem): ContainerBuilder {
-  return new ContainerBuilder().addTextDisplayComponents(
+  return new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(
     new TextDisplayBuilder().setContent(
       [
         `### #${item.id} · ${item.name}`,
