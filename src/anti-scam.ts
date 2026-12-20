@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {ChannelType,PermissionFlagsBits as P,escapeMarkdown} from 'discord.js';
 import type {Message,GuildMember} from 'discord.js';
 import {RuleError} from './economy.ts';
-import {ownerFor} from './owners.ts';
+import {ownerFor,requireNyvoxOwner} from './owners.ts';
 import {commandReply} from './command-cleanup.ts';
 
 const snowflake=/^\d{17,20}$/;
@@ -43,7 +43,7 @@ export async function antiScamCommand(m:Message<true>,store:AntiScamStore){
  if(!/^\.antiscam(?:\s|$)/i.test(m.content.trim()))return false;
  const guild=m.guild;
  try{
-  if(!m.member?.permissions.has([P.ManageGuild,P.KickMembers]))throw new RuleError('Você precisa de Gerenciar servidor e Expulsar membros.');
+  requireNyvoxOwner(m.author.id);
   const command=parseAntiScam(m.content);if(!command)return false;
   if(command.action==='status'){const id=store.get(guild.id);await commandReply(m,{content:id?'Anti-scam ativo em <#'+id+'>. Mensagens de membros comuns causam kick.':'Anti-scam desativado.',allowedMentions:noMentions});return true;}
   if(configuring.has(guild.id))throw new RuleError('Outra configuração está em andamento.');
