@@ -129,7 +129,7 @@ export function getActiveEvents(): ActiveEventItem[] {
 }
 
 export function buildEventsPanel(bannerUrl?: string): ContainerBuilder {
-  const container = new ContainerBuilder();
+  const container = new ContainerBuilder().setAccentColor(0xb91c1c);
 
   if (bannerUrl) {
     container.addMediaGalleryComponents(
@@ -145,8 +145,8 @@ export function buildEventsPanel(bannerUrl?: string): ContainerBuilder {
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
-          '## Eventos da Comunidade',
-          'Participe de eventos, desafios e quizzes ou envie sua própria ideia de evento ou sorteio.',
+          '## 🎄 Eventos da Comunidade',
+          '❄️ Participe de eventos, desafios e quizzes ou envie sua própria ideia de evento ou sorteio. 🎁',
         ].join('\n')
       )
     )
