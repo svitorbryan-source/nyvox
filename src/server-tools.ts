@@ -25,11 +25,11 @@ export const MODELS={
 
 } satisfies Record<string,{name:string;emoji:string;description:string;structure:Structure}>;
 export function serverPanel(_mode:Mode){
- const e=embed('Server Builder','**Modelos prontos** — Estruturas por tema.\n**Personalizar** — Categorias, canais e cargos manualmente.\n**Sem IA:** o Nyvox cria somente os itens que você revisar e confirmar.');
+ const e=embed('🎄 Server Builder','**Modelos prontos** — Estruturas por tema.\n**Personalizar** — Categorias, canais e cargos manualmente.\n**Sem IA:** o Nyvox cria somente os itens que você revisar e confirmar.');
  return {embed:e,row:new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:server:open:build').setLabel('Modelos prontos').setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId('nyvox:server:open:custom').setLabel('Personalizar').setStyle(ButtonStyle.Secondary))};
 }
 export function serverPanelPayload(allowBanner=true,customBanner?:{name:string;attachment:Buffer}){
- const {container,files}=panelHeader('server','Server Builder',undefined,allowBanner,customBanner);
+ const {container,files}=panelHeader('server','🎄 Server Builder',undefined,allowBanner,customBanner);
  container.addTextDisplayComponents(panelText('Crie e personalize seu servidor.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Modelos prontos** — Estruturas por tema.\n**Personalizar** — Categorias, canais e cargos manualmente.\n**Sem IA:** revise a prévia e confirme antes da criação.')).addActionRowComponents(serverPanel('build').row);
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
