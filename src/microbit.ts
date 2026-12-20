@@ -7,8 +7,8 @@ import {projectJSON,aiAvailable} from './project-ai.ts';
 const MAKECODE='https://makecode.microbit.org/';
 const link=()=>new ButtonBuilder().setLabel('MakeCode').setStyle(ButtonStyle.Link).setURL(MAKECODE);
 const buttons=()=>new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:microbit:create').setLabel('Criar projeto').setStyle(ButtonStyle.Primary),new ButtonBuilder().setCustomId('nyvox:microbit:examples').setLabel('Exemplos').setStyle(ButtonStyle.Secondary),link());
-export function microbitPanel(allowBanner=true){
- const {container,files}=panelHeader('microbit','Micro Bit',undefined,allowBanner);
+export function microbitPanel(allowBanner=true,customBanner?:{name:string;attachment:Buffer}){
+ const {container,files}=panelHeader('microbit','Micro Bit',undefined,allowBanner,customBanner);
  container.addTextDisplayComponents(panelText('Crie projetos para micro:bit com IA.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Projetos**\nJogos, LEDs, sensores e automações.\n-# Sem vínculo escolar ou RA.')).addActionRowComponents(buttons());
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
