@@ -281,7 +281,7 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
    if(args)throw new RuleError('Use .regras sem argumentos e anexe a imagem na mesma mensagem.');
    const files=await attachedStaffMedia(m),videos=await attachedVideos(m);
    if(files.length>1)throw new RuleError('Anexe somente uma imagem ao painel de regras.');
-   if(files.length&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
+   if((files.length||videos.length)&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
    await c.send({...rulesPanel(files),nonce:m.id,enforceNonce:true});
    if(videos.length)await c.send({content:'Vídeos complementares das regras:',files:videos,allowedMentions:noMentions});
   }else{
@@ -314,7 +314,7 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
    if(uploadedFiles.length>1)throw new RuleError('Anexe somente uma imagem para o painel de vagas.');
    const uploaded=uploadedFiles[0]?.attachment;
    const gif=uploaded??store.banner(m.guildId);
-   if(gif&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
+   if((gif||videos.length)&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
    if(cfg?.channel===c.id){
     const old=await c.messages.fetch(cfg.message).catch(()=>null);
     if(old?.author.id===me.id){await old.edit({...recruitmentPanel(dest.id,enabled,gif),attachments:[]});if(videos.length)await c.send({content:'Vídeos complementares do recrutamento:',files:videos,allowedMentions:noMentions});store.configure(m.guildId,c.id,old.id,dest.id,enabled);if(uploaded)store.saveBanner(m.guildId,uploaded);await removeInvocation(m);return true;}
