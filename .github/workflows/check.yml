@@ -16,6 +16,13 @@ jobs:
           node-version: '24'
       - run: npm ci --no-audit --no-fund
       - run: npm run check
+      - run: zip -qr nyvox-completo.zip . -x '.git/*' 'node_modules/*' '.env' '.env.local' '.env.production' 'nyvox-completo.zip'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nyvox-completo
+          path: nyvox-completo.zip
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Check live upstream sources (read only)
         run: npm run check:live
