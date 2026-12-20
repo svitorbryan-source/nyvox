@@ -114,7 +114,7 @@ export function buildShowcasePanel(bannerUrl?: string): ContainerBuilder {
       new MediaGalleryBuilder().addItems(
         new MediaGalleryItemBuilder()
           .setURL(bannerUrl)
-          .setDescription('Showcase da Comunidade')
+          .setDescription('🎄 Showcase da Comunidade ❄️')
       )
     );
   }
