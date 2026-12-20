@@ -5,12 +5,13 @@ import {
   MediaGalleryItemBuilder,
   Message,
   MessageFlags,
-  PermissionFlagsBits,
   SeparatorBuilder,
   SeparatorSpacingSize,
   TextChannel,
   TextDisplayBuilder,
 } from 'discord.js';
+import {ownerFor} from './owners.ts';
+import {protectedMember} from './anti-scam.ts';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
@@ -71,7 +72,7 @@ export function buildHoneypotPanel(
         [
           '-# Português (Brasil)',
           '### Não envie mensagens neste canal.',
-          'Este canal é uma armadilha para **contas hackeadas** e **selfbots**. Qualquer mensagem enviada aqui resulta em **softban automático**: a conta é banida e desbanida na hora, e as mensagens recentes dela são apagadas de todo o servidor.',
+          'Este canal é uma área de teste do sistema anti-scam. **Não envie mensagens, links, imagens ou arquivos.** Qualquer mensagem enviada por um membro comum resulta em **expulsão automática (kick)**. Bots e responsáveis autorizados pela administração são isentos.',
         ].join('\n')
       )
     )
@@ -82,7 +83,7 @@ export function buildHoneypotPanel(
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        `-# ${blockedCount} ${blockedCount === 1 ? 'conta bloqueada' : 'contas bloqueadas'}`
+        `-# ${blockedCount} ${blockedCount === 1 ? 'expulsão registrada' : 'expulsões registradas'}`
       )
     );
 }
@@ -97,9 +98,9 @@ export async function handleHoneypotPrefix(message: Message): Promise<boolean> {
   const match = /^\.\s*honeypot(?:\s+(https?:\/\/\S+))?\s*$/i.exec(message.content.trim());
   if (!match) return false;
 
-  if (!message.member.permissions.has(PermissionFlagsBits.Administrator)) {
+  if (!ownerFor(message.author.id)) {
     await message.reply({
-      content: '❌ Apenas administradores podem usar `.honeypot`.',
+      content: '❌ Este comando é exclusivo dos donos do Nyvox.',
       allowedMentions: { parse: [] },
     });
     return true;
@@ -152,23 +153,27 @@ export async function handleHoneypotMessage(message: Message): Promise<boolean> 
   if (!message.guild || message.author.bot) return false;
   if (!state.channelId || message.channelId !== state.channelId) return false;
 
-  const member = message.member;
-  if (!member || member.permissions.has(PermissionFlagsBits.Administrator)) return false;
+  const member = await message.guild.members.fetch({ user: message.author.id, force: true }).catch(() => null);
+  if (!member || protectedMember(member)) return false;
 
   try {
-    await message.guild.members.ban(message.author.id, {
-      deleteMessageSeconds: 604800,
-      reason: 'Honeypot: conta hackeada ou selfbot detectado.',
-    });
-    await message.guild.members.unban(
-      message.author.id,
-      'Honeypot: softban automático concluído.'
-    );
+    if (!member.kickable) {
+      console.warn('[Honeypot] Membro não pode ser expulso: verifique a hierarquia de cargos.');
+      return true;
+    }
+    await member.kick('Nyvox anti-scam: mensagem enviada no canal de proteção.');
+    if (message.deletable) await message.delete().catch(() => {});
     state.blockedCount += 1;
     saveState(state);
+    if (message.channel.isSendable()) {
+      await message.channel.send({
+        content: '## 🛡️ Expulsão automática\n<@' + member.id + '> foi expulso por enviar uma mensagem no canal anti-scam.\n-# Nyvox • Sistema anti-scam',
+        allowedMentions: { parse: [] },
+      }).catch(() => console.warn('[Honeypot] Kick realizado, mas não foi possível publicar o registro.'));
+    }
     return true;
   } catch (err) {
-    console.error('[Honeypot] Falha ao aplicar softban:', err);
-    return false;
+    console.error('[Honeypot] Falha ao executar kick:', err);
+    return true;
   }
 }

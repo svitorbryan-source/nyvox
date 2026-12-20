@@ -5,6 +5,7 @@ import type {Interaction,ChatInputCommandInteraction,Guild,TextChannel,GuildMemb
 import {TOPICS,topicFor,ticketActor} from './ticket-store.ts';
 import type {TicketStore,Ticket,TicketConfig} from './ticket-store.ts';
 import {RuleError} from './economy.ts';
+import {requireNyvoxOwner} from './owners.ts';
 import {embed} from './views.ts';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
 import type {StaffLogs} from './staff-logs.ts';
@@ -97,7 +98,8 @@ async function getChannel(g:Guild,id:string){
  try{return await g.channels.fetch(id,{force:true});}catch(e){if(unknownChannel(e))return null;throw e;}
 }
 async function setup(i:ChatInputCommandInteraction,store:TicketStore){
- if(!i.guild||!i.channelId||!i.memberPermissions?.has(P.ManageGuild))throw new RuleError('Somente quem tem Gerenciar servidor pode configurar o atendimento.');
+ if(!i.guild||!i.channelId)throw new RuleError('Use este comando em um servidor.');
+ requireNyvoxOwner(i.user.id);
  const g=i.guild,key='setup:'+g.id;
  if(busy.has(key))throw new RuleError('Configuração em andamento.');
  busy.add(key);
@@ -128,8 +130,8 @@ export async function ticketPanelPrefix(m:Message,store:TicketStore):Promise<boo
 if(!/^\.\s*painel\s+ticket\s*$/i.test(m.content))return false;
  const reply=async(content:string)=>{if(m.channel.isSendable())await m.channel.send({content,allowedMentions:noMentions}).catch(()=>{});};
  try{
-  if(!m.guild||!m.member||(!m.member.permissions.has(P.ManageGuild)&&m.author.id!==m.guild.ownerId))
-   throw new RuleError('Somente a equipe autorizada pode configurar o painel de tickets.');
+  if(!m.guild||!m.member)throw new RuleError('Use este comando em um servidor.');
+  requireNyvoxOwner(m.author.id);
   const g=m.guild,key='setup:'+g.id;
   if(busy.has(key))throw new RuleError('Configuração de tickets em andamento.');
   busy.add(key);

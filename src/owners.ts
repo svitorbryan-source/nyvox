@@ -22,6 +22,12 @@ export function ownerFor(userId:string,env:Env=configuredEnv()) {
   const matches=TEAM.filter(member=>env[member.key]?.trim()===userId);
   return matches.length===1?matches[0]:undefined;
 }
+export function requireNyvoxOwner(userId:string,env:Env=configuredEnv()) {
+  const owner=ownerFor(userId,env);
+  if(!owner)throw new RuleError('Este comando é exclusivo dos donos do Nyvox.');
+  return owner;
+}
+
 export function authorizeNotice(userId:string,guildId:string,message:string,env:Env=configuredEnv()) {
   const owner=ownerFor(userId,env);
   if(!owner)throw new RuleError('Este comando é exclusivo dos donos do Nyvox.');

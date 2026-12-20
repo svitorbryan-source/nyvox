@@ -5,6 +5,7 @@ import type {Client,Guild,GuildMember,Message,VoiceChannel,VoiceState,ButtonInte
 import {panelHeader,panelText,panelSeparator,panelArtwork} from './panel-style.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import {RuleError} from './economy.ts';
+import {requireNyvoxOwner} from './owners.ts';
 type Config={guild:string;rankChannel:string;rankMessage:string;lobby:string;category:string;panelChannel:string;panelMessage:string};
 type VoiceImage={name:string;data:Buffer};
 type Room={guild:string;channel:string;owner:string};
@@ -195,6 +196,7 @@ export class VoicePanels{
   try{const name=match[1].toLowerCase().replace(/\s+/g,' '),args=(match[2]??'').trim().split(/\s+/).filter(Boolean),g=m.guild,c=m.channel;
    if(!c.isSendable())throw new RuleError('Canal incompatível.');
    if(name==='rankvoice'&&args.length===1&&['sair','entrar'].includes(args[0])){const out=args[0]==='sair';this.sessions.delete(this.key(g.id,m.author.id));this.store.opt(g.id,m.author.id,out);const v=g.voiceStates.cache.get(m.author.id);if(v&&!out)this.sync(v);await c.send({content:out?'Seu tempo foi removido do ranking.':'Você voltou a participar do ranking.',allowedMentions:noMentions});void this.rankUpdate(g).catch(()=>{});return true;}
+   requireNyvoxOwner(m.author.id);
    const actor=await g.members.fetch({user:m.author.id,force:true}),me=await g.members.fetchMe();
    if(!actor.permissions.has(P.ManageGuild)||c.type!==ChannelType.GuildText||this.blocked(g.id,c.id)||!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ManageMessages,P.ReadMessageHistory])||!m.deletable)throw new RuleError('Gerenciar servidor e permissões de mensagens do Nyvox são necessários.');
    if(!c.permissionsFor(g.roles.everyone)?.has(P.ViewChannel))throw new RuleError('Publique em um canal público de texto.');
