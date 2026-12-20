@@ -5,7 +5,7 @@ import type {Message,GuildMember} from 'discord.js';
 import {AntiScamStore,parseAntiScam,protectedMember,antiScamMessage,antiScamCommand,ANTI_SCAM_WARNING,kickNotice} from '../src/anti-scam.ts';
 const g='111111111111111111',c='222222222222222222',other='333333333333333333',u='444444444444444444';
 test('explicit channel binding, status, disable and guild isolation',()=>{
- const s=new AntiScamStore(':memory:');try{assert.deepEqual(parseAntiScam('.antiscam ativar <#'+c+'>'),{action:'enable',channel:c});assert.deepEqual(parseAntiScam('.antiscam'),{action:'status'});assert.throws(()=>parseAntiScam('.antiscam ativar anti-scam'));assert.equal(parseAntiScam('.ping'),null);s.set(g,c);assert.equal(s.get(g),c);assert.equal(s.get(other),undefined);s.set(g,other);assert.equal(s.get(g),other);assert(s.disable(g));assert.equal(s.get(g),undefined);}finally{s.close();}
+ const s=new AntiScamStore(':memory:');try{assert.deepEqual(parseAntiScam('.antiscam ativar <#'+c+'>'),{action:'enable',channel:c});assert.deepEqual(parseAntiScam('.antiscam'),{action:'status'});assert.throws(()=>parseAntiScam('.antiscam ativar anti-scam'));assert.equal(parseAntiScam('.ping'),null);s.set(g,c);assert.equal(s.get(g),c);assert.equal(s.get(other),undefined);s.set(g,other);assert.equal(s.get(g),other);assert(s.disable(g));assert.equal(s.get(g),undefined);}finally{process.env.NYVOX_OWNER_HZ_ID=savedOwners[0]??'';process.env.NYVOX_OWNER_JK_ID=savedOwners[1]??'';process.env.NYVOX_OWNER_K4_ID=savedOwners[2]??'';s.close();}
 });
 function fakeMember(bits:bigint[]=[],kickable=true){let kicks=0;return {id:u,guild:{ownerId:other},user:{bot:false},permissions:new PermissionsBitField(bits),kickable,kick:async()=>{kicks++;},get kicks(){return kicks;}};}
 test('only ordinary members are eligible for kick',()=>{
@@ -23,15 +23,15 @@ test('anti-scam enforces exact channel, handles attachments, excludes bots and d
  }finally{s.close();}
 });
 test('configuration requires permission and publishes warning before enabling',async()=>{
- const s=new AntiScamStore(':memory:');try{let sent=0;const replies:string[]=[];const channel={type:ChannelType.GuildText,id:c,guildId:g,permissionsFor:()=>new PermissionsBitField([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]),send:async()=>{assert.equal(s.get(g),undefined);sent++;}};
+ const s=new AntiScamStore(':memory:');const savedOwners=[process.env.NYVOX_OWNER_HZ_ID,process.env.NYVOX_OWNER_JK_ID,process.env.NYVOX_OWNER_K4_ID];process.env.NYVOX_OWNER_HZ_ID='1339727259300397178';process.env.NYVOX_OWNER_JK_ID='1470421990744784978';process.env.NYVOX_OWNER_K4_ID='808786374294896691';try{let sent=0;const replies:string[]=[];const channel={type:ChannelType.GuildText,id:c,guildId:g,permissionsFor:()=>new PermissionsBitField([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]),send:async()=>{assert.equal(s.get(g),undefined);sent++;}};
  const m={author:{id:u,bot:false},attachments:{size:0,first:()=>undefined},content:'.antiscam ativar <#'+c+'>',guild:{id:g,channels:{fetch:async()=>channel},members:{fetchMe:async()=>({permissions:new PermissionsBitField(P.KickMembers)})}},member:{permissions:new PermissionsBitField(P.ManageGuild)},reply:async(x:{content:string})=>{replies.push(x.content);}};
  await antiScamCommand(m as unknown as Message<true>,s);assert.equal(sent,0);assert.equal(s.get(g),undefined);
- m.member.permissions=new PermissionsBitField([P.ManageGuild,P.KickMembers]);await antiScamCommand(m as unknown as Message<true>,s);assert.equal(sent,1);assert.equal(s.get(g),c);
- }finally{s.close();}
+ m.author.id='1470421990744784978';m.member.permissions=new PermissionsBitField([P.ManageGuild,P.KickMembers]);await antiScamCommand(m as unknown as Message<true>,s);assert.equal(sent,1);assert.equal(s.get(g),c);
+ }finally{process.env.NYVOX_OWNER_HZ_ID=savedOwners[0]??'';process.env.NYVOX_OWNER_JK_ID=savedOwners[1]??'';process.env.NYVOX_OWNER_K4_ID=savedOwners[2]??'';s.close();}
 });
 
 test('warning uses prominent heading, and refreshing active channel edits only the bot warning',async()=>{
- const s=new AntiScamStore(':memory:');try{
+ const s=new AntiScamStore(':memory:');const savedOwners=[process.env.NYVOX_OWNER_HZ_ID,process.env.NYVOX_OWNER_JK_ID,process.env.NYVOX_OWNER_K4_ID];process.env.NYVOX_OWNER_HZ_ID='1339727259300397178';process.env.NYVOX_OWNER_JK_ID='1470421990744784978';process.env.NYVOX_OWNER_K4_ID='808786374294896691';try{
  s.set(g,c);assert(ANTI_SCAM_WARNING.startsWith('# '));assert(kickNotice(u,'teste').includes('Kick realizado com sucesso'));
  let edits=0,sends=0,standalone=0;const own={author:{id:'bot'},content:ANTI_SCAM_WARNING,edit:async(x:{content:string})=>{assert.equal(x.content,ANTI_SCAM_WARNING);edits++;}};
  const otherMsg={author:{id:'other'},content:ANTI_SCAM_WARNING,edit:async()=>{throw Error('must not edit another user');}};
