@@ -10,7 +10,7 @@ import {embed} from './views.ts';
 import {panelHeader,panelText,panelSeparator} from './panel-style.ts';
 import type {StaffLogs} from './staff-logs.ts';
 export const ticketDefinition=new SlashCommandBuilder().setName('ticket').setDescription('Central de atendimento Nyvox').setDMPermission(false)
- .addSubcommand(s=>s.setName('painel').setDescription('Configure o cargo de atendimento e publique o painel neste canal').addRoleOption(o=>o.setName('equipe').setDescription('Cargo autorizado a atender tickets').setRequired(true)).addAttachmentOption(o=>o.setName('imagem').setDescription('Imagem do painel (PNG, JPG, GIF ou WEBP; até 4 MB)').setRequired(false)))
+ .addSubcommand(s=>s.setName('painel').setDescription('Configure o cargo de atendimento e publique o painel neste canal').addRoleOption(o=>o.setName('equipe').setDescription('Cargo autorizado a atender tickets').setRequired(true)).addAttachmentOption(o=>o.setName('imagem').setDescription('Imagem do painel (PNG, JPG, GIF ou WEBP; até 25 MB)').setRequired(false)))
  .addSubcommand(s=>s.setName('ativos').setDescription('Liste os tickets ativos (equipe)'))
  .addSubcommand(s=>s.setName('status').setDescription('Consulte o status do ticket neste canal'))
  .addSubcommand(s=>s.setName('transferir').setDescription('Transfira o atendimento para outro membro da equipe').addUserOption(o=>o.setName('membro').setDescription('Novo responsável').setRequired(true)))
@@ -25,7 +25,7 @@ const noMentions={parse:[] as []};
 const marker=(id:string)=>'nyvox-ticket:'+id;
 const busy=new Set<string>();
 function ticketImageFormat(data:Buffer){
- if(data.length<4||data.length>4*1024*1024)return;
+ if(data.length<4||data.length>25*1024*1024)return;
  if(data.length>=13&&['GIF87a','GIF89a'].includes(data.subarray(0,6).toString('ascii')))return 'gif';
  if(data.length>=24&&data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&data.subarray(12,16).toString('ascii')==='IHDR')return 'png';
  if(data.length>=4&&data[0]===255&&data[1]===216&&data[2]===255&&data[data.length-2]===255&&data[data.length-1]===217)return 'jpg';
@@ -34,11 +34,11 @@ function ticketImageFormat(data:Buffer){
 async function downloadTicketImage(a:Attachment){
  const ext=/\.(gif|png|jpe?g|webp)$/i.exec(a.name??'')?.[1].toLowerCase().replace('jpeg','jpg');
  const url=new URL(a.url);
- if(a.size>4*1024*1024||!ext||url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)||url.username||url.password||url.port)throw new RuleError('Anexe PNG, JPG, GIF ou WEBP válido de até 4 MB pelo Discord.');
+ if(a.size>25*1024*1024||!ext||url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname)||url.username||url.password||url.port)throw new RuleError('Anexe PNG, JPG, GIF ou WEBP válido de até 25 MB pelo Discord.');
  const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)});
  if(!response.ok||!response.body)throw new RuleError('Não consegui baixar a imagem. Envie novamente.');
  const reader=response.body.getReader(),parts:Buffer[]=[];let size=0;
- try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>4*1024*1024){await reader.cancel();throw new RuleError('A imagem excede 4 MB.');}parts.push(Buffer.from(value));}}finally{reader.releaseLock();}
+ try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>25*1024*1024){await reader.cancel();throw new RuleError('A imagem excede 25 MB.');}parts.push(Buffer.from(value));}}finally{reader.releaseLock();}
  const data=Buffer.concat(parts),format=ticketImageFormat(data);
  if(!format||format!==ext)throw new RuleError('O conteúdo da imagem não corresponde à extensão do arquivo.');
  return {name:'ticket-nyvox.'+format,attachment:data};
@@ -136,7 +136,7 @@ if(!/^\.\s*painel\s+ticket\s*$/i.test(m.content))return false;
   if(busy.has(key))throw new RuleError('Configuração de tickets em andamento.');
   busy.add(key);
   try{
-   if(m.attachments.size!==1)throw new RuleError('Anexe uma única imagem PNG, JPG, GIF ou WEBP de até 4 MB na mesma mensagem do comando .painel ticket.');
+   if(m.attachments.size!==1)throw new RuleError('Anexe uma única imagem PNG, JPG, GIF ou WEBP de até 25 MB na mesma mensagem do comando .painel ticket.');
    const upload=m.attachments.first();
    if(!upload)throw new RuleError('Não encontrei a imagem anexada. Envie .painel ticket com a imagem na mesma mensagem.');
    const banner=await downloadTicketImage(upload);
