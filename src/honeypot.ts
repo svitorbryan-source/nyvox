@@ -5,6 +5,7 @@ import {
   MediaGalleryItemBuilder,
   Message,
   MessageFlags,
+  PermissionFlagsBits,
   SeparatorBuilder,
   SeparatorSpacingSize,
   TextChannel,
@@ -153,7 +154,7 @@ export async function handleHoneypotMessage(message: Message): Promise<boolean> 
   if (!state.channelId || message.channelId !== state.channelId) return false;
 
   const member = await message.guild.members.fetch({ user: message.author.id, force: true }).catch(() => null);
-  if (!member || member.permissions.has('Administrator') || ownerFor(member.id)) return false;
+  if (!member || member.permissions.has(PermissionFlagsBits.Administrator) || ownerFor(member.id)) return false;
 
   try {
     if (!member.kickable) {
