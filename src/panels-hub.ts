@@ -349,6 +349,10 @@ export async function handlePanelsHubButton(
   interaction: ButtonInteraction
 ): Promise<boolean> {
   const { customId } = interaction;
+  if (!isOwner(interaction.user.id)) {
+    await interaction.reply({ content: 'Este painel é exclusivo do proprietário do Nyvox.', flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+    return true;
+  }
   const attach =
     interaction.appPermissions?.has(PermissionFlagsBits.AttachFiles) ?? false;
 
