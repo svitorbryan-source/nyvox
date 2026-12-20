@@ -28,9 +28,7 @@ const buttons=()=>new ActionRowBuilder<ButtonBuilder>().addComponents(
 );
 export function automationPanel(allowBanner=true){
  const {container,files}=panelHeader('automation','Automation Builder',undefined,allowBanner);
- container.addTextDisplayComponents(panelText('Monte automações para seu servidor sem IA e sem escrever código.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Gatilhos:** membro entrou ou mensagem contém palavra.
-**Ações:** adicionar cargo, enviar boas-vindas ou responder palavra-chave.
-**Controle:** revise, ative, desative e remova suas regras.')).addActionRowComponents(buttons());
+ container.addTextDisplayComponents(panelText('Monte automações para seu servidor sem IA e sem escrever código.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Gatilhos:** membro entrou ou mensagem contém palavra.\n**Ações:** adicionar cargo, enviar boas-vindas ou responder palavra-chave.\n**Controle:** revise, ative, desative e remova suas regras.')).addActionRowComponents(buttons());
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
 const triggerMenu=(actor:string)=>new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:automation:trigger:'+actor).setPlaceholder('Quando a automação deve acontecer?').addOptions(
