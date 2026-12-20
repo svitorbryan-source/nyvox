@@ -39,9 +39,10 @@ const sessions = new Map<string, Session>();
 const jobs = new Set<string>();
 const key = (g: string, c: string, u: string) => g + ':' + c + ':' + u;
 
-export function mediaStudioPanel() {
-  const c = new ContainerBuilder().setAccentColor(PURPLE)
-    .addTextDisplayComponents(txt('# Vexora Video AI\nCentral de criação • vídeo, imagem e QR Code'))
+export function mediaStudioPanel(customBanner?: {name:string;attachment:Buffer}) {
+  const c = new ContainerBuilder().setAccentColor(PURPLE);
+  if(customBanner)c.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+customBanner.name).setDescription('Banner do painel')));
+  c.addTextDisplayComponents(txt('# Vexora Video AI\nCentral de criação • vídeo, imagem e QR Code'))
     .addSeparatorComponents(sep())
     .addTextDisplayComponents(txt(
       '**EDITOR DE VÍDEO**\nEnvie um vídeo e escolha estilo, formato e áudio. O Nyvox aplica os ajustes e devolve o MP4.\n\n' +
@@ -55,7 +56,7 @@ export function mediaStudioPanel() {
       button('image', 'Editor de imagem', ButtonStyle.Secondary, '🖼️'),
       button('qr', 'Gerar QR Code', ButtonStyle.Secondary, '▦'),
     ));
-  return { components: [c], flags: MessageFlags.IsComponentsV2 as const, allowedMentions: { parse: [] as [] } };
+  return { components: [c], files: customBanner?[customBanner]:[], flags: MessageFlags.IsComponentsV2 as const, allowedMentions: { parse: [] as [] } };
 }
 function field(id: string, label: string, placeholder: string, style = TextInputStyle.Paragraph, max = 900) {
   return new ActionRowBuilder<TextInputBuilder>().addComponents(
