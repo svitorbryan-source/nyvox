@@ -1,14 +1,20 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {automationPanel,automationResult,parseAutomationProject,AUTOMATION_TYPES,automationInteraction} from '../src/automation.ts';
-import {projectZip,safeProjectPath} from '../src/project-zip.ts';
-import {panelArtwork} from '../src/panel-style.ts';
-import type {ButtonInteraction,StringSelectMenuInteraction,ModalSubmitInteraction} from 'discord.js';
-const raw={title:'Site',summary:'Página de teste',files:[{path:'index.html',content:'<h1>Olá</h1>'},{path:'README.md',content:'Abra index.html.'}]};
-test('painel sem banner padrão e com três ações',()=>{assert.equal(panelArtwork('automation'),undefined);const p=automationPanel();assert.equal(p.files.length,0);const json=JSON.stringify(p.components.map(x=>x.toJSON()));for(const v of Object.values(AUTOMATION_TYPES))assert(json.includes(v.label));for(const action of ['create','models','examples'])assert(json.includes('nyvox:automation:'+action));assert.equal(automationPanel(false).files.length,0);});
-test('validação rejeita travessia, caminhos ocultos, duplicados e ausência de instruções',()=>{for(const path of ['../evil.js','/main.js','C:/main.js','src/../../main.js','.env','.github/workflows/evil.yml','CON.js','test.exe'])assert(!safeProjectPath(path),path);assert(safeProjectPath('.env.example'));assert(safeProjectPath('src/index.js'));assert.throws(()=>parseAutomationProject({...raw,files:[...raw.files,{path:'INDEX.HTML',content:'x'}]}));assert.throws(()=>parseAutomationProject({...raw,files:[raw.files[0]]}));assert.throws(()=>parseAutomationProject({...raw,files:[...raw.files,{path:'../evil.js',content:'x'}]}));});
-test('ZIP armazenado preserva UTF-8 e estrutura; CRC conhecido',()=>{const zip=projectZip([{path:'hello.txt',content:'123456789'}]);assert.equal(zip.readUInt32LE(0),0x04034b50);assert.equal(zip.readUInt32LE(14),0xcbf43926);assert.equal(zip.subarray(39,48).toString(),'123456789');const end=zip.length-22;assert.equal(zip.readUInt32LE(end),0x06054b50);assert.equal(zip.readUInt32LE(zip.readUInt32LE(end+16)),0x02014b50);const result=automationResult(parseAutomationProject(raw));assert.equal(result.files[0].name,'nyvox-project.zip');assert(result.content.length<=2000);assert(result.files[0].attachment.includes(Buffer.from('<h1>Olá</h1>')));assert.deepEqual(result.allowedMentions.parse,[]);});
-test('menu privado, modelo e bloqueio de seleção alheia',async()=>{const old=process.env.GROQ_API_KEY;try{process.env.GROQ_API_KEY='mock-key';let reply:any,modal:any;const common={inGuild:()=>true,user:{id:'123'},deferred:false,replied:false,reply:async(p:unknown)=>{reply=p;},showModal:async(p:unknown)=>{modal=p;}};await automationInteraction({...common,customId:'nyvox:automation:models',isButton:()=>true,isStringSelectMenu:()=>false,isModalSubmit:()=>false} as unknown as ButtonInteraction);assert.equal(reply.flags,32832);const opts=reply.components[1].toJSON().components[0];assert.equal(opts.options.length,5);const s={...common,customId:'nyvox:automation:model:123',isButton:()=>false,isStringSelectMenu:()=>true,isModalSubmit:()=>false,values:['bot']};await automationInteraction(s as unknown as StringSelectMenuInteraction);assert(JSON.stringify(modal.toJSON()).includes(AUTOMATION_TYPES.bot.example));modal=undefined;await automationInteraction({...s,user:{id:'999'}} as unknown as StringSelectMenuInteraction);assert.equal(modal,undefined);assert.equal(reply.content,'Ação inválida.');}finally{if(old===undefined)delete process.env.GROQ_API_KEY;else process.env.GROQ_API_KEY=old;}});
+import {automationPanel} from '../src/automation.ts';
 
-test('lista longa respeita limite Discord',()=>{const files=[{path:'README.md',content:'Leia.'},...Array.from({length:11},(_,i)=>({path:'a'.repeat(115)+String(i).padStart(2,'0')+'.js',content:'// teste'}))];const p=automationResult(parseAutomationProject({title:'T'.repeat(100),summary:'S'.repeat(220),files}));assert(p.content.length<=2000);assert(p.content.includes('12 no ZIP'));assert(p.files[0].attachment.includes(Buffer.from(files[11].path)));const small=automationResult(parseAutomationProject(raw));assert(small.content.includes('`index.html`'));assert(!small.content.includes('2 no ZIP'));});
-test('envio do formulário gera ZIP privado com API simulada',async t=>{const old=process.env.GROQ_API_KEY;try{process.env.GROQ_API_KEY='mock-key';const fetchMock=t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(raw)}}]}),{status:200}));let privateFlag=0;let last:any;const i={customId:'nyvox:automation:submit:987:web',inGuild:()=>true,user:{id:'987'},isButton:()=>false,isStringSelectMenu:()=>false,isModalSubmit:()=>true,fields:{getTextInputValue:()=> 'Criar site simples'},deferReply:async(p:{flags:number})=>{privateFlag=p.flags;},editReply:async(p:unknown)=>{last=p;},deferred:true,replied:false};assert(await automationInteraction(i as unknown as ModalSubmitInteraction));assert.equal(privateFlag,64);assert.equal(fetchMock.mock.callCount(),1);assert.equal(last.files[0].name,'nyvox-project.zip');assert(last.files[0].attachment.includes(Buffer.from('<h1>Olá</h1>')));}finally{if(old===undefined)delete process.env.GROQ_API_KEY;else process.env.GROQ_API_KEY=old;}});
+test('Automation Builder usa Components V2 e oferece três ações',()=>{
+ const panel=automationPanel();
+ assert.equal(panel.files.length,0);
+ assert.equal(panel.flags,32768);
+ const json=JSON.stringify(panel.components.map(x=>x.toJSON()));
+ for(const action of ['create','list','examples'])assert(json.includes('nyvox:automation:'+action));
+ assert(json.includes('sem IA'));
+ assert(json.includes('membro entrou'));
+ assert(json.includes('palavra-chave'));
+ assert.equal(automationPanel(false).files.length,0);
+});
+test('Automation Builder não expõe gerador de projetos ou IA',()=>{
+ const panel=automationPanel();
+ const json=JSON.stringify(panel.components.map(x=>x.toJSON()));
+ for(const forbidden of ['Groq','projectJSON','Criar projeto','Website','Roblox Studio'])assert(!json.includes(forbidden));
+});
