@@ -17,7 +17,7 @@ export class WelcomeStore{
  toggle(g:string,on:boolean){if(!this.db.prepare('UPDATE nyvox_welcome SET enabled=? WHERE guild=?').run(Number(on),g).changes)throw new RuleError('Configure primeiro as boas-vindas.');}
 }
 export function welcomeView(member:{id:string;name:string;avatar:string;count:number},rules:string,now=Date.now()){
- return new EmbedBuilder().setColor(0x8b5cf6).setDescription('**👋 Bem-vindo(a) ao Vexora, <@'+member.id+'>!**\n\nQue bom ter você aqui, '+escapeMarkdown(member.name).replace(/@/g,'@\u200b')+'.\nMembro nº '+member.count+'\n\n📜 Leia as regras em <#'+rules+'>').setThumbnail(member.avatar).setTimestamp(now).setFooter({text:'Vexora • Boas-vindas'});
+ return new EmbedBuilder().setColor(0xb91c1c).setDescription('**🎄 Bem-vindo(a) ao Vexora, <@'+member.id+'>!**\n\nQue bom ter você aqui, '+escapeMarkdown(member.name).replace(/@/g,'@\u200b')+'.\nMembro nº '+member.count+'\n\n📜 Leia as regras em <#'+rules+'>').setThumbnail(member.avatar).setTimestamp(now).setFooter({text:'🎅 Vexora • Boas-vindas de Natal ❄️'});
 }
 const snow=/^(?:<#(\d{17,20})>|(\d{17,20}))$/;
 export function parseWelcome(content:string){const m=/^\.\s*boas[- ]?vindas(?:\s+([\s\S]*))?$/i.exec(content.trim());if(!m)return null;const [action='status',...args]=(m[1]??'').trim().split(/\s+/).filter(Boolean);return {action:action.toLowerCase(),args};}
