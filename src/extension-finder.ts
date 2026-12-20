@@ -8,6 +8,7 @@ import {
   ModalBuilder,
   ModalSubmitInteraction,
   TextDisplayBuilder,
+  escapeMarkdown,
   TextInputBuilder,
   TextInputStyle,
 } from 'discord.js';
@@ -143,14 +144,14 @@ function resultsPanel(query: string, repos: GitHubRepository[]) {
     const url = safeRepositoryUrl(repo);
     if (!url) continue;
     const assessment = assessExtension(repo);
-    const description = clean(repo.description, 180) || 'Sem descrição pública.';
-    const license = clean(repo.license?.spdx_id || repo.license?.name, 40) || 'Não identificada';
+    const description = escapeMarkdown(clean(repo.description, 180) || 'Sem descrição pública.');
+    const license = escapeMarkdown(clean(repo.license?.spdx_id || repo.license?.name, 40) || 'Não identificada');
     const updated = repo.pushed_at && Number.isFinite(Date.parse(repo.pushed_at))
       ? new Date(repo.pushed_at).toISOString().slice(0, 10)
       : 'desconhecida';
     const notes = assessment.notes.length ? assessment.notes.slice(0, 3).join(' ') : 'Nenhum alerta básico nos metadados consultados.';
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent([
-      '**' + (index + 1) + '. ' + clean(repo.full_name, 100) + '**',
+      '**' + (index + 1) + '. ' + escapeMarkdown(clean(repo.full_name, 100)) + '**',
       description,
       '⭐ ' + repo.stargazers_count.toLocaleString('pt-BR') + ' · Forks: ' + repo.forks_count.toLocaleString('pt-BR') + ' · Licença: ' + license,
       'Atualizado: ' + updated + ' · **' + assessment.label + '**',
