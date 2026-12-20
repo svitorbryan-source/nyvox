@@ -14,13 +14,13 @@ async function antiScamPanel(m:Message<true>){
  const files:AttachmentBuilder[]=[];
  let imageName:string|undefined;
  if(attachment){
-  if(m.attachments.size!==1||attachment.size>4*1024*1024||!/\.(png|jpe?g|gif|webp)$/i.test(attachment.name??''))throw new RuleError('Anexe somente uma imagem PNG, JPG, GIF ou WEBP de até 4 MB.');
+  if(m.attachments.size!==1||attachment.size>25*1024*1024||!/\.(png|jpe?g|gif|webp)$/i.test(attachment.name??''))throw new RuleError('Anexe somente uma imagem PNG, JPG, GIF ou WEBP de até 25 MB.');
   const url=new URL(attachment.url);
   if(url.protocol!=='https:'||!['cdn.discordapp.com','media.discordapp.net'].includes(url.hostname))throw new RuleError('A imagem precisa ser anexada diretamente ao Discord.');
   const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw new RuleError('Não foi possível baixar a imagem anexada.');
   const data=Buffer.from(await response.arrayBuffer());
-  if(!data.length||data.length>4*1024*1024)throw new RuleError('A imagem deve ter no máximo 4 MB.');
+  if(!data.length||data.length>25*1024*1024)throw new RuleError('A imagem deve ter no máximo 25 MB.');
   imageName='anti-scam.'+(/\.(png|jpe?g|gif|webp)$/i.exec(attachment.name??'')?.[1].toLowerCase()??'png');
   files.push(new AttachmentBuilder(data,{name:imageName}));
  }
