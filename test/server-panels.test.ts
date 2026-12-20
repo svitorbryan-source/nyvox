@@ -100,7 +100,7 @@ test('regras da staff aceitam GIF e fotos na galeria sem conversão',()=>{
  assert.equal(json.components[0].type,12);
  for(const f of files)assert(JSON.stringify(json).includes('attachment://'+f.name));
  assert.equal(p.files[0].attachment,gif);assert.equal(p.files[1].attachment,png);assert.equal(staffRulesPanel().files.length,0);
- assert.throws(()=>staffMediaFile(gif,'fake.png',0));assert.throws(()=>staffMediaFile(Buffer.from('not an image'),'fake.gif',0));assert.equal(staffImageFormat(Buffer.alloc(4*1024*1024+1)),undefined);
+ assert.throws(()=>staffMediaFile(gif,'fake.png',0));assert.throws(()=>staffMediaFile(Buffer.from('not an image'),'fake.gif',0));assert.equal(staffImageFormat(Buffer.alloc(25*1024*1024+1)),undefined);
 });
 
 test('regras staff no plural e espaço após o ponto usam o painel privado',()=>{
