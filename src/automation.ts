@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
 import { dirname } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { privateTextPanel } from './container-view.ts';
@@ -47,11 +48,11 @@ function configModal(actor:string,guild:string,trigger:Trigger,action:Action){
  if(action==='keyword_reply')modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(field('keyword','Palavra ou frase','Ex.: suporte')),new ActionRowBuilder<TextInputBuilder>().addComponents(field('response','Resposta do Nyvox','Texto enviado quando encontrar a palavra.',TextInputStyle.Paragraph)));
  return modal;
 }
-function listPayload(guild:string){
+function listPayload(guild:string,actor:string){
  const rows=rulesFor(guild);
  if(!rows.length)return privateTextPanel({content:'## Suas automações\nNenhuma automação criada ainda.'});
  const lines=rows.map((r,n)=>{let cfg:Record<string,string>={};try{cfg=JSON.parse(r.config_json)}catch{};const label=r.trigger==='member_join'?'Membro entrou':'Mensagem contém palavra';const action=r.action==='add_role'?'Adicionar cargo':r.action==='welcome_message'?'Enviar boas-vindas':'Responder palavra-chave';return '**'+(n+1)+'. '+label+' → '+action+'** '+(r.enabled?'🟢 Ativa':'⏸️ Pausada')+'\n-# ID: '+r.id+(cfg.keyword?' · Palavra: '+cfg.keyword:'');});
- const select=new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:automation:manage:'+rows[0].owner_id).setPlaceholder('Selecione uma automação para gerenciar').addOptions(rows.slice(0,25).map(r=>({label:(r.trigger==='member_join'?'Entrada':'Palavra-chave')+' · '+r.action,value:r.id,description:r.enabled?'Ativa':'Pausada'}))));
+ const select=new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId('nyvox:automation:manage:'+actor).setPlaceholder('Selecione uma automação para gerenciar').addOptions(rows.slice(0,25).map(r=>({label:(r.trigger==='member_join'?'Entrada':'Palavra-chave')+' · '+r.action,value:r.id,description:r.enabled?'Ativa':'Pausada'}))));
  return privateTextPanel({content:'## Automações do servidor\n'+lines.join('\n\n')+'\n\nSelecione uma regra para ativar, pausar ou excluir.',components:[select]});
 }
 function hasManager(i:ButtonInteraction|StringSelectMenuInteraction|ModalSubmitInteraction){
@@ -66,7 +67,7 @@ export async function automationInteraction(i:ButtonInteraction|StringSelectMenu
   const p=i.customId.split(':');const action=p[2],actor=p[3];
   if(i.isButton()&&!actor){
    if(action==='create'){await i.reply(privateTextPanel({content:'## Nova automação\nEscolha o evento que iniciará a regra.',components:[triggerMenu(i.user.id)]}));return true;}
-   if(action==='list'){await i.reply(listPayload(i.guildId));return true;}
+   if(action==='list'){await i.reply(listPayload(i.guildId,i.user.id));return true;}
    if(action==='examples'){await i.reply(privateTextPanel({content:'## Exemplos sem IA\n**Boas-vindas:** membro entra → enviar mensagem no canal escolhido.\n**Cargo automático:** membro entra → adicionar cargo configurado.\n**Resposta automática:** mensagem contém “suporte” → responder com as instruções.\n\nAs regras são executadas pelo próprio Nyvox; não são comandos gerados.'}));return true;}
   }
   if(i.isStringSelectMenu()&&action==='trigger'&&actor===i.user.id&&i.values.length===1){
@@ -89,7 +90,7 @@ export async function automationInteraction(i:ButtonInteraction|StringSelectMenu
     const keyword=safeText(i.fields.getTextInputValue('keyword'),60).toLocaleLowerCase('pt-BR'),response=safeText(i.fields.getTextInputValue('response'));if(keyword.length<2||!response)throw new RuleError('Informe uma palavra com pelo menos 2 caracteres e uma resposta.');config={keyword,response};
    }else throw new RuleError('Ação inválida.');
    const count=(db.prepare('SELECT COUNT(*) AS n FROM automation_rules WHERE guild_id=?').get(i.guildId) as {n:number}).n;if(count>=30)throw new RuleError('Limite de 30 automações por servidor atingido.');
-   const id=crypto.randomUUID().slice(0,8);db.prepare('INSERT INTO automation_rules(id,guild_id,owner_id,trigger,action,config_json,enabled,created_at) VALUES(?,?,?,?,?,?,1,?)').run(id,i.guildId,i.user.id,trigger,selected,JSON.stringify(config),Date.now());
+   const id=randomUUID().slice(0,8);db.prepare('INSERT INTO automation_rules(id,guild_id,owner_id,trigger,action,config_json,enabled,created_at) VALUES(?,?,?,?,?,?,1,?)').run(id,i.guildId,i.user.id,trigger,selected,JSON.stringify(config),Date.now());
    await i.reply(privateTextPanel({content:'## Automação criada\n'+(trigger==='member_join'?'**Gatilho:** membro entrou':'**Gatilho:** mensagem contém palavra')+'\n**Ação:** '+(selected==='add_role'?'adicionar cargo':selected==='welcome_message'?'enviar boas-vindas':'responder palavra-chave')+'\n**Status:** 🟢 Ativa\n\nA regra foi salva no banco do Nyvox e já pode ser executada.'}));return true;
   }
   if(i.isStringSelectMenu()&&action==='manage'&&actor===i.user.id&&i.values.length===1){
@@ -120,6 +121,7 @@ export async function automationMemberJoin(member:GuildMember){
   }catch(error){console.warn('[Automation Builder] Falha ao executar regra de entrada:',error instanceof Error?error.name:'erro');}
  }
 }
+const replyCooldown=new Map<string,number>();
 export async function automationMessage(message:Message){
  if(!message.inGuild()||message.author.bot)return;
  const rows=rulesFor(message.guildId).filter(r=>r.enabled&&r.trigger==='message_contains'&&r.action==='keyword_reply');
