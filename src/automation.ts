@@ -26,8 +26,8 @@ const buttons=()=>new ActionRowBuilder<ButtonBuilder>().addComponents(
  new ButtonBuilder().setCustomId('nyvox:automation:list').setLabel('Minhas automações').setStyle(ButtonStyle.Secondary),
  new ButtonBuilder().setCustomId('nyvox:automation:examples').setLabel('Exemplos').setStyle(ButtonStyle.Secondary)
 );
-export function automationPanel(allowBanner=true){
- const {container,files}=panelHeader('automation','Automation Builder',undefined,allowBanner);
+export function automationPanel(allowBanner=true,customBanner?:{name:string;attachment:Buffer}){
+ const {container,files}=panelHeader('automation','Automation Builder',undefined,allowBanner,customBanner);
  container.addTextDisplayComponents(panelText('Monte automações para seu servidor sem IA e sem escrever código.')).addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**Gatilhos:** membro entrou ou mensagem contém palavra.\n**Ações:** adicionar cargo, enviar boas-vindas ou responder palavra-chave.\n**Controle:** revise, ative, desative e remova suas regras.')).addActionRowComponents(buttons());
  return {components:[container],files,flags:MessageFlags.IsComponentsV2 as const,allowedMentions:{parse:[] as []}};
 }
