@@ -44,10 +44,10 @@ export const RULES=[
 ] as const;
 const ruleIcons=['💬','🎙️','🛡️','👤','⚖️'] as const;
 export function isRulesGif(data:Buffer){return data.length>=13&&data.length<=maxGif&&['GIF87a','GIF89a'].includes(data.subarray(0,6).toString('ascii'));}
-export function rulesPanel(gif?:Buffer){
+export function rulesPanel(media?:Buffer|StaffMedia[]){
  const container=new ContainerBuilder();
- const files=gif&&isRulesGif(gif)?[{name:'regras-veroxa.gif',attachment:gif}]:[];
- if(files.length)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://regras-veroxa.gif').setDescription('Árvore em preto e branco, GIF animado')));
+ const files:StaffMedia[]=Array.isArray(media)?media:media&&isRulesGif(media)?[{name:'regras-veroxa.gif',attachment:media}]:[];
+ if(files.length)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(...files.map((file,i)=>new MediaGalleryItemBuilder().setURL('attachment://'+file.name).setDescription('Imagem '+(i+1)+' das regras'))));
  container.addTextDisplayComponents(panelText('## 📋・Regras do servidor\n> **Bem-vindo à Vexora!** Para manter nossa comunidade segura, organizada e acolhedora, siga as regras abaixo.')).addSeparatorComponents(panelSeparator());
  for(const [i,[title,items]] of RULES.entries())container.addTextDisplayComponents(panelText('**'+ruleIcons[i]+'・'+title+'**\n'+items.map(item=>'> • '+item).join('\n')));
  container.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText('**💜・Observações finais**\n> Ao permanecer na comunidade, respeite as regras e as orientações da equipe.\n\n-# O desconhecimento das regras não isenta ninguém de punições.'));
@@ -259,10 +259,11 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
    const files=await attachedStaffMedia(m);
    await c.send({...staffRulesPanel(files),nonce:m.id,enforceNonce:true});
   }else if(command==='regras'){
-   if(args)throw new RuleError('Use .regras com o GIF anexado à mesma mensagem.');
-   const gif=await attachedGif(m);
-   if(gif&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
-   await c.send({...rulesPanel(gif),nonce:m.id,enforceNonce:true});
+   if(args)throw new RuleError('Use .regras sem argumentos e anexe a imagem na mesma mensagem.');
+   const files=await attachedStaffMedia(m);
+   if(files.length>1)throw new RuleError('Anexe somente uma imagem ao painel de regras.');
+   if(files.length&&!c.permissionsFor(me)?.has(P.AttachFiles))throw new RuleError('Conceda ao Nyvox Anexar arquivos.');
+   await c.send({...rulesPanel(files),nonce:m.id,enforceNonce:true});
   }else{
    if(publishing.has(m.guildId))throw new RuleError('Já existe uma alteração de vagas em andamento.');
    publishing.add(m.guildId);locked=true;
