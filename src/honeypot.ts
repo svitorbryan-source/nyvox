@@ -5,7 +5,6 @@ import {
   MediaGalleryItemBuilder,
   Message,
   MessageFlags,
-  PermissionFlagsBits,
   SeparatorBuilder,
   SeparatorSpacingSize,
   TextChannel,
