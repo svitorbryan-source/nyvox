@@ -19,7 +19,7 @@ export class StaffInfoStore {
  close(){this.db.close();}
 }
 function isPrivate(c:TextChannel){const p=c.permissionsFor(c.guild.roles.everyone);return Boolean(p&&!p.has(P.ViewChannel));}
-function base(title:string){return new ContainerBuilder().addTextDisplayComponents(panelText('# '+title));}
+function base(title:string){return new ContainerBuilder().setAccentColor(0xb91c1c).addTextDisplayComponents(panelText('# 🎄 '+title+' ❄️'));
 function payload(c:ContainerBuilder){return {components:[c],flags:MessageFlags.IsComponentsV2 as const,allowedMentions:noMentions};}
 function part(c:ContainerBuilder,body:string){return c.addSeparatorComponents(panelSeparator()).addTextDisplayComponents(panelText(body));}
 export function staffInfoPanel(){
