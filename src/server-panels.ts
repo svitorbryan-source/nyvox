@@ -6,7 +6,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {randomBytes} from 'node:crypto';
 import {EmbedBuilder} from 'discord.js';
 import {panelText,panelSeparator,staffPanelNotice} from './panel-style.ts';
-import {authorizePanelPublication} from './owners.ts';
+import {requireNyvoxOwner} from './owners.ts';
 import {removeInvocation} from './command-cleanup.ts';
 import {authorizeAction} from './moderation.ts';
 import {privateDestination} from './staff-logs.ts';
@@ -247,7 +247,7 @@ export async function serverPanelCommand(m:Message<true>,blocked:(g:string,c:str
  const {command,args}=parsed;
  let locked=false;
  try{
-  authorizePanelPublication(m.author.id,m.member?.permissions.has(P.ManageGuild)??false);
+  requireNyvoxOwner(m.author.id);
   const c=m.channel;if(c.type!==ChannelType.GuildText||blocked(m.guildId,c.id))throw new RuleError('Use um canal de texto comum.');
   const me=await m.guild.members.fetchMe();
   if(!c.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ManageMessages])||!m.deletable)throw new RuleError('Conceda ao Nyvox Ver canal, Enviar mensagens e Gerenciar mensagens.');
