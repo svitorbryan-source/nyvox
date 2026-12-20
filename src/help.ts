@@ -75,11 +75,11 @@ export function helpView(userId:string,category?:string){
  const count=(n:number)=>n===1?'1 comando':n+' comandos';
  const ordered=HELP_SECTIONS.flatMap(section=>section.ids.map(id=>PUBLIC_CATEGORIES.find(g=>g.id===id)!).filter(Boolean));
  const e=c
-  ?embed('Nyvox | '+c.title,categoryDescriptions[c.id]+'\n\n'+c.items.map(([,desc,example])=>'\x60'+example+'\x60\n'+desc).join('\n\n'))
-  :embed('Central de ajuda','❄️ Encontre os comandos do Nyvox por categoria. Escolha uma opção no menu abaixo. 🎁')
+  ?embed('🎄 Nyvox | '+c.title,categoryDescriptions[c.id]+'\n\n'+c.items.map(([,desc,example])=>'\x60'+example+'\x60\n'+desc).join('\n\n'))
+  :embed('🎄 Central de ajuda','🎅 ❄️ Encontre os comandos do Nyvox por categoria. Escolha uma opção no menu abaixo. 🎁')
     .addFields(HELP_SECTIONS.map(section=>({name:section.title,value:section.ids.map(id=>PUBLIC_CATEGORIES.find(g=>g.id===id)?.title).filter(Boolean).join(' · '),inline:false})));
- e.setFooter({text:'Nyvox • V'+VERSION+' • '+(c?count(c.items.length):count(total)+' / '+PUBLIC_CATEGORIES.length+' categorias')});
- const select=new StringSelectMenuBuilder().setCustomId('nyvox:help:'+userId).setPlaceholder('Selecione uma categoria').addOptions({label:'Início',value:'inicio',emoji:'🏠',description:'Voltar à central de ajuda'},...ordered.map(g=>({label:g.title,value:g.id,description:categoryDescriptions[g.id]+' · '+count(g.items.length),emoji:icons[g.id],default:c?.id===g.id})));
+ e.setColor(0xb91c1c).setFooter({text:'🎄 Nyvox • Edição de Natal • V'+VERSION+' • '+(c?count(c.items.length):count(total)+' / '+PUBLIC_CATEGORIES.length+' categorias')});
+ const select=new StringSelectMenuBuilder().setCustomId('nyvox:help:'+userId).setPlaceholder('🎁 Escolha uma categoria').addOptions({label:'Início',value:'inicio',emoji:'🏠',description:'Voltar à central de ajuda'},...ordered.map(g=>({label:g.title,value:g.id,description:categoryDescriptions[g.id]+' · '+count(g.items.length),emoji:icons[g.id],default:c?.id===g.id})));
  return {embed:e,row:new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(select)};
 }
 export async function helpInteraction(i:Interaction){
