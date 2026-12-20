@@ -48,8 +48,8 @@ export function ticketPanel(name='Vexora',thumbnail?:string,_allowBanner=true,ba
  const {container}=panelHeader('ticket',name+' | Tickets',thumbnail,false);
  const files=banner?[{name:banner.name,attachment:banner.attachment}]:[];
  if(banner)container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL('attachment://'+banner.name).setDescription('Imagem do painel de atendimento')));
- container.addSeparatorComponents(panelSeparator())
- .addTextDisplayComponents(panelText('Para direcionarmos seu atendimento de forma mais eficiente, selecione uma das opções abaixo. Nossa equipe estará à disposição para ajudar.'))
+ container.setAccentColor(0xb91c1c).addSeparatorComponents(panelSeparator())
+ .addTextDisplayComponents(panelText('🎅 Para direcionarmos seu atendimento de forma mais eficiente, selecione uma das opções abaixo. Nossa equipe estará à disposição para ajudar. ❄️'))
  .addTextDisplayComponents(panelText('### Suporte\n• Destinado a esclarecer dúvidas, reportar erros e solicitar auxílio técnico nos projetos e serviços.'))
  .addTextDisplayComponents(panelText('### Pagamento / VIP\n• Destinado a dúvidas sobre pagamentos, Pix, ativação de benefícios VIP e cobranças, quando aplicável.'))
  .addTextDisplayComponents(panelText('### Denúncia\n• Destinado a comunicar condutas inadequadas ou violações das regras à equipe responsável.'))
@@ -67,13 +67,13 @@ export function ticketOverwrites(g:string,bot:string,role:string,owner?:string):
 function priorityLabel(t:Ticket){return ({baixa:'Baixa',normal:'Normal',alta:'Alta',urgente:'Urgente'})[t.priority??'normal'];}
 function ticketView(t:Ticket){
  const topic=topicFor(t.topic);
- return embed('🎫 ┃ Atendimento #'+t.id.slice(-6),'**'+(t.status==='closed'?'🔒 Atendimento encerrado':t.claimed?'🟣 Atendimento em andamento':'🟢 Aguardando atendimento')+'**\n\n'+mention(t.owner)+', nossa equipe está à disposição.').setColor(t.status==='closed'?0x747f8d:t.claimed?color:0x57f287).addFields({name:'Assunto',value:topic?.name??'Atendimento',inline:true},{name:'Solicitante',value:mention(t.owner),inline:true},{name:'Responsável',value:t.claimed?mention(t.claimed):'Aguardando equipe'},{name:'Prioridade',value:priorityLabel(t)},{name:'Orientações',value:'Envie os detalhes neste canal. Não compartilhe senhas ou dados financeiros sensíveis.'}).setFooter({text:'Nyvox • Atendimento privado'});
+ return embed('🎫 ┃ Atendimento #'+t.id.slice(-6),'**'+(t.status==='closed'?'🔒 Atendimento encerrado':t.claimed?'🟣 Atendimento em andamento':'🟢 Aguardando atendimento')+'**\n\n'+mention(t.owner)+', nossa equipe está à disposição.').setColor(t.status==='closed'?0x747f8d:t.claimed?color:0x57f287).addFields({name:'Assunto',value:topic?.name??'Atendimento',inline:true},{name:'Solicitante',value:mention(t.owner),inline:true},{name:'Responsável',value:t.claimed?mention(t.claimed):'Aguardando equipe'},{name:'Prioridade',value:priorityLabel(t)},{name:'Orientações',value:'Envie os detalhes neste canal. Não compartilhe senhas ou dados financeiros sensíveis.'}).setFooter({text:'🎄 Nyvox • Atendimento privado • Edição de Natal'});
 }
 function controls(t:Ticket){
  return new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:ticket:claim:'+t.id).setLabel(t.claimed?'Assumido':'Assumir').setEmoji('🙋').setStyle(ButtonStyle.Primary).setDisabled(Boolean(t.claimed)||t.status!=='open'),new ButtonBuilder().setCustomId('nyvox:ticket:close:'+t.id).setLabel('Encerrar').setEmoji('🔒').setStyle(ButtonStyle.Danger).setDisabled(t.status!=='open'));
 }
 export function ticketRatingPrompt(t:Ticket,serverName:string){
- return {...containerPayload([embed('⭐ Como foi seu atendimento?','Seu ticket **#'+t.id.slice(-6)+'** em **'+escapeMarkdown(serverName)+'** foi encerrado.\n\nAvalie de 1 a 5 e, se quiser, deixe um comentário. Sua opinião ajuda a equipe a melhorar.\n\n-# Disponível por 24 horas • Não envie informações pessoais ou senhas.').setColor(0x8b5cf6)],[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:ticket:rate:'+t.guild+':'+t.id).setLabel('Avaliar atendimento').setEmoji('⭐').setStyle(ButtonStyle.Primary))]),allowedMentions:noMentions};
+ return {...containerPayload([embed('🎄 ⭐ Como foi seu atendimento?','Seu ticket **#'+t.id.slice(-6)+'** em **'+escapeMarkdown(serverName)+'** foi encerrado.\n\nAvalie de 1 a 5 e, se quiser, deixe um comentário. Sua opinião ajuda a equipe a melhorar.\n\n-# Disponível por 24 horas • Não envie informações pessoais ou senhas.').setColor(0x8b5cf6)],[new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId('nyvox:ticket:rate:'+t.guild+':'+t.id).setLabel('Avaliar atendimento').setEmoji('⭐').setStyle(ButtonStyle.Primary))]),allowedMentions:noMentions};
 }
 export function ticketRatingModal(guild:string,id:string){
  return new ModalBuilder().setCustomId('nyvox:ticket:rating:'+guild+':'+id).setTitle('Avaliar atendimento')
