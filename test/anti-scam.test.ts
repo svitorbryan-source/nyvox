@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {PermissionFlagsBits as P,PermissionsBitField,ChannelType} from 'discord.js';
+import {PermissionFlagsBits as P,PermissionsBitField,ChannelType,MessageFlags} from 'discord.js';
 import type {Message,GuildMember} from 'discord.js';
 import {AntiScamStore,parseAntiScam,protectedMember,antiScamMessage,antiScamCommand,ANTI_SCAM_WARNING,kickNotice} from '../src/anti-scam.ts';
 const g='111111111111111111',c='222222222222222222',other='333333333333333333',u='444444444444444444';
