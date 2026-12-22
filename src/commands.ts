@@ -9,7 +9,7 @@ import {logsDefinition} from './staff-logs.ts';
 import {VERSION} from './release.ts';
 import {v1Definitions,v1Names,runV1} from './v1.ts';
 import { extraDefinitions, extra } from './extra.ts';
-import { PUBLIC_CATEGORIES, helpView } from './help.ts';
+import { HELP_SECTIONS, helpView } from './help.ts';
 import { TEAM, ownerFor, authorizeNotice, authorizeGiveaway } from './owners.ts';
 import { embed, giveawayButton, giveawayView, brandedPayload, brandedContainerPayload } from './views.ts';
 import { endTime, TIME_HELP } from './schedule.ts';
@@ -26,7 +26,7 @@ export const definitions = [
   ticketDefinition,
   changelogDefinition,
   logsDefinition,
-  command('ajuda','Conheça os comandos do bot').addStringOption(o=>o.setName('categoria').setDescription('Escolha uma categoria').addChoices(...PUBLIC_CATEGORIES.map(c=>({name:c.title,value:c.id})))),
+  command('ajuda','Conheça os comandos do bot').addStringOption(o=>o.setName('categoria').setDescription('Escolha uma categoria').addChoices(...HELP_SECTIONS.map(c=>({name:c.title,value:c.id})))),
   command('sobre','Informações sobre o Nyvox'),
   command('donos','Conheça os donos do Nyvox'),
   command('recado','Publique um recado oficial da equipe').addStringOption(o=>o.setName('mensagem').setDescription('Texto do recado').setRequired(true).setMaxLength(1500)),
