@@ -37,7 +37,7 @@ export const HELP_SECTIONS=[
 ] as const;
 const count=(n:number)=>n===1?'1 comando':n+' comandos';
 const sectionItems=(ids:readonly string[])=>ids.flatMap(id=>PUBLIC_CATEGORIES.find(g=>g.id===id)?.items??[]);
-const sectionFor=(value:string)=>HELP_SECTIONS.find(s=>s.id===normalizeCategory(value)||s.ids.includes(normalizeCategory(value)));
+const sectionFor=(value:string)=>HELP_SECTIONS.find(s=>s.id===normalizeCategory(value)||s.ids.some(id=>id===normalizeCategory(value)));
 const PAGE_SIZE=12;
 
 export function helpView(userId:string,category?:string,page=0){
