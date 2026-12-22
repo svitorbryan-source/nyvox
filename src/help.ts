@@ -75,7 +75,16 @@ export async function helpInteraction(i:Interaction){
   const page=i.isButton()?Number(parts[4]??0):0;
   if(!i.inGuild()||ownerId!==i.user.id){await i.reply({content:'Use .ajuda para abrir seu próprio menu.',flags:MessageFlags.Ephemeral});return true;}
   const p=helpView(i.user.id,requested,Number.isFinite(page)?page:0);
-  await i.update(containerPayload([p.embed],[p.row]));
- }catch(e){await i.reply({content:e instanceof RuleError?e.message:'Não foi possível abrir a categoria. Use .ajuda novamente.',flags:MessageFlags.Ephemeral}).catch(()=>{});}
+  const payload=containerPayload([p.embed],[p.row]);
+  // The message is already Components V2; its flags are immutable during updates.
+  const {flags:_flags,...updatePayload}=payload;
+  await i.update(updatePayload);
+ }catch(e){
+  console.error('Nyvox ajuda: falha ao atualizar categoria:',e);
+  const message=e instanceof RuleError?e.message:'Não foi possível atualizar o menu. Execute .ajuda novamente.';
+  const response={content:message,flags:MessageFlags.Ephemeral};
+  if(i.deferred||i.replied)await i.followUp(response).catch(()=>{});
+  else await i.reply(response).catch(()=>{});
+ }
  return true;
 }
