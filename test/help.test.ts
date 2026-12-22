@@ -15,7 +15,7 @@ test('ajuda pública exclui comandos administrativos e categorias vazias',()=>{
  assert(!publicHelpCategory('equipe'));assert(!publicHelpCategory('servidor'));
  for(const d of definitions){const j=d.toJSON();if(j.default_member_permissions)assert(!names.includes(j.name),j.name);}
  assert.deepEqual(items.find(x=>x[0]==='ticket'),['ticket','Avalie seu atendimento após o encerramento.','/ticket avaliar nota:5']);
- assert(!items.some(x=>/\\/ticket (painel|ativos|status)/.test(x[2])));
+ assert(!items.some(x=>['/ticket painel','/ticket ativos','/ticket status'].some(prefix=>x[2].startsWith(prefix))));
 });
 
 test('início apresenta exatamente quatro botões e categorias usam paginação',()=>{
