@@ -82,7 +82,7 @@ export async function helpInteraction(i:Interaction){
  }catch(e){
   console.error('Nyvox ajuda: falha ao atualizar categoria:',e);
   const message=e instanceof RuleError?e.message:'Não foi possível atualizar o menu. Execute .ajuda novamente.';
-  const response={content:message,flags:MessageFlags.Ephemeral};
+  const response={content:message,flags:'Ephemeral' as const};
   if(i.deferred||i.replied)await i.followUp(response).catch(()=>{});
   else await i.reply(response).catch(()=>{});
  }
