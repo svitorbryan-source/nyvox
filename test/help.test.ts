@@ -21,9 +21,9 @@ test('ajuda pública exclui comandos administrativos e categorias vazias',()=>{
 test('início apresenta exatamente quatro botões e categorias usam paginação',()=>{
  const home=helpView('123');const e=home.embed.toJSON();
  assert(e.footer?.text?.includes(VERSION));assert(e.footer?.text?.includes('96 comandos'));
- const buttons=home.row.toJSON().components;
+ const buttons=home.row.toJSON().components as Array<{custom_id:string}>;
  assert.equal(buttons.length,4);
- assert(buttons.every(b=>'custom_id' in b&&b.custom_id.startsWith('nyvox:help:123:')));
+ assert(buttons.every(b=>b.custom_id.startsWith('nyvox:help:123:')));
  for(const section of HELP_SECTIONS){
   const first=helpView('123',section.id,0).embed.toJSON();
   assert(first.description&&first.description.length<=4096);
@@ -51,7 +51,7 @@ test('as quatro categorias agrupam todos os comandos públicos sem duplicação'
 
 test('navegação por botões só pode ser usada por quem abriu o menu',async()=>{
  let updated=false,replied=false,payload:unknown;
- const mock={
+ const mock:{isButton:()=>boolean;isStringSelectMenu:()=>boolean;customId:string;inGuild:()=>boolean;user:{id:string};message:{flags:MessageFlagsBitField};update:(p:unknown)=>Promise<void>;reply:()=>Promise<void>}={
   isButton:()=>true,isStringSelectMenu:()=>false,customId:'nyvox:help:123:economia:0',
   inGuild:()=>true,user:{id:'999'},message:{flags:new MessageFlagsBitField()},
   update:async(p:unknown)=>{updated=true;payload=p;},reply:async()=>{replied=true;}
